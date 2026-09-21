@@ -6335,6 +6335,15 @@
     <string name="prefs_gw7_sound_ringtone_vibration">Ringtone vibration</string>
     <string name="prefs_gw7_advanced_press_and_hold">Press and hold Home key</string>
     <string name="prefs_gw7_advanced_double_press">Double press Home key</string>
+    <string name="prefs_gw7_advanced_labs_quicklaunch_app">Quicklaunch app</string>
+    <string-array name="prefs_gw7_quicklaunch_app_names">
+        <item>My Exercises</item>
+        <item>Recent apps</item>
+    </string-array>
+    <string-array name="prefs_gw7_quicklaunch_app_values">
+        <item>fixed/open_exercise_list</item>
+        <item>fixed/open_recent</item>
+    </string-array>
     <string name="prefs_gw7_advanced_bixby_enabled">Bixby enabled</string>
     <string name="prefs_gw7_display_outdoor_mode">Outdoor mode</string>
     <string name="prefs_gw7_sound_vibration_feedback">Vibration feedback</string>
