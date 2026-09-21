@@ -4473,12 +4473,15 @@
     <string name="navigation_eta">vor. Ankunft: %1$s</string>
     <!-- Galaxy Watch7 settings -->
     <string name="prefs_gw7_cat_pairing">Kopplung</string>
+    <string name="prefs_gw7_cat_buttons">Tasten und Gesten</string>
+    <string name="prefs_gw7_cat_volume">Lautstärke</string>
+    <string name="prefs_gw7_cat_system_sounds">Systemtöne und Vibration</string>
+    <string name="prefs_gw7_cat_media">Mediensteuerung</string>
+    <string name="prefs_gw7_cat_labs">Labs</string>
     <string name="prefs_gw7_companion_node_id">Companion-Node-ID</string>
-    <string name="prefs_gw7_companion_node_id_summary">Die 8-stellige ID, die diese Uhr von ihrem gekoppelten Telefon erwartet. Ohne sie trennt die Uhr die Verbindung sofort. Wie man sie ausliest, steht auf der Galaxy-Watch7-Wikiseite.</string>
+    <string name="prefs_gw7_companion_node_id_summary">Die 8-stellige ID, die diese Uhr von ihrem gekoppelten Telefon erwartet. Ohne sie trennt die Uhr die Verbindung sofort. Sie wird einmalig an der Uhr ausgelesen — siehe die Galaxy-Watch7-Einrichtungsanleitung.</string>
     <string name="prefs_gw7_cat_display">Display</string>
-    <string name="prefs_gw7_cat_adv">Gesten &amp; Tasten</string>
     <string name="prefs_gw7_cat_general">Allgemein</string>
-    <string name="prefs_gw7_cat_bedtime">Schlafenszeit</string>
     <string name="prefs_gw7_cat_sound">Systemtöne &amp; Vibration</string>
     <string name="prefs_gw7_display_always_on_display">Always-On-Display</string>
     <string name="prefs_gw7_display_auto_low_brightness">Automatische geringe Helligkeit</string>
