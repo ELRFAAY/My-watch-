@@ -112,7 +112,7 @@ public class GBDaoGenerator {
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(163, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(164, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -190,6 +190,7 @@ public class GBDaoGenerator {
         addLaxasFitActivitySample(schema, user, device);
         addPineTimeActivitySample(schema, user, device);
         addPolarH10ActivitySample(schema, user, device);
+        addPolarPftpActivitySample(schema, user, device);
         addWithingsSteelHRActivitySample(schema, user, device);
         addWithingsScanwatchActivitySample(schema, user, device);
         addWithingsBreathingDisturbanceSample(schema, user, device);
@@ -2230,6 +2231,17 @@ public class GBDaoGenerator {
         sample.implementsSerializable();
         addCommonActivitySampleProperties("AbstractActivitySample", sample, user, device);
         sample.addIntProperty(SAMPLE_HEART_RATE).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        return sample;
+    }
+
+    private static Entity addPolarPftpActivitySample(Schema schema, Entity user, Entity device) {
+        Entity sample = addEntity(schema, "PolarPftpActivitySample");
+        sample.implementsSerializable();
+        addCommonActivitySampleProperties("AbstractActivitySample", sample, user, device);
+        sample.addIntProperty(SAMPLE_STEPS).notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        sample.addIntProperty("distanceCm").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        sample.addIntProperty("activeCalories").notNull().codeBeforeGetterAndSetter(OVERRIDE);
+        addHeartRateProperties(sample);
         return sample;
     }
 
