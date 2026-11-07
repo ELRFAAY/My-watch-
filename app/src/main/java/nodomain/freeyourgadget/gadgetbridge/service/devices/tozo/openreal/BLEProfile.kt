@@ -4,7 +4,9 @@ import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo
+import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInfo
+import nodomain.freeyourgadget.gadgetbridge.devices.tozo.openreal.OpenRealCoordinator.Companion.ACTIVE_EQ_BANDS
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.AbstractBleProfile
 import nodomain.freeyourgadget.gadgetbridge.util.GB.hexdump
@@ -21,6 +23,16 @@ class BLEProfile(support: DeviceSupportImpl): AbstractBleProfile<DeviceSupportIm
 
     fun getBattery(builder: TransactionBuilder) {
         val packet = Packet(Command.READ, Property.BATTERY).payload
+        builder.write(getCharacteristic(WRITER), *packet)
+    }
+
+    fun getEQBands(builder: TransactionBuilder) {
+        val packet = Packet(Command.READ, Property.EQUALIZER).payload
+        builder.write(getCharacteristic(WRITER), *packet)
+    }
+
+    fun setEQBands(builder: TransactionBuilder, bands: EQBands) {
+        val packet = Packet(Command.WRITE, Property.EQUALIZER, bands.encode()).payload
         builder.write(getCharacteristic(WRITER), *packet)
     }
 
@@ -56,6 +68,22 @@ class BLEProfile(support: DeviceSupportImpl): AbstractBleProfile<DeviceSupportIm
             Command.NOTIFY to Property.BATTERY_UPDATE -> GBDeviceEventBatteryInfo().apply {
                 batteryIndex = 0
                 level = packet.data[0].toInt()
+            }
+
+            Command.READ to Property.EQUALIZER -> runCatching {
+                EQBands.decode(packet.bytes)
+            }.fold(onSuccess = {
+                GBDeviceEventUpdatePreferences(ACTIVE_EQ_BANDS, hexdump(it.bytes))
+            }, onFailure = {
+                LOG.debug("Invalid EQ Packet: {}", hexdump(packet.bytes), it)
+            })
+
+            Command.WRITE to Property.EQUALIZER -> when(packet.data) {
+                EQBands.SET_OK -> performInitialized("getEQ").runCatching {
+                    getEQBands(this)
+                    queueConnected()
+                }
+                else -> LOG.debug(packet)
             }
 
             else -> LOG.debug(packet)
