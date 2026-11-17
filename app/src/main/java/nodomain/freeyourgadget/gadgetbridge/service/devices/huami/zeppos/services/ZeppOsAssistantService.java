@@ -74,6 +74,9 @@ public class ZeppOsAssistantService extends AbstractZeppOsService implements Zep
     private static final byte CMD_REPLY_SIMPLE = 0x09;
     private static final byte CMD_REPLY_VOICE = 0x0a;
     private static final byte CMD_REPLY_VOICE_MORE = 0x0b;
+    private static final byte CMD_RECORD_BEGIN = 0x0c;
+    private static final byte CMD_LISTENING_ACK = 0x0d;
+    private static final byte CMD_RECORD_END = 0x0e;
     private static final byte CMD_ERROR = 0x0f;
     private static final byte CMD_LANGUAGES_REQUEST = 0x10;
     private static final byte CMD_LANGUAGES_RESPONSE = 0x11;
@@ -143,6 +146,12 @@ public class ZeppOsAssistantService extends AbstractZeppOsService implements Zep
                 break;
             case CMD_VOICE_DATA:
                 handleVoiceData(payload);
+                break;
+            case CMD_RECORD_BEGIN:
+                handleRecordBegin(payload);
+                break;
+            case CMD_RECORD_END:
+                handleRecordEnd(payload);
                 break;
             case CMD_LANGUAGES_RESPONSE:
                 handleLanguagesResponse(payload);
@@ -503,6 +512,19 @@ public class ZeppOsAssistantService extends AbstractZeppOsService implements Zep
             }
         }
 
+        handler.removeCallbacks(recordingLimit);
+        if (isVoiceServiceActive()) {
+            voiceServiceBridge.end();
+        }
+    }
+
+    private void handleRecordBegin(final byte[] payload) {
+        LOG.info("Assistant recording started");
+        write("assistant listening ack", CMD_LISTENING_ACK);
+    }
+
+    private void handleRecordEnd(final byte[] payload) {
+        LOG.info("Assistant recording stopped");
         handler.removeCallbacks(recordingLimit);
         if (isVoiceServiceActive()) {
             voiceServiceBridge.end();

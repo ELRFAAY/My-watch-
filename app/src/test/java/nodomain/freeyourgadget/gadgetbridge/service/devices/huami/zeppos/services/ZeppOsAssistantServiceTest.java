@@ -24,6 +24,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,6 +44,7 @@ import org.robolectric.RuntimeEnvironment;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventUpdatePreferences;
@@ -199,6 +201,40 @@ public class ZeppOsAssistantServiceTest extends TestBase {
         service.handlePayload(new byte[]{0x02});
         shadowOf(Looper.getMainLooper()).idle();
         assertEquals(3, received.size());
+    }
+
+    private int countWrites(final byte[] expected) {
+        // Unlike capturedWrites(), there may be no writes at all
+        final ArgumentCaptor<byte[]> captor = ArgumentCaptor.forClass(byte[].class);
+        verify(support, atLeast(0))
+                .writeToChunked2021(anyString(), eq(ZeppOsAssistantService.ENDPOINT_ALEXA), captor.capture(), anyBoolean());
+        int n = 0;
+        for (final byte[] write : captor.getAllValues()) {
+            if (Arrays.equals(expected, write)) n++;
+        }
+        return n;
+    }
+
+    @Test
+    public void recordStartIsAcknowledgedSoTheWatchKeepsListening() {
+        // As sent by an Amazfit Bip 6 (Zepp Flow) after the start ack
+        service.handlePayload(startPayload());
+        service.handlePayload(new byte[]{0x0c, 0x00, 0x01, 0x00});
+        service.handlePayload(voicePayload(new byte[]{0x48, 0x01}));
+        service.handlePayload(voicePayload(new byte[]{0x48, 0x02}));
+        shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(1, countWrites(new byte[]{0x0d}));
+    }
+
+    @Test
+    public void nothingExtraIsSentToWatchesThatDoNotReportRecordStart() {
+        // e.g. Amazfit Band 7
+        service.handlePayload(startPayload());
+        service.handlePayload(voicePayload(new byte[]{0x48, 0x01}));
+        shadowOf(Looper.getMainLooper()).idle();
+
+        assertEquals(0, countWrites(new byte[]{0x0d}));
     }
 
     @Test
