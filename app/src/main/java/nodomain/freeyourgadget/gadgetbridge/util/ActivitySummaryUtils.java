@@ -38,7 +38,7 @@ public final class ActivitySummaryUtils {
      */
     public static String getExportBaseName(final Context context, final BaseActivitySummary summary) {
         final String kindLabel = ActivityKind.fromCode(summary.getActivityKind()).getLabel(context).toLowerCase(Locale.ROOT);
-        final String isoDate = DateTimeUtils.formatIso8601(summary.getStartTime());
+        final String isoDate = DateTimeUtils.formatIso8601UTC(summary.getStartTime());
         return FileUtils.makeValidFileName(isoDate + "-" + kindLabel);
     }
 
