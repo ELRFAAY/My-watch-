@@ -3457,6 +3457,7 @@
     <string name="workoutSets">Sets</string>
     <string name="workout_set_i">Set %1d</string>
     <string name="workout_set_reps">Repetitions</string>
+    <string name="workout_exercise">Exercise</string>
     <string name="workout_set_repetitions">%1d x</string>
     <string name="workout_set_repetitions_weight_kg">%1$d x %2$.2f kg</string>
     <string name="workout_set_repetitions_weight_lbs">%1$d x %2$.2f lbs</string>
