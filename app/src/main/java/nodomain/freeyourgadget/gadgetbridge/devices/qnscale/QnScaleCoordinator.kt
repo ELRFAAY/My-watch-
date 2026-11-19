@@ -30,7 +30,7 @@ import java.util.regex.Pattern
 
 /**
  * A family of Chipsea CS20-based BLE body-composition scales, all advertising as "QN-Scale"
- * regardless of the retail brand printed on the unit (tested against an Arboleaf CS20N). The scale
+ * regardless of the retail brand printed on the unit (tested against an Arboleaf CS20N and a Renpho ES-20M). The scale
  * only ever reports raw weight and raw bioimpedance; body composition (fat/water/muscle/bone) is
  * intentionally not derived or stored here, matching this app's own convention for that (see
  * [GenericWeightSampleProvider] / codeberg.org/Freeyourgadget/Gadgetbridge/issues/6393).

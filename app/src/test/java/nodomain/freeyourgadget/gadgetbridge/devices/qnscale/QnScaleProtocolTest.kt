@@ -83,4 +83,33 @@ class QnScaleProtocolTest {
         Assert.assertEquals(946_684_800_000L, QnScaleProtocol.qnEpochSecondsToMillis(0, va))
         Assert.assertEquals(946_702_800_000L, QnScaleProtocol.qnEpochSecondsToMillis(0, 0x05.toByte()))
     }
+
+    /**
+     * Frames in the layout of an HCI capture of a Renpho ES-20M ("QN-Scale") reporting protocol type 0x15
+     * (factor 100, imperial config), with a made-up MAC, user profile and readings.
+     */
+    @Test
+    fun `renpho 0x15 scale info and live frames decode`() {
+        val info = QnScaleProtocol.parse(hex("120f15112233445566340134000004"), 100f, null) as QnScaleProtocol.Frame.ScaleInfo
+        Assert.assertEquals(100f, info.scaleFactor)
+        Assert.assertEquals(0x15.toByte(), info.protocolType)
+
+        val unstable = QnScaleProtocol.parse(hex("100b151d4c000000000099"), 100f, 0x15.toByte()) as QnScaleProtocol.Frame.LiveWeight
+        Assert.assertFalse(unstable.stable)
+
+        val stable = QnScaleProtocol.parse(hex("100b151d4c0101f401e070"), 100f, 0x15.toByte()) as QnScaleProtocol.Frame.LiveWeight
+        Assert.assertTrue(stable.stable)
+        Assert.assertEquals(75.00f, stable.weightKg, 0.001f)
+        Assert.assertEquals(500, stable.resistance1)
+        Assert.assertEquals(480, stable.resistance2)
+    }
+
+    @Test
+    fun `renpho 0x15 request frames match the capture`() {
+        Assert.assertEquals(QnScaleProtocol.Frame.HistoryTrigger, QnScaleProtocol.parse(hex("210515013c"), 100f, 0x15.toByte()))
+        Assert.assertArrayEquals(hex("1309150210af28001a"), QnScaleProtocol.buildConfigFrame(0x15.toByte(), 0x02, 175, 40, true))
+        Assert.assertArrayEquals(hex("1f05151049"), QnScaleProtocol.buildStableAck(0x15.toByte()))
+        Assert.assertArrayEquals(hex("2204153b"), QnScaleProtocol.buildStoredDataQuery(0x15.toByte()))
+        Assert.assertArrayEquals(hex("20081542b99032fa"), QnScaleProtocol.buildTimeSyncFrame(0x15.toByte(), 0x3290B942L))
+    }
 }

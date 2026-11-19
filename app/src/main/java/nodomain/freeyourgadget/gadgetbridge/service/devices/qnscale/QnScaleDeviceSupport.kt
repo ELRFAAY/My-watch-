@@ -38,6 +38,9 @@ import java.util.UUID
  * against an Arboleaf CS20N and, with the VA protocol, a GE Fit Plus). See [QnScaleProtocol] for the
  * frame format.
  *
+ * The same frames travel over one of two GATT layouts (see [LAYOUTS]): service 0xFFF0 (Arboleaf
+ * CS20N, GE Fit Plus) or service 0xFFE0 (Renpho ES-20M).
+ *
  * Unlike most Gadgetbridge devices, this handshake is scale-initiated rather than phone-initiated:
  * after notifications are enabled the scale itself sends a ScaleInfo frame unprompted, and every
  * later step (config -> ack -> time sync -> history trigger -> history query -> stored measurement)
@@ -295,6 +298,16 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
                 notify = listOf(UUID.fromString("0000fff1-0000-1000-8000-00805f9b34fb")),
                 commandWrite = UUID.fromString("0000fff2-0000-1000-8000-00805f9b34fb"),
                 historyWrite = UUID.fromString("0000fff2-0000-1000-8000-00805f9b34fb"),
+            ),
+            // Renpho ES-20M: the 0x21 history trigger arrives as an indication on FFE2.
+            GattLayout(
+                service = UUID.fromString("0000ffe0-0000-1000-8000-00805f9b34fb"),
+                notify = listOf(
+                    UUID.fromString("0000ffe1-0000-1000-8000-00805f9b34fb"),
+                    UUID.fromString("0000ffe2-0000-1000-8000-00805f9b34fb"),
+                ),
+                commandWrite = UUID.fromString("0000ffe3-0000-1000-8000-00805f9b34fb"),
+                historyWrite = UUID.fromString("0000ffe4-0000-1000-8000-00805f9b34fb"),
             ),
         )
 
