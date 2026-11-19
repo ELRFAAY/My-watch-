@@ -72,4 +72,12 @@ final class CorosProtocol {
                 (byte) endHour, (byte) endMinute,
                 (byte) (mode + startHour + startMinute + endHour + endMinute)};
     }
+
+    static int checksumOf(final byte[] payload) {
+        int sum = 0;
+        for (final byte b : payload) {
+            sum += b & 0xff;
+        }
+        return sum & 0xff;
+    }
 }

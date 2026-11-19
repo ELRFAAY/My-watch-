@@ -42,19 +42,19 @@ import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.Dev
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.DeviceInfoProfile;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
-public class CorosPace3Support extends AbstractBTLESingleDeviceSupport {
-    private static final Logger LOG = LoggerFactory.getLogger(CorosPace3Support.class);
-
+public class CorosSupport extends AbstractBTLESingleDeviceSupport {
+    private static final Logger LOG = LoggerFactory.getLogger(CorosSupport.class);
+    private final CorosPacket.Assembler packetAssembler = new CorosPacket.Assembler();
     private static final UUID SERVICE_CONTROL =                     UUID.fromString("6e400001-b5a3-f393-e0a9-77656c6f6f70");
     private static final UUID CHARACTERISTIC_CONTROL_NOTIFY =       UUID.fromString("6e400003-b5a3-f393-e0a9-77656c6f6f70");
     private static final UUID CHARACTERISTIC_CONTROL_WRITE =        UUID.fromString("6e400002-b5a3-f393-e0a9-77656c6f6f70");
     private static final UUID SERVICE_NOTIFICATION =                UUID.fromString("6e400001-b5a3-f393-e0a9-77757c7f7f70");
     private static final UUID CHARACTERISTIC_NOTIFICATION_WRITE =   UUID.fromString("6e400002-b5a3-f393-e0a9-77757c7f7f70");
 
-    private final DeviceInfoProfile<CorosPace3Support> deviceInfoProfile;
+    private final DeviceInfoProfile<CorosSupport> deviceInfoProfile;
     private boolean awaitingCapabilities;
 
-    public CorosPace3Support() {
+    public CorosSupport() {
         super(LOG);
         addSupportedService(SERVICE_CONTROL);
         addSupportedService(SERVICE_NOTIFICATION);
@@ -75,6 +75,7 @@ public class CorosPace3Support extends AbstractBTLESingleDeviceSupport {
     @Override
     protected TransactionBuilder initializeDevice(final TransactionBuilder builder) {
         awaitingCapabilities = false;
+        packetAssembler.reset();
         builder.setDeviceState(GBDevice.State.INITIALIZING);
         if (getCharacteristic(CHARACTERISTIC_CONTROL_NOTIFY) == null ||
                 getCharacteristic(CHARACTERISTIC_CONTROL_WRITE) == null) {
@@ -135,7 +136,7 @@ public class CorosPace3Support extends AbstractBTLESingleDeviceSupport {
 
         final CorosPacket packet;
         try {
-            packet = CorosPacket.parse(value);
+            packet = packetAssembler.offer(value);
         } catch (final IllegalArgumentException e) {
             if (value.length >= 2 && (value[0] & 0xff) == 0xb0 && value[1] != 0) {
                 awaitingCapabilities = false;
@@ -143,6 +144,12 @@ public class CorosPace3Support extends AbstractBTLESingleDeviceSupport {
             LOG.warn("Rejected COROS control packet: opcode={}, reason={}, data={}",
                     value.length == 0 ? "missing" : Integer.toHexString(value[0] & 0xff),
                     e.getMessage(), GB.hexdump(value));
+            return true;
+        }
+
+        if (packet == null) {
+            LOG.debug("Buffered COROS control fragment: opcode={}, remaining bytes in data channel",
+                Integer.toHexString(value[0] & 0xff));
             return true;
         }
 
