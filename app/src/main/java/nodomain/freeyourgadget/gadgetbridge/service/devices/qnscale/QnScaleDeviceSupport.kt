@@ -53,9 +53,10 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
     private var protocolType: Byte? = null
     private var liveSaved = false
     private var configSent = false
+    private var layout: GattLayout = LAYOUTS.first()
 
     init {
-        addSupportedService(UUID_SERVICE_QN_SCALE)
+        LAYOUTS.forEach { addSupportedService(it.service) }
     }
 
     override fun useAutoConnect(): Boolean {
@@ -67,8 +68,10 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
         protocolType = null
         liveSaved = false
         configSent = false
+        // Pick the first layout whose notify characteristic this scale actually exposes.
+        layout = LAYOUTS.firstOrNull { getCharacteristic(it.notify.first()) != null } ?: LAYOUTS.first()
         builder.setDeviceState(GBDevice.State.INITIALIZING)
-        builder.notify(UUID_CHARACTERISTIC_NOTIFY, true)
+        layout.notify.forEach { builder.notify(it, true) }
         // Everything past this point (config, time sync, history sync) is driven reactively by
         // whatever the scale sends next - see onCharacteristicChanged.
         builder.setDeviceState(GBDevice.State.INITIALIZED)
@@ -83,7 +86,7 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
         if (super.onCharacteristicChanged(gatt, characteristic, value)) {
             return true
         }
-        if (characteristic.uuid != UUID_CHARACTERISTIC_NOTIFY) {
+        if (characteristic.uuid !in layout.notify) {
             return false
         }
 
@@ -175,7 +178,7 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
             isMale = user.gender == ActivityUser.GENDER_MALE,
         )
         createTransactionBuilder("send config").apply {
-            write(UUID_CHARACTERISTIC_WRITE, *frame)
+            write(layout.commandWrite, *frame)
             queue()
         }
     }
@@ -184,7 +187,7 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
         val type = protocolType ?: return
         val frame = QnScaleProtocol.buildTimeSyncFrame(type, QnScaleProtocol.nowAsQnEpochSeconds(type))
         createTransactionBuilder("time sync").apply {
-            write(UUID_CHARACTERISTIC_WRITE, *frame)
+            write(layout.historyWrite, *frame)
             queue()
         }
     }
@@ -193,7 +196,7 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
         val type = protocolType ?: return
         val frame = QnScaleProtocol.buildStoredDataQuery(type)
         createTransactionBuilder("history query").apply {
-            write(UUID_CHARACTERISTIC_WRITE, *frame)
+            write(layout.historyWrite, *frame)
             queue()
         }
     }
@@ -202,14 +205,14 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
         val type = protocolType ?: return
         val frame = QnScaleProtocol.buildStableAck(type)
         createTransactionBuilder("stable ack").apply {
-            write(UUID_CHARACTERISTIC_WRITE, *frame)
+            write(layout.commandWrite, *frame)
             queue()
         }
     }
 
     private fun send(task: String, frame: ByteArray) {
         createTransactionBuilder(task).apply {
-            write(UUID_CHARACTERISTIC_WRITE, *frame)
+            write(layout.commandWrite, *frame)
             queue()
         }
     }
@@ -265,12 +268,35 @@ class QnScaleDeviceSupport : AbstractBTLESingleDeviceSupport(LOG) {
         prefs().edit().putLong(PREF_LAST_HISTORY_EPOCH_SECONDS, epochSeconds).apply()
     }
 
+    /**
+     * The GATT layout of a QN-Scale family device.
+     *
+     * @param service the primary BLE service advertised by the scale
+     * @param notify characteristics to subscribe to; frames are accepted from all of them
+     * @param commandWrite characteristic carrying one-shot commands: the config frame (0x13),
+     *   the stable-weight ack (0x1F) and the VA user-exchange frames (hello, profile,
+     *   history query, last weight)
+     * @param historyWrite characteristic carrying the time sync (0x20) and the stored-data
+     *   history query (0x22)
+     */
+    private data class GattLayout(
+        val service: UUID,
+        val notify: List<UUID>,
+        val commandWrite: UUID,
+        val historyWrite: UUID,
+    )
+
     companion object {
         private val LOG = LoggerFactory.getLogger(QnScaleDeviceSupport::class.java)
 
-        private val UUID_SERVICE_QN_SCALE: UUID = UUID.fromString("0000fff0-0000-1000-8000-00805f9b34fb")
-        private val UUID_CHARACTERISTIC_NOTIFY: UUID = UUID.fromString("0000fff1-0000-1000-8000-00805f9b34fb")
-        private val UUID_CHARACTERISTIC_WRITE: UUID = UUID.fromString("0000fff2-0000-1000-8000-00805f9b34fb")
+        private val LAYOUTS = listOf(
+            GattLayout(
+                service = UUID.fromString("0000fff0-0000-1000-8000-00805f9b34fb"),
+                notify = listOf(UUID.fromString("0000fff1-0000-1000-8000-00805f9b34fb")),
+                commandWrite = UUID.fromString("0000fff2-0000-1000-8000-00805f9b34fb"),
+                historyWrite = UUID.fromString("0000fff2-0000-1000-8000-00805f9b34fb"),
+            ),
+        )
 
         private const val PREF_LAST_HISTORY_EPOCH_SECONDS = "qnscale_last_history_epoch_seconds"
         private const val LIVE_STORED_MARGIN_SECONDS = 60L
