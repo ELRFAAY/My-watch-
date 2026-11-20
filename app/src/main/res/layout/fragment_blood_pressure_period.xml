@@ -4,8 +4,11 @@
     android:layout_height="match_parent">
 
     <ScrollView
+        android:id="@+id/bp_scroll_view"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:clipToPadding="false"
+        android:paddingBottom="88dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -17,107 +20,42 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="15dp"
-                android:layout_marginBottom="20dp"
+                android:layout_marginBottom="@dimen/chart_section_spacing"
                 android:gravity="center"
                 android:textColor="?attr/textColorPrimary"
                 android:textSize="20sp" />
 
+            <nodomain.freeyourgadget.gadgetbridge.activities.workouts.SectionHeaderView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:sectionTitle="@string/blood_pressure_daily" />
+
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="300sp">
+                android:layout_height="250sp">
 
-                <com.github.mikephil.charting.charts.CombinedChart
+                <nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.GbChartView
                     android:id="@+id/blood_pressure_chart"
                     android:layout_width="0dp"
                     android:layout_height="fill_parent"
                     android:layout_weight="2" />
             </LinearLayout>
 
-            <GridLayout
+            <nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.ChartLegendView
+                android:id="@+id/blood_pressure_period_legend"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp" />
+
+            <LinearLayout
+                android:id="@+id/bp_stats_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="15dp"
-                android:background="@color/gauge_line_color"
-                android:columnCount="2">
-
-                <LinearLayout
-                    style="@style/GridTile"
-                    android:layout_marginEnd="1dp"
-                    android:layout_marginTop="2dp">
-
-                    <TextView
-                        android:id="@+id/bp_systolic_last"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/stats_empty_value"
-                        android:textColor="?attr/textColorPrimary"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/blood_pressure_systolic"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    style="@style/GridTile"
-                    android:layout_marginStart="1dp"
-                    android:layout_marginTop="2dp">
-
-                    <TextView
-                        android:id="@+id/bp_diastolic_last"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/stats_empty_value"
-                        android:textColor="?attr/textColorPrimary"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/blood_pressure_diastolic"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    style="@style/GridTile"
-                    android:layout_marginEnd="1dp">
-
-                    <TextView
-                        android:id="@+id/bp_average"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/stats_empty_value"
-                        android:textColor="?attr/textColorPrimary"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/hr_average"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    style="@style/GridTile"
-                    android:layout_marginStart="1dp">
-
-                    <TextView
-                        android:id="@+id/bp_measurement_count"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="0"
-                        android:textColor="?attr/textColorPrimary"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/blood_pressure_measurement_count"
-                        android:textSize="12sp" />
-                </LinearLayout>
-            </GridLayout>
+                android:layout_marginBottom="15dp"
+                android:layout_marginStart="15dp"
+                android:layout_marginEnd="15dp"
+                android:orientation="vertical" />
         </LinearLayout>
 
     </ScrollView>

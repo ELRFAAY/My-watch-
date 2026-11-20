@@ -51,7 +51,6 @@ import android.provider.MediaStore;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 
-import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
@@ -60,7 +59,6 @@ import androidx.core.content.ContextCompat;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import org.apache.commons.lang3.StringUtils;
-import org.apache.commons.lang3.Strings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -75,16 +73,16 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
-import de.greenrobot.dao.query.Query;
-import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
-import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
-import nodomain.freeyourgadget.gadgetbridge.entities.NotificationFilter;
-import nodomain.freeyourgadget.gadgetbridge.entities.NotificationFilterDao;
-import nodomain.freeyourgadget.gadgetbridge.entities.NotificationFilterEntry;
-import nodomain.freeyourgadget.gadgetbridge.entities.NotificationFilterEntryDao;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.GoogleMapsNotificationHandler;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.CompiledNotificationAppConfig;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppConfig;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppRepository;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppRules;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppSendState;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationSettings;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationText;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.AppNotificationType;
 import nodomain.freeyourgadget.gadgetbridge.model.CallSpec;
@@ -98,11 +96,6 @@ import nodomain.freeyourgadget.gadgetbridge.util.LimitedQueue;
 import nodomain.freeyourgadget.gadgetbridge.util.MediaManager;
 import nodomain.freeyourgadget.gadgetbridge.util.NotificationUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
-
-import static nodomain.freeyourgadget.gadgetbridge.activities.NotificationFilterActivity.NOTIFICATION_FILTER_MODE_BLACKLIST;
-import static nodomain.freeyourgadget.gadgetbridge.activities.NotificationFilterActivity.NOTIFICATION_FILTER_MODE_WHITELIST;
-import static nodomain.freeyourgadget.gadgetbridge.activities.NotificationFilterActivity.NOTIFICATION_FILTER_SUBMODE_ALL;
-import static nodomain.freeyourgadget.gadgetbridge.util.StringUtils.ensureNotNull;
 
 public class NotificationListener extends NotificationListenerService {
 
@@ -140,6 +133,19 @@ public class NotificationListener extends NotificationListenerService {
         add("com.google.android.dialer");
         add("com.samsung.android.incallui");
         add("org.fossify.phone");
+    }};
+
+    public static final Set<String> SMS_APPS = new HashSet<>() {{
+        add("com.android.messaging");
+        add("com.android.mms");
+        add("com.goodwy.smsmessenger");
+        add("com.google.android.apps.messaging");
+        add("com.moez.QKSMS");
+        add("com.simplemobiletools.smsmessenger");
+        add("com.sonyericsson.conversations");
+        add("dev.octoshrimpy.quik");
+        add("org.fossify.messages");
+        add("org.smssecure.smssecure");
     }};
 
     private static final Set<String> NOTI_USE_TITLE_APPS = new HashSet<>() {{
@@ -220,7 +226,7 @@ public class NotificationListener extends NotificationListenerService {
                             try {
                                 PendingIntent pi = sbn.getNotification().contentIntent;
                                 if (pi != null) {
-                                    pi.send();
+                                    sendAllowingBackgroundActivityStart(pi);
                                 }
                             } catch (final PendingIntent.CanceledException e) {
                                 LOG.error("Failed to open notification {}", sbn.getId());
@@ -236,11 +242,7 @@ public class NotificationListener extends NotificationListenerService {
                         break;
                     }
                     LOG.info("going to mute {}", packageName);
-                    if (GBApplication.getPrefs().getString("notification_list_is_blacklist", "true").equals("true")) {
-                        GBApplication.addAppToNotifBlacklist(packageName);
-                    } else {
-                        GBApplication.removeFromAppsNotifBlacklist(packageName);
-                    }
+                    new Thread(() -> muteApp(packageName), "gb-notification-mute").start();
                     break;
                 case ACTION_DISMISS: {
                     StatusBarNotification[] sbns = NotificationListener.this.getActiveNotifications();
@@ -283,14 +285,7 @@ public class NotificationListener extends NotificationListenerService {
                                 RemoteInput.addResultsToIntent(new RemoteInput[]{remoteInput}, localIntent, extras);
                                 actionIntent.send(context, 0, localIntent);
                             } else {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                                    final ActivityOptions activityOptions = ActivityOptions.makeBasic();
-                                    final Bundle bundle = activityOptions.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
-                                            .toBundle();
-                                    actionIntent.send(bundle);
-                                } else {
-                                    actionIntent.send();
-                                }
+                                sendAllowingBackgroundActivityStart(actionIntent);
                             }
                             mActionLookup.remove(handle);
                         } catch (final PendingIntent.CanceledException e) {
@@ -303,6 +298,32 @@ public class NotificationListener extends NotificationListenerService {
             }
         }
     };
+
+    /// Send a PendingIntent, granting it our background activity start privileges, which
+    /// Android 14 and later require to start an activity from the background
+    private static void sendAllowingBackgroundActivityStart(final PendingIntent pendingIntent)
+            throws PendingIntent.CanceledException {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            final ActivityOptions activityOptions = ActivityOptions.makeBasic();
+            final Bundle bundle = activityOptions.setPendingIntentBackgroundActivityStartMode(ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED)
+                    .toBundle();
+            pendingIntent.send(bundle);
+        } else {
+            pendingIntent.send();
+        }
+    }
+
+    private static void muteApp(final String packageName) {
+        NotificationAppRepository.INSTANCE.update(packageName, (final NotificationAppConfig config) -> config.copy(
+                config.getPackageName(),
+                NotificationAppSendState.NEVER,
+                config.getPebbleState(),
+                config.getFilter(),
+                config.getReplacements(),
+                config.getOverrides(),
+                config.getForwardLocalOnly()
+        ));
+    }
 
     @Override
     public void onCreate() {
@@ -352,8 +373,13 @@ public class NotificationListener extends NotificationListenerService {
         if (isServiceNotRunningAndShouldIgnoreNotifications()) return;
 
         final GBPrefs prefs = GBApplication.getPrefs();
+        final CompiledNotificationAppConfig appConfig = NotificationAppRepository.INSTANCE.get(sbn.getPackageName());
+        final NotificationSettings settings = NotificationAppRules.INSTANCE.resolveSettings(
+            appConfig,
+            NotificationSettings.Companion.fromPrefs(prefs)
+        );
 
-        if (isOutsideNotificationTimes(prefs)) {
+        if (isOutsideNotificationTimes(prefs, settings)) {
             return;
         }
 
@@ -368,7 +394,7 @@ public class NotificationListener extends NotificationListenerService {
         // If media notifications ignore app list, check them before
         if (mediaIgnoresAppList && handleMediaSessionNotification(sbn)) return;
 
-        if (shouldIgnoreSource(sbn)) return;
+        if (shouldIgnoreSource(sbn, appConfig)) return;
 
         /* Check for navigation notifications and ignore if we're handling them */
         if (googleMapsNotificationHandler.handle(getApplicationContext(), sbn)) return;
@@ -405,16 +431,14 @@ public class NotificationListener extends NotificationListenerService {
             return;
         }
 
-        if (NotificationCompat.CATEGORY_CALL.equals(sbn.getNotification().category)
-                && prefs.getBoolean("notification_support_voip_calls", false)
-                && (sbn.isOngoing() || shouldDisplayNonOngoingCallNotification(sbn))) {
+        if (isVoipCallNotification(sbn, prefs)) {
             handleCallNotification(sbn);
             return;
         }
 
         final boolean hasPicture = notificationHasPicture(sbn.getNotification());
 
-        if (shouldIgnoreNotification(sbn, false, hasPicture)) {
+        if (shouldIgnoreNotification(sbn, false, hasPicture, settings, appConfig)) {
             if (!"com.sec.android.app.clockpackage".equals(sbn.getPackageName())) {  // workaround to allow phone alarm notification
                 LOG.info("Ignoring notification: {}", sbn.getPackageName());          // need to fix
                 return;
@@ -460,26 +484,26 @@ public class NotificationListener extends NotificationListenerService {
         }
 
         NotificationSpec notificationSpec = new NotificationSpec(-1, notification.when);
-        notificationSpec.key = sbn.getKey();
+        notificationSpec.setKey(sbn.getKey());
 
         // determinate Source App Name ("Label")
         String name = NotificationUtils.getApplicationLabel(this, source);
         if (name != null) {
-            notificationSpec.sourceName = name;
+            notificationSpec.setSourceName(name);
         }
 
         // Get the app ID that generated this notification. For now only used by pebble color, but may be more useful later.
-        notificationSpec.sourceAppId = source;
+        notificationSpec.setSourceAppId(source);
 
         populateNotificationIcon(notification, source, notificationSpec);
 
-        notificationSpec.type = AppNotificationType.getInstance().get(source);
+        notificationSpec.setType(AppNotificationType.getInstance().get(source));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            notificationSpec.channelId = notification.getChannelId();
+            notificationSpec.setChannelId(notification.getChannelId());
         }
 
-        notificationSpec.category = notification.category;
+        notificationSpec.setCategory(notification.category);
 
         //FIXME: some quirks lookup table would be the minor evil here
         if (source.startsWith("com.fsck.k9") || source.startsWith("net.thunderbird.android")) {
@@ -489,8 +513,8 @@ public class NotificationListener extends NotificationListenerService {
             }
         }
 
-        if (notificationSpec.type == null) {
-            notificationSpec.type = NotificationType.UNKNOWN;
+        if (notificationSpec.getType() == null) {
+            notificationSpec.setType(NotificationType.UNKNOWN);
         }
 
         LOG.info(
@@ -501,23 +525,28 @@ public class NotificationListener extends NotificationListenerService {
                 notification.flags
         );
 
-        boolean preferBigText = prefs.getBoolean("notification_prefer_long_text", true);
+        dissectNotificationTo(notification, notificationSpec, settings.getPreferLongText());
 
-        dissectNotificationTo(notification, notificationSpec, preferBigText);
-
-        if (notificationSpec.title != null || notificationSpec.body != null) {
-            final String textToCheck = ensureNotNull(notificationSpec.title) + " " + ensureNotNull(notificationSpec.body);
-            if (!checkNotificationContentForWhiteAndBlackList(sbn.getPackageName().toLowerCase(), textToCheck)) {
-                return;
-            }
+        final CompiledNotificationAppConfig allAppsConfig = NotificationAppRepository.INSTANCE.get(NotificationAppConfig.ALL_APPS);
+        if (!NotificationAppRules.INSTANCE.passesFilters(allAppsConfig, appConfig, notificationSpec.getTitle(), notificationSpec.getBody())) {
+            return;
         }
 
         // ignore Gadgetbridge's very own notifications, except for those from the debug screen
         if (getApplicationContext().getPackageName().equals(source)) {
-            if (!getApplicationContext().getString(R.string.test_notification).equals(notificationSpec.title)) {
+            if (!getApplicationContext().getString(R.string.test_notification).equals(notificationSpec.getTitle())) {
                 return;
             }
         }
+
+        final NotificationText replacedText = NotificationAppRules.INSTANCE.applyReplacements(
+                allAppsConfig,
+                appConfig,
+                notificationSpec.getTitle(),
+                notificationSpec.getBody()
+        );
+        notificationSpec.setTitle(replacedText.getTitle());
+        notificationSpec.setBody(replacedText.getBody());
 
         NotificationCompat.WearableExtender wearableExtender = new NotificationCompat.WearableExtender(notification);
         List<NotificationCompat.Action> wearableActions = wearableExtender.getActions();
@@ -530,32 +559,32 @@ public class NotificationListener extends NotificationListenerService {
             return;
         }
 
-        notificationSpec.attachedActions = new ArrayList<>();
-        notificationSpec.dndSuppressed = dndSuppressed;
+        notificationSpec.setAttachedActions(new ArrayList<>());
+        notificationSpec.setDndSuppressed(dndSuppressed);
 
         // DISMISS action
         NotificationSpec.Action dismissAction = new NotificationSpec.Action();
-        dismissAction.title = getString(R.string.dismiss);
-        dismissAction.type = NotificationSpec.Action.TYPE_SYNTHETIC_DISMISS;
-        notificationSpec.attachedActions.add(dismissAction);
+        dismissAction.setTitle(getString(R.string.dismiss));
+        dismissAction.setType(NotificationSpec.Action.TYPE_SYNTHETIC_DISMISS);
+        notificationSpec.getAttachedActions().add(dismissAction);
 
         boolean hasWearableActions = false;
         for (NotificationCompat.Action act : wearableActions) {
             if (act != null) {
                 NotificationSpec.Action wearableAction = new NotificationSpec.Action();
-                wearableAction.title = String.valueOf(act.getTitle());
+                wearableAction.setTitle(String.valueOf(act.getTitle()));
                 final RemoteInput remoteInput;
                 if (act.getRemoteInputs() != null && act.getRemoteInputs().length > 0) {
-                    wearableAction.type = NotificationSpec.Action.TYPE_WEARABLE_REPLY;
+                    wearableAction.setType(NotificationSpec.Action.TYPE_WEARABLE_REPLY);
                     remoteInput = act.getRemoteInputs()[0];
                 } else {
-                    wearableAction.type = NotificationSpec.Action.TYPE_WEARABLE_SIMPLE;
+                    wearableAction.setType(NotificationSpec.Action.TYPE_WEARABLE_SIMPLE);
                     remoteInput = null;
                 }
-                notificationSpec.attachedActions.add(wearableAction);
-                wearableAction.handle = ((long) notificationSpec.getId() << 4) + notificationSpec.attachedActions.size();
-                mActionLookup.add((int) wearableAction.handle, new NotificationAction(act.getActionIntent(), remoteInput));
-                LOG.debug("Found wearable action {}: {} - {}  {}", notificationSpec.attachedActions.size(), (int) wearableAction.handle, act.getTitle(), sbn.getTag());
+                notificationSpec.getAttachedActions().add(wearableAction);
+                wearableAction.setHandle(((long) notificationSpec.getId() << 4) + notificationSpec.getAttachedActions().size());
+                mActionLookup.add((int) wearableAction.getHandle(), new NotificationAction(act.getActionIntent(), remoteInput));
+                LOG.debug("Found wearable action {}: {} - {}  {}", notificationSpec.getAttachedActions().size(), (int) wearableAction.getHandle(), act.getTitle(), sbn.getTag());
                 hasWearableActions = true;
             }
         }
@@ -564,10 +593,10 @@ public class NotificationListener extends NotificationListenerService {
             // If no wearable actions are sent, fallback to normal custom actions
             for (final Notification.Action act : notification.actions) {
                 final NotificationSpec.Action customAction = new NotificationSpec.Action();
-                customAction.title = String.valueOf(act.title);
+                customAction.setTitle(String.valueOf(act.title));
                 final RemoteInput remoteInput;
                 if (act.getRemoteInputs() != null && act.getRemoteInputs().length > 0) {
-                    customAction.type = NotificationSpec.Action.TYPE_CUSTOM_REPLY;
+                    customAction.setType(NotificationSpec.Action.TYPE_CUSTOM_REPLY);
                     android.app.RemoteInput ri = act.getRemoteInputs()[0];
                     // FIXME this is not very clean
                     remoteInput = new RemoteInput.Builder(ri.getResultKey())
@@ -577,33 +606,33 @@ public class NotificationListener extends NotificationListenerService {
                             .addExtras(ri.getExtras())
                             .build();
                 } else {
-                    customAction.type = NotificationSpec.Action.TYPE_CUSTOM_SIMPLE;
+                    customAction.setType(NotificationSpec.Action.TYPE_CUSTOM_SIMPLE);
                     remoteInput = null;
                 }
-                notificationSpec.attachedActions.add(customAction);
-                customAction.handle = ((long) notificationSpec.getId() << 4) + notificationSpec.attachedActions.size();
-                mActionLookup.add((int) customAction.handle, new NotificationAction(act.actionIntent, remoteInput));
-                LOG.info("Found custom action {}: {} - {}", notificationSpec.attachedActions.size(), (int) customAction.handle, act.title);
+                notificationSpec.getAttachedActions().add(customAction);
+                customAction.setHandle(((long) notificationSpec.getId() << 4) + notificationSpec.getAttachedActions().size());
+                mActionLookup.add((int) customAction.getHandle(), new NotificationAction(act.actionIntent, remoteInput));
+                LOG.info("Found custom action {}: {} - {}", notificationSpec.getAttachedActions().size(), (int) customAction.getHandle(), act.title);
             }
         }
 
         // OPEN action
         NotificationSpec.Action openAction = new NotificationSpec.Action();
-        openAction.title = getString(R.string._pebble_watch_open_on_phone);
-        openAction.type = NotificationSpec.Action.TYPE_SYNTHETIC_OPEN;
-        notificationSpec.attachedActions.add(openAction);
+        openAction.setTitle(getString(R.string._pebble_watch_open_on_phone));
+        openAction.setType(NotificationSpec.Action.TYPE_SYNTHETIC_OPEN);
+        notificationSpec.getAttachedActions().add(openAction);
 
         // MUTE action
         NotificationSpec.Action muteAction = new NotificationSpec.Action();
-        muteAction.title = getString(R.string._pebble_watch_mute);
-        muteAction.type = NotificationSpec.Action.TYPE_SYNTHETIC_MUTE;
-        notificationSpec.attachedActions.add(muteAction);
+        muteAction.setTitle(getString(R.string._pebble_watch_mute));
+        muteAction.setType(NotificationSpec.Action.TYPE_SYNTHETIC_MUTE);
+        notificationSpec.getAttachedActions().add(muteAction);
 
         mNotificationHandleLookup.add(notificationSpec.getId(), sbn.getPostTime()); // for both DISMISS and OPEN
         mPackageLookup.add(notificationSpec.getId(), sbn.getPackageName()); // for MUTE
 
-        if (notificationSpec.picturePath != null) {
-            lastPictureNotificationTime = notificationSpec.when;
+        if (notificationSpec.getPicturePath() != null) {
+            lastPictureNotificationTime = notificationSpec.getWhen();
         }
 
         notificationBurstPrevention.put(source, curTime);
@@ -632,8 +661,8 @@ public class NotificationListener extends NotificationListenerService {
         }
     }
 
-    private static boolean isOutsideNotificationTimes(final GBPrefs prefs) {
-        if (!prefs.getNotificationTimesEnabled()) {
+    private static boolean isOutsideNotificationTimes(final GBPrefs prefs, final NotificationSettings settings) {
+        if (!settings.getBlockIfOutOfNotificationTimes()) {
             return false;
         }
 
@@ -647,49 +676,6 @@ public class NotificationListener extends NotificationListenerService {
         }
 
         return shouldIgnore;
-    }
-
-    private boolean checkNotificationContentForWhiteAndBlackList(String packageName, String body) {
-        long start = System.currentTimeMillis();
-
-        List<String> wordsList = new ArrayList<>();
-        NotificationFilter notificationFilter;
-
-        try (DBHandler db = GBApplication.acquireDB()) {
-
-            NotificationFilterDao notificationFilterDao = db.getDaoSession().getNotificationFilterDao();
-            NotificationFilterEntryDao notificationFilterEntryDao = db.getDaoSession().getNotificationFilterEntryDao();
-
-            Query<NotificationFilter> query = notificationFilterDao.queryBuilder().where(NotificationFilterDao.Properties.AppIdentifier.eq(packageName.toLowerCase())).build();
-            notificationFilter = query.unique();
-
-            if (notificationFilter == null) {
-                LOG.debug("No Notification Filter found");
-                return true;
-            }
-
-            LOG.debug("Loaded notification filter for '{}'", packageName);
-            Query<NotificationFilterEntry> queryEntries = notificationFilterEntryDao.queryBuilder().where(NotificationFilterEntryDao.Properties.NotificationFilterId.eq(notificationFilter.getId())).build();
-
-            List<NotificationFilterEntry> filterEntries = queryEntries.list();
-
-            if (BuildConfig.DEBUG) {
-                LOG.info("Database lookup took '{}' ms", System.currentTimeMillis() - start);
-            }
-
-            if (!filterEntries.isEmpty()) {
-                for (NotificationFilterEntry temp : filterEntries) {
-                    wordsList.add(temp.getNotificationFilterContent());
-                    LOG.debug("Loaded filter word: " + temp.getNotificationFilterContent());
-                }
-            }
-
-        } catch (Exception e) {
-            LOG.error("Could not acquire DB.", e);
-            return true;
-        }
-
-        return shouldContinueAfterFilter(body, wordsList, notificationFilter);
     }
 
     private void handleCallNotification(StatusBarNotification sbn) {
@@ -785,74 +771,23 @@ public class NotificationListener extends NotificationListenerService {
         }
         activeCallPostTime = sbn.getPostTime();
         CallSpec callSpec = new CallSpec();
-        callSpec.number = number;
-        callSpec.sourceAppId = app;
+        callSpec.setNumber(number);
+        callSpec.setSourceAppId(app);
         if (appName != null) {
-            callSpec.sourceName = appName;
+            callSpec.setSourceName(appName);
         }
 
-        callSpec.isVoip = true;
+        callSpec.setVoip(true);
 
-        callSpec.key = sbn.getKey();
+        callSpec.setKey(sbn.getKey());
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            callSpec.channelId = noti.getChannelId();
+            callSpec.setChannelId(noti.getChannelId());
         }
-        callSpec.category = noti.category;
+        callSpec.setCategory(noti.category);
 
-        callSpec.command = callStarted ? CallSpec.CALL_START : CallSpec.CALL_INCOMING;
-        mLastCallCommand = callSpec.command;
+        callSpec.setCommand(callStarted ? CallSpec.CALL_START : CallSpec.CALL_INCOMING);
+        mLastCallCommand = callSpec.getCommand();
         GBApplication.deviceService().onSetCallState(callSpec);
-    }
-
-    boolean shouldContinueAfterFilter(String body, @NonNull List<String> wordsList, @NonNull NotificationFilter notificationFilter) {
-        LOG.debug("Mode: '{}' Submode: '{}' WordsList: '{}'", notificationFilter.getNotificationFilterMode(), notificationFilter.getNotificationFilterSubMode(), wordsList);
-
-        boolean allMode = notificationFilter.getNotificationFilterSubMode() == NOTIFICATION_FILTER_SUBMODE_ALL;
-
-        switch (notificationFilter.getNotificationFilterMode()) {
-            case NOTIFICATION_FILTER_MODE_BLACKLIST:
-                if (allMode) {
-                    for (String word : wordsList) {
-                        if (!body.contains(word)) {
-                            LOG.info("Not every word was found, blacklist has no effect, processing continues.");
-                            return true;
-                        }
-                    }
-                    LOG.info("Every word was found, blacklist has effect, processing stops.");
-                    return false;
-                } else {
-                    boolean containsAny = Strings.CS.containsAny(body, wordsList.toArray(new CharSequence[0]));
-                    if (!containsAny) {
-                        LOG.info("No matching word was found, blacklist has no effect, processing continues.");
-                    } else {
-                        LOG.info("At least one matching word was found, blacklist has effect, processing stops.");
-                    }
-                    return !containsAny;
-                }
-
-            case NOTIFICATION_FILTER_MODE_WHITELIST:
-                if (allMode) {
-                    for (String word : wordsList) {
-                        if (!body.contains(word)) {
-                            LOG.info("Not every word was found, whitelist has no effect, processing stops.");
-                            return false;
-                        }
-                    }
-                    LOG.info("Every word was found, whitelist has effect, processing continues.");
-                    return true;
-                } else {
-                    boolean containsAny = Strings.CS.containsAny(body, wordsList.toArray(new CharSequence[0]));
-                    if (containsAny) {
-                        LOG.info("At least one matching word was found, whitelist has effect, processing continues.");
-                    } else {
-                        LOG.info("No matching word was found, whitelist has no effect, processing stops.");
-                    }
-                    return containsAny;
-                }
-
-            default:
-                return true;
-        }
     }
 
     // Strip Unicode control sequences: some apps like Telegram add a lot of them for unknown reasons.
@@ -892,7 +827,7 @@ public class NotificationListener extends NotificationListenerService {
 
         CharSequence title = extras.getCharSequence(Notification.EXTRA_TITLE);
         if (title != null) {
-            notificationSpec.title = sanitizeUnicode(title.toString());
+            notificationSpec.setTitle(sanitizeUnicode(title.toString()));
         }
 
         CharSequence contentCS = null;
@@ -903,16 +838,33 @@ public class NotificationListener extends NotificationListenerService {
             contentCS = extras.getCharSequence(NotificationCompat.EXTRA_TEXT);
         }
         if (contentCS != null) {
-            notificationSpec.body = sanitizeUnicode(contentCS.toString());
+            notificationSpec.setBody(sanitizeUnicode(contentCS.toString()));
         }
 
         NotificationCompat.MessagingStyle messagingStyle = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(notification);
         if (messagingStyle != null) {
+            final CharSequence conversationTitle = messagingStyle.getConversationTitle();
+            if (conversationTitle != null) {
+                final String sanitizedConversationTitle = sanitizeUnicode(conversationTitle.toString());
+                if (!StringUtils.isBlank(sanitizedConversationTitle)) {
+                    notificationSpec.setConversationTitle(sanitizedConversationTitle);
+                }
+            }
             List<NotificationCompat.MessagingStyle.Message> messages = messagingStyle.getMessages();
             if (!messages.isEmpty()) {
                 // Get the last message (assumed to be the most recent)
                 NotificationCompat.MessagingStyle.Message lastMessage = messages.get(messages.size() - 1);
 
+                final androidx.core.app.Person senderPerson = lastMessage.getPerson();
+                if (senderPerson != null && !StringUtils.isBlank(senderPerson.getName())) {
+                    final String senderName = sanitizeUnicode(senderPerson.getName().toString());
+                    notificationSpec.setConversationSender(senderName);
+                }
+
+                final CharSequence messageText = lastMessage.getText();
+                if (!StringUtils.isBlank(messageText)) {
+                    notificationSpec.setConversationBody(sanitizeUnicode(messageText.toString()));
+                }
                 if (supportedPictureMimeTypes.contains(lastMessage.getDataMimeType()) && lastMessage.getDataUri() != null) {
                     ContentResolver contentResolver = getContentResolver();
 
@@ -920,14 +872,16 @@ public class NotificationListener extends NotificationListenerService {
                     try (Cursor cursor = contentResolver.query(lastMessage.getDataUri(), null, null, null, null)) {
                         if (cursor != null && cursor.moveToFirst()) {
                             int dataIndex = cursor.getColumnIndex(MediaStore.Images.Media.DATA);
-                            notificationSpec.picturePath = cursor.getString(dataIndex);
+                            if (dataIndex >= 0) {
+                                notificationSpec.setPicturePath(cursor.getString(dataIndex));
+                            }
                         }
                     } catch (Exception e) {
                         LOG.error("Failed to get notification picture path", e);
                     }
 
                     // Fallback - attempt to open the URI and copy it to cache
-                    if (notificationSpec.picturePath == null) {
+                    if (notificationSpec.getPicturePath() == null) {
                         Bitmap bmp = null;
                         try (InputStream inputStream = contentResolver.openInputStream(lastMessage.getDataUri())) {
                             bmp = BitmapFactory.decodeStream(inputStream);
@@ -935,7 +889,7 @@ public class NotificationListener extends NotificationListenerService {
                                 final File pictureFile = new File(this.notificationPictureCacheDirectory, String.valueOf(notificationSpec.getId()));
                                 try (FileOutputStream fos = new FileOutputStream(pictureFile)) {
                                     bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
-                                    notificationSpec.picturePath = pictureFile.getAbsolutePath();
+                                    notificationSpec.setPicturePath(pictureFile.getAbsolutePath());
                                 }
                             }
                         } catch (Exception e) {
@@ -950,14 +904,14 @@ public class NotificationListener extends NotificationListenerService {
             }
         }
 
-        if (notificationSpec.picturePath == null && extras.containsKey(NotificationCompat.EXTRA_PICTURE)) {
+        if (notificationSpec.getPicturePath() == null && extras.containsKey(NotificationCompat.EXTRA_PICTURE)) {
             final Bitmap bmp = (Bitmap) extras.get(NotificationCompat.EXTRA_PICTURE);
             if (bmp != null) {
                 File pictureFile = new File(this.notificationPictureCacheDirectory, String.valueOf(notificationSpec.getId()));
 
                 try (FileOutputStream fos = new FileOutputStream(pictureFile)) {
                     bmp.compress(Bitmap.CompressFormat.PNG, 100, fos);
-                    notificationSpec.picturePath = pictureFile.getAbsolutePath();
+                    notificationSpec.setPicturePath(pictureFile.getAbsolutePath());
                 } catch (Exception e) {
                     LOG.error("Failed to save picture to notification cache: {}", e.getMessage());
                 } finally {
@@ -966,11 +920,11 @@ public class NotificationListener extends NotificationListenerService {
             }
         }
 
-        if (notificationSpec.type == NotificationType.COL_REMINDER
-                && notificationSpec.body == null
-                && notificationSpec.title != null) {
-            notificationSpec.body = notificationSpec.title;
-            notificationSpec.title = null;
+        if (notificationSpec.getType() == NotificationType.COL_REMINDER
+                && notificationSpec.getBody() == null
+                && notificationSpec.getTitle() != null) {
+            notificationSpec.setBody(notificationSpec.getTitle());
+            notificationSpec.setTitle(null);
         }
     }
 
@@ -983,11 +937,11 @@ public class NotificationListener extends NotificationListenerService {
                 try {
                     final int resourceId = smallIcon.getResId();
                     if (resourceId != 0) {
-                        notificationSpec.iconId = resourceId;
+                        notificationSpec.setIconId(resourceId);
                         final String resourcePackage = smallIcon.getResPackage();
-                        notificationSpec.iconPackageId = StringUtils.isBlank(resourcePackage)
+                        notificationSpec.setIconPackageId(StringUtils.isBlank(resourcePackage)
                                 ? sourcePackage
-                                : resourcePackage;
+                                : resourcePackage);
                         return;
                     }
                 } catch (final IllegalStateException e) {
@@ -997,9 +951,9 @@ public class NotificationListener extends NotificationListenerService {
         }
 
         //noinspection deprecation
-        notificationSpec.iconId = notification.icon;
-        if (notificationSpec.iconId != 0) {
-            notificationSpec.iconPackageId = sourcePackage;
+        notificationSpec.setIconId(notification.icon);
+        if (notificationSpec.getIconId() != 0) {
+            notificationSpec.setIconPackageId(sourcePackage);
         }
     }
 
@@ -1062,8 +1016,13 @@ public class NotificationListener extends NotificationListenerService {
         if (isServiceNotRunningAndShouldIgnoreNotifications()) return;
 
         final GBPrefs prefs = GBApplication.getPrefs();
+        final CompiledNotificationAppConfig appConfig = NotificationAppRepository.INSTANCE.get(sbn.getPackageName());
+        final NotificationSettings settings = NotificationAppRules.INSTANCE.resolveSettings(
+            appConfig,
+            NotificationSettings.Companion.fromPrefs(prefs)
+        );
 
-        if (isOutsideNotificationTimes(prefs)) {
+        if (isOutsideNotificationTimes(prefs, settings)) {
             return;
         }
 
@@ -1078,7 +1037,7 @@ public class NotificationListener extends NotificationListenerService {
         // If media notifications ignore app list, check them before
         if (mediaIgnoresAppList && handleMediaSessionNotification(sbn)) return;
 
-        if (shouldIgnoreSource(sbn)) return;
+        if (shouldIgnoreSource(sbn, appConfig)) return;
 
         googleMapsNotificationHandler.handleRemove(sbn);
 
@@ -1089,12 +1048,12 @@ public class NotificationListener extends NotificationListenerService {
                 && activeCallPostTime == sbn.getPostTime()) {
             activeCallPostTime = 0;
             CallSpec callSpec = new CallSpec();
-            callSpec.command = CallSpec.CALL_END;
-            mLastCallCommand = callSpec.command;
+            callSpec.setCommand(CallSpec.CALL_END);
+            mLastCallCommand = callSpec.getCommand();
             GBApplication.deviceService().onSetCallState(callSpec);
         }
 
-        if (shouldIgnoreNotification(sbn, true, false)) return;
+        if (shouldIgnoreNotification(sbn, true, false, settings, appConfig)) return;
 
         // Build list of all currently active notifications
         ArrayList<Integer> activeNotificationsIds = new ArrayList<>();
@@ -1171,12 +1130,16 @@ public class NotificationListener extends NotificationListenerService {
     }
 
     private void dumpExtras(Bundle bundle) {
+        // reading an extra deserializes it, which for a bitmap or a remote view is far from free
+        if (!LOG.isDebugEnabled()) {
+            return;
+        }
         for (String key : bundle.keySet()) {
             Object value = bundle.get(key);
             if (value == null) {
                 continue;
             }
-            LOG.debug(String.format("Notification extra: %s %s (%s)", key, value.toString(), value.getClass().getName()));
+            LOG.debug("Notification extra: {} {} ({})", key, value, value.getClass().getName());
         }
     }
 
@@ -1205,7 +1168,7 @@ public class NotificationListener extends NotificationListenerService {
         return false;
     }
 
-    private boolean shouldIgnoreSource(StatusBarNotification sbn) {
+    private boolean shouldIgnoreSource(StatusBarNotification sbn, @Nullable final CompiledNotificationAppConfig appConfig) {
         String source = sbn.getPackageName();
 
         Prefs prefs = GBApplication.getPrefs();
@@ -1233,35 +1196,20 @@ public class NotificationListener extends NotificationListenerService {
             return true;
         }
 
-        if (source.equals("com.moez.QKSMS") ||
-                source.equals("com.android.mms") ||
-                source.equals("com.sonyericsson.conversations") ||
-                source.equals("com.android.messaging") ||
-                source.equals("com.google.android.apps.messaging") ||
-                source.equals("org.smssecure.smssecure") ||
-                source.equals("org.fossify.messages") ||
-                source.equals("com.goodwy.smsmessenger") ||
-                source.equals("com.simplemobiletools.smsmessenger") ||
-                source.equals("dev.octoshrimpy.quik")) {
+        if (prefs.getBoolean(GBPrefs.DEPRECATED_SMS_RECEIVER, false) && SMS_APPS.contains(source)) {
             if (!"never".equals(prefs.getString("notification_mode_sms", "when_screen_off"))) {
-                LOG.info("Ignoring notification, it's an sms notification");
+                LOG.info("Ignoring notification, it's a sms notification");
                 return true;
             }
         }
 
-        if (GBApplication.getPrefs().getString("notification_list_is_blacklist", "true").equals("true")) {
-            if (GBApplication.appIsNotifBlacklisted(source)) {
-                LOG.info("Ignoring notification, application is blacklisted");
-                return true;
-            }
-        } else {
-            if (GBApplication.appIsNotifBlacklisted(source)) {
-                LOG.info("Allowing notification, application is whitelisted");
+        if (!NotificationAppRules.INSTANCE.shouldSend(appConfig, NotificationAppRepository.INSTANCE.getDefaultAction())) {
+            if (prefs.getBoolean("notification_calls_ignore_application_list", true) && isVoipCallNotification(sbn, prefs)) {
+                LOG.debug("Allowing VoIP call notification from {}, calls ignore the application list", source);
                 return false;
-            } else {
-                LOG.info("Ignoring notification, application is not whitelisted");
-                return true;
             }
+            LOG.info("Ignoring notification, application is not allowed to send notifications");
+            return true;
         }
 
         return false;
@@ -1299,6 +1247,12 @@ public class NotificationListener extends NotificationListenerService {
         return !sbn.getUser().equals(currentUser);
     }
 
+    private boolean isVoipCallNotification(final StatusBarNotification sbn, final Prefs prefs) {
+        return NotificationCompat.CATEGORY_CALL.equals(sbn.getNotification().category)
+                && prefs.getBoolean("notification_support_voip_calls", false)
+                && (sbn.isOngoing() || shouldDisplayNonOngoingCallNotification(sbn));
+    }
+
     private boolean shouldDisplayNonOngoingCallNotification(StatusBarNotification sbn) {
         String source = sbn.getPackageName();
         NotificationType type = AppNotificationType.getInstance().get(source);
@@ -1312,7 +1266,9 @@ public class NotificationListener extends NotificationListenerService {
 
     private boolean shouldIgnoreNotification(StatusBarNotification sbn,
                                              boolean remove,
-                                             boolean hasPicture) {
+                                             boolean hasPicture,
+                                             final NotificationSettings settings,
+                                             @Nullable final CompiledNotificationAppConfig appConfig) {
         Notification notification = sbn.getNotification();
         String source = sbn.getPackageName();
 
@@ -1320,6 +1276,7 @@ public class NotificationListener extends NotificationListenerService {
         //ignore notifications marked as LocalOnly https://developer.android.com/reference/android/app/Notification.html#FLAG_LOCAL_ONLY
         //some Apps always mark their notifications as read-only
         if (NotificationCompat.getLocalOnly(notification) &&
+                (appConfig == null || !appConfig.getConfig().getForwardLocalOnly()) &&
                 type != NotificationType.WECHAT &&
                 type != NotificationType.TELEGRAM &&
                 type != NotificationType.OUTLOOK &&
@@ -1334,7 +1291,7 @@ public class NotificationListener extends NotificationListenerService {
         // Check for screen on when posting the notification; for removal, the screen
         // has to be on (obviously)
         if (!remove) {
-            if (!prefs.getBoolean("notifications_generic_whenscreenon", false)) {
+            if (!settings.getWhenScreenOn()) {
                 final PowerManager powermanager = (PowerManager) getSystemService(POWER_SERVICE);
                 if (powermanager != null && powermanager.isScreenOn()) {
                     if (!isDreaming) {
@@ -1348,7 +1305,7 @@ public class NotificationListener extends NotificationListenerService {
             }
         }
 
-        if (prefs.getBoolean("notifications_ignore_low_priority", true)) {
+        if (settings.getIgnoreLowPriority()) {
             Boolean isImportant = null;
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && notification.getChannelId() != null) {
                 String channel_id = notification.getChannelId();

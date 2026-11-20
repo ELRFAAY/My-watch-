@@ -22,13 +22,16 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.LauncherActivityInfo;
 import android.content.pm.LauncherApps;
 import android.content.pm.PackageManager;
+import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
 import android.os.Process;
 import android.os.UserHandle;
 import android.os.UserManager;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.res.ResourcesCompat;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -45,14 +48,14 @@ public class NotificationUtils {
 
     @NonNull
     public static String getPreferredTextFor(NotificationSpec notificationSpec, int lengthBody, int lengthSubject, Context context) {
-        switch (notificationSpec.type) {
+        switch (notificationSpec.getType()) {
             case GENERIC_ALARM_CLOCK:
-                return StringUtils.getFirstOf(notificationSpec.title, notificationSpec.subject);
+                return StringUtils.getFirstOf(notificationSpec.getTitle(), notificationSpec.getSubject());
             case GENERIC_SMS:
             case GENERIC_EMAIL:
-                return formatText(notificationSpec.sender, notificationSpec.subject, notificationSpec.body, lengthBody, lengthSubject, context);
+                return formatText(notificationSpec.getSender(), notificationSpec.getSubject(), notificationSpec.getBody(), lengthBody, lengthSubject, context);
             case GENERIC_NAVIGATION:
-                return StringUtils.getFirstOf(notificationSpec.title, notificationSpec.body);
+                return StringUtils.getFirstOf(notificationSpec.getTitle(), notificationSpec.getBody());
             case CONVERSATIONS:
             case FACEBOOK_MESSENGER:
             case GOOGLE_MESSENGER:
@@ -72,7 +75,7 @@ public class NotificationUtils {
             case WHATSAPP:
             case VIBER:
             case WECHAT:
-                return StringUtils.ensureNotNull(notificationSpec.body);
+                return StringUtils.ensureNotNull(notificationSpec.getBody());
         }
         return "";
     }
@@ -97,11 +100,16 @@ public class NotificationUtils {
     }
 
     public static String getPreferredTextFor(CallSpec callSpec) {
-        return StringUtils.getFirstOf(callSpec.name, callSpec.number);
+        return StringUtils.getFirstOf(callSpec.getName(), callSpec.getNumber());
     }
 
     @Nullable
     public static Drawable getAppIcon(final Context context, final String packageName) {
+        final int navigationIcon = NavigationUtils.getIconResource(packageName);
+        if (navigationIcon != 0) {
+            return ResourcesCompat.getDrawable(context.getResources(), navigationIcon, context.getTheme());
+        }
+
         try {
             return context.getPackageManager().getApplicationIcon(packageName);
         } catch (final PackageManager.NameNotFoundException ignored) {
@@ -113,6 +121,77 @@ public class NotificationUtils {
 
             return null;
         }
+    }
+
+    /**
+     * Get the icon for a notification: the notification's own small icon if it can be loaded,
+     * otherwise the icon of the source app. Apps that are only installed in another profile
+     * (e.g. the work profile) are looked up in that profile.
+     */
+    @Nullable
+    public static Drawable getNotificationIcon(final Context context, final NotificationSpec notificationSpec) {
+        if (notificationSpec.getIconId() != 0 && notificationSpec.getIconPackageId() != null) {
+            final Drawable icon = getPackageDrawable(context, notificationSpec.getIconPackageId(), notificationSpec.getIconId());
+            if (icon != null) {
+                return icon;
+            }
+        }
+
+        if (notificationSpec.getSourceAppId() == null) {
+            return null;
+        }
+
+        return getAppIcon(context, notificationSpec.getSourceAppId());
+    }
+
+    /**
+     * Load a drawable from another package's resources. If the package is not installed in the
+     * current profile, look for it in the other profiles of this user (e.g. the work profile).
+     */
+    @Nullable
+    private static Drawable getPackageDrawable(final Context context, final String packageName, final int resourceId) {
+        try {
+            final Context packageContext = context.createPackageContext(packageName, 0);
+            return ResourcesCompat.getDrawable(packageContext.getResources(), resourceId, null);
+        } catch (final PackageManager.NameNotFoundException e) {
+            // Not installed in the current profile - try the other profiles below
+        } catch (final Exception e) {
+            LOG.debug("Failed to load drawable {} from {}: {}", resourceId, packageName, e.getMessage());
+            return null;
+        }
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return null;
+        }
+
+        try {
+            final LauncherApps launcherApps = (LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
+            final UserManager userManager = (UserManager) context.getSystemService(Context.USER_SERVICE);
+            final UserHandle currentUser = Process.myUserHandle();
+            for (final UserHandle userHandle : userManager.getUserProfiles()) {
+                if (userHandle.equals(currentUser)) {
+                    continue;
+                }
+                try {
+                    final ApplicationInfo applicationInfo = launcherApps.getApplicationInfo(packageName, 0, userHandle);
+                    if (applicationInfo == null) {
+                        continue;
+                    }
+                    final Resources resources = context.getPackageManager().getResourcesForApplication(applicationInfo);
+                    final Drawable drawable = ResourcesCompat.getDrawable(resources, resourceId, null);
+                    if (drawable != null) {
+                        LOG.debug("Loaded drawable {} from {} in profile {}", resourceId, packageName, userHandle);
+                        return drawable;
+                    }
+                } catch (final Exception e) {
+                    LOG.debug("Failed to load drawable {} from {} in profile {}: {}", resourceId, packageName, userHandle, e.getMessage());
+                }
+            }
+        } catch (final Exception e) {
+            LOG.warn("Error while searching other profiles for {}", packageName, e);
+        }
+
+        return null;
     }
 
     @Nullable
@@ -169,35 +248,40 @@ public class NotificationUtils {
         final List<String> ret = new LinkedList<>();
 
         // Get apps for the current user
-        final List<ApplicationInfo> currentUserApps = pm.getInstalledApplications(PackageManager.GET_META_DATA);
+        final List<ApplicationInfo> currentUserApps = pm.getInstalledApplications(0);
         for (final ApplicationInfo app : currentUserApps) {
             ret.add(app.packageName);
         }
 
         // Add all apps from other users (eg. manager profile)
+        for (final LauncherActivityInfo app : getOtherProfileActivities(context)) {
+            final String packageName = app.getApplicationInfo().packageName;
+            if (!ret.contains(packageName)) {
+                ret.add(packageName);
+            }
+        }
+
+        return ret;
+    }
+
+    /**
+     * Returns the launcher activities of the other user profiles, for example a work profile.
+     */
+    @NonNull
+    public static List<LauncherActivityInfo> getOtherProfileActivities(final Context context) {
+        final List<LauncherActivityInfo> ret = new LinkedList<>();
         try {
             final UserHandle currentUser = Process.myUserHandle();
             final LauncherApps launcher = (LauncherApps) context.getSystemService(Context.LAUNCHER_APPS_SERVICE);
             final UserManager um = (UserManager) context.getSystemService(Context.USER_SERVICE);
-            final List<UserHandle> userProfiles = um.getUserProfiles();
-            for (final UserHandle userProfile : userProfiles) {
-                if (userProfile.equals(currentUser)) {
-                    continue;
-                }
-
-                final List<LauncherActivityInfo> userActivityList = launcher.getActivityList(null, userProfile);
-
-                for (final LauncherActivityInfo app : userActivityList) {
-                    final String packageName = app.getApplicationInfo().packageName;
-                    if (!ret.contains(packageName)) {
-                        ret.add(packageName);
-                    }
+            for (final UserHandle userProfile : um.getUserProfiles()) {
+                if (!userProfile.equals(currentUser)) {
+                    ret.addAll(launcher.getActivityList(null, userProfile));
                 }
             }
         } catch (final Exception e) {
             LOG.error("Failed to get apps from other users", e);
         }
-
         return ret;
     }
 

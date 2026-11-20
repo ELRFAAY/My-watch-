@@ -76,6 +76,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDevic
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
+import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 
 public class MakibesHR3DeviceSupport extends AbstractBTLESingleDeviceSupport implements SharedPreferences.OnSharedPreferenceChangeListener {
 
@@ -190,7 +191,7 @@ public class MakibesHR3DeviceSupport extends AbstractBTLESingleDeviceSupport imp
 
         byte sender;
 
-        switch (notificationSpec.type) {
+        switch (notificationSpec.getType()) {
             case FACEBOOK:
             case FACEBOOK_MESSENGER:
                 sender = MakibesHR3Constants.ARG_SEND_NOTIFICATION_SOURCE_FACEBOOK;
@@ -221,11 +222,11 @@ public class MakibesHR3DeviceSupport extends AbstractBTLESingleDeviceSupport imp
 
         String message = "";
 
-        if (notificationSpec.title != null) {
-            message += (notificationSpec.title + ": ");
+        if (notificationSpec.getTitle() != null) {
+            message += (notificationSpec.getTitle() + ": ");
         }
 
-        message += notificationSpec.body;
+        message += StringUtils.ensureNotNull(notificationSpec.getBody());
 
         this.sendNotification(transactionBuilder,
                 sender, message);
@@ -306,9 +307,9 @@ public class MakibesHR3DeviceSupport extends AbstractBTLESingleDeviceSupport imp
     @Override
     public void onSetCallState(CallSpec callSpec) {
         TransactionBuilder transactionBuilder = this.createTransactionBuilder("callstate");
-        LOG.debug("callSpec " + callSpec.command);
-        if (callSpec.command == CallSpec.CALL_INCOMING) {
-            this.sendNotification(transactionBuilder, MakibesHR3Constants.ARG_SEND_NOTIFICATION_SOURCE_CALL, callSpec.name);
+        LOG.debug("callSpec " + callSpec.getCommand());
+        if (callSpec.getCommand() == CallSpec.CALL_INCOMING) {
+            this.sendNotification(transactionBuilder, MakibesHR3Constants.ARG_SEND_NOTIFICATION_SOURCE_CALL, callSpec.getName());
         } else {
             this.sendNotification(transactionBuilder, MakibesHR3Constants.ARG_SEND_NOTIFICATION_SOURCE_STOP_CALL, "");
         }

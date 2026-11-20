@@ -40,13 +40,15 @@ import java.util.zip.ZipOutputStream;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
-import nodomain.freeyourgadget.gadgetbridge.GBDatabaseManager;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiState;
 import nodomain.freeyourgadget.gadgetbridge.entities.Device;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
+import nodomain.freeyourgadget.gadgetbridge.widgets.WidgetInstance;
+import nodomain.freeyourgadget.gadgetbridge.widgets.WidgetLayoutStore;
 
 public class ZipBackupExportJob extends AbstractZipBackupJob {
     private static final Logger LOG = LoggerFactory.getLogger(ZipBackupExportJob.class);
@@ -140,9 +142,27 @@ public class ZipBackupExportJob extends AbstractZipBackupJob {
                 if (devicePrefs != null) {
                     exportPreferences(zipOut, devicePrefs, String.format(Locale.ROOT, PREFS_DEVICE_FILENAME, dbDevice.getIdentifier()));
                 }
+
+                final SharedPreferences huaweiCapabilities = GBApplication.getContext().getSharedPreferences(
+                    HuaweiState.getCapabilitiesSharedPreferencesName(dbDevice.getIdentifier()),
+                    Context.MODE_PRIVATE
+                );
+                if (!huaweiCapabilities.getAll().isEmpty()) {
+                    LOG.debug("Exporting Huawei capabilities for {}", dbDevice.getIdentifier());
+                    exportPreferences(zipOut, huaweiCapabilities, String.format(Locale.ROOT, PREFS_HUAWEI_CAPABILITIES_FILENAME, dbDevice.getIdentifier()));
+                }
             }
         } catch (final Exception e) {
             throw new IOException("Failed to export device preferences", e);
+        }
+
+        final List<WidgetInstance> widgetInstances = WidgetLayoutStore.INSTANCE.instances();
+        for (final WidgetInstance widgetInstance : widgetInstances) {
+            LOG.debug("Exporting widget preferences for {}", widgetInstance.getInstanceId());
+            final SharedPreferences widgetPrefs = GBApplication.getWidgetSharedPrefs(widgetInstance.getInstanceId());
+            if (widgetPrefs != null) {
+                exportPreferences(zipOut, widgetPrefs, String.format(Locale.ROOT, PREFS_WIDGET_FILENAME, widgetInstance.getInstanceId()));
+            }
         }
     }
 
@@ -166,7 +186,7 @@ public class ZipBackupExportJob extends AbstractZipBackupJob {
         final ZipEntry zipEntry = new ZipEntry(DATABASE_FILENAME);
         zipOut.putNextEntry(zipEntry);
 
-        GBDatabaseManager.exportDB(zipOut);
+        GBApplication.app().getDatabaseManager().exportDB(zipOut);
 
         zipOut.closeEntry();
     }

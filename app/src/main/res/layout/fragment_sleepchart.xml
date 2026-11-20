@@ -28,8 +28,8 @@
 
         <ImageView
             android:layout_weight="2"
-            android:layout_marginTop="15dp"
-            android:layout_marginBottom="10dp"
+            android:layout_marginTop="@dimen/chart_section_spacing"
+            android:layout_marginBottom="@dimen/chart_gauge_bottom_spacing"
             android:id="@+id/sleep_stages_gauge"
             android:layout_width="180dp"
             android:layout_height="180dp"
@@ -37,175 +37,58 @@
             android:scaleType="fitStart" />
 
         <LinearLayout
+            android:id="@+id/sleep_legend_stats_container"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="wrap_content"
+            android:layout_marginStart="15dp"
+            android:layout_marginEnd="15dp"
+            android:layout_marginBottom="15dp"
+            android:orientation="vertical" />
 
-            <GridLayout
-                android:background="@color/gauge_line_color"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:columnCount="2"
-                >
-                <LinearLayout
-                    style="@style/GridTile"
-                    android:layout_marginBottom="0dp"
-                    >
-                    <View
-                        android:layout_width="fill_parent"
-                        android:layout_height="5dp"
-                        android:background="@color/chart_deep_sleep_dark"
-                        android:layout_marginBottom="10dp"
-                        />
-                    <TextView
-                        android:id="@+id/sleep_chart_legend_deep_time"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/stats_empty_value"
-                        android:textColor="?attr/textColorPrimary"
-                        android:textSize="20sp" />
+        <nodomain.freeyourgadget.gadgetbridge.activities.workouts.SectionHeaderView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            app:sectionTitle="@string/last_night_timeline" />
 
-                    <TextView
-                        android:id="@+id/sleep_chart_legend_deep_legend"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/sleep_colored_stats_deep"
-                        android:textSize="12sp" />
-                </LinearLayout>
-                <LinearLayout
-                    style="@style/GridTile"
-                    android:layout_marginBottom="0dp"
-                    >
-                    <View
-                        android:layout_width="fill_parent"
-                        android:layout_height="5dp"
-                        android:background="@color/chart_light_sleep_dark"
-                        android:layout_marginBottom="10dp"
-                        />
-
-                    <TextView
-                        android:id="@+id/sleep_chart_legend_light_time"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/stats_empty_value"
-                        android:textColor="?attr/textColorPrimary"
-                        android:textSize="20sp" />
-
-                    <TextView
-                        android:id="@+id/sleep_chart_legend_light_legend"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/sleep_colored_stats_light"
-                        android:textSize="12sp" />
-                </LinearLayout>
-                <LinearLayout
-                    style="@style/GridTile"
-                    android:layout_height="fill_parent"
-                    android:layout_marginBottom="0dp"
-                    >
-                    <LinearLayout
-                        android:id="@+id/sleep_chart_legend_rem_time_wrapper"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        >
-                        <View
-                            android:layout_width="fill_parent"
-                            android:layout_height="5dp"
-                            android:background="@color/chart_rem_sleep_dark"
-                            android:layout_marginBottom="10dp"
-                            />
-
-                        <TextView
-                            android:id="@+id/sleep_chart_legend_rem_time"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:gravity="center"
-                            android:text="@string/stats_empty_value"
-                            android:textColor="?attr/textColorPrimary"
-                            android:textSize="20sp" />
-
-                        <TextView
-                            android:id="@+id/sleep_chart_legend_rem_legend"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:gravity="center"
-                            android:text="@string/sleep_colored_stats_rem"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <LinearLayout
-                    style="@style/GridTile"
-                    android:layout_marginBottom="0dp"
-                    android:layout_height="fill_parent"
-                    >
-                    <LinearLayout
-                        android:id="@+id/sleep_chart_legend_awake_time_wrapper"
-                        android:layout_width="fill_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        >
-                        <View
-                            android:layout_width="fill_parent"
-                            android:layout_height="5dp"
-                            android:background="@color/chart_awake_sleep_dark"
-                            android:layout_marginBottom="10dp"
-                            />
-                        <TextView
-                            android:id="@+id/sleep_chart_legend_awake_time"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/stats_empty_value"
-                            android:textColor="?attr/textColorPrimary"
-                            android:textSize="20sp" />
-
-                        <TextView
-                            android:id="@+id/sleep_chart_legend_awake_legend"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/abstract_chart_fragment_kind_awake_sleep"
-                            android:textSize="12sp" />
-                    </LinearLayout>
-                </LinearLayout>
-            </GridLayout>
-        </LinearLayout>
-
-        <nodomain.freeyourgadget.gadgetbridge.activities.charts.sleep.SleepDetailsView
-            android:id="@+id/sleep_details"
+        <nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.GbChartView
+            android:id="@+id/sleepchart"
             android:layout_width="fill_parent"
             android:layout_height="300dp"
-            android:layout_marginStart="2dp"
-            android:layout_marginTop="15dp"
-            android:layout_marginEnd="2dp"
-            android:layout_marginBottom="15dp"
             android:layout_weight="4" />
 
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/sleep_chart_overlay_group"
-            android:layout_width="fill_parent"
+        <nodomain.freeyourgadget.gadgetbridge.activities.charts.mpchart.ChartLegendView
+            android:id="@+id/sleepchart_legend"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="4"
-            app:singleSelection="true"
-            android:layout_marginStart="10dp"
-            android:layout_marginEnd="10dp"
-            android:layout_marginBottom="10dp"/>
+            android:layout_marginTop="8dp"
+            android:layout_marginBottom="10dp" />
+
+        <nodomain.freeyourgadget.gadgetbridge.activities.charts.ChartChipScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:clipToPadding="false"
+            android:scrollbars="none">
+
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/sleep_chart_overlay_group"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:singleLine="true"
+                app:singleSelection="true"
+                android:layout_marginBottom="10dp" />
+
+        </nodomain.freeyourgadget.gadgetbridge.activities.charts.ChartChipScrollView>
 
         <LinearLayout
             android:id="@+id/sleep_stats_container"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="15dp"
-            android:orientation="vertical"/>
-
-        <com.github.mikephil.charting.charts.LineChart
-            android:id="@+id/sleepchart"
-            android:layout_width="fill_parent"
-            android:layout_height="300dp"
-            android:layout_marginTop="15dp"
+            android:layout_marginStart="15dp"
+            android:layout_marginEnd="15dp"
             android:layout_marginBottom="25dp"
-            android:layout_weight="4" />
+            android:orientation="vertical"/>
 
     </LinearLayout>
 </ScrollView>

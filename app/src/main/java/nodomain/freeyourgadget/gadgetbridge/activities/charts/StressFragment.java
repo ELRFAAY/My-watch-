@@ -2,25 +2,22 @@ package nodomain.freeyourgadget.gadgetbridge.activities.charts;
 
 import android.content.Context;
 
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
-import com.github.mikephil.charting.charts.Chart;
-import com.github.mikephil.charting.components.LegendEntry;
-
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartTheme;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.StressSample;
 
-abstract class StressFragment<D extends ChartsData> extends AbstractChartFragment<D> {
+public abstract class StressFragment<D extends ChartsData> extends AbstractChartFragment<D> {
 
     protected int BACKGROUND_COLOR;
     protected int DESCRIPTION_COLOR;
@@ -36,9 +33,10 @@ abstract class StressFragment<D extends ChartsData> extends AbstractChartFragmen
 
     @Override
     protected void init() {
-        BACKGROUND_COLOR = GBApplication.getBackgroundColor(requireContext());
-        LEGEND_TEXT_COLOR = DESCRIPTION_COLOR = TEXT_COLOR = GBApplication.getTextColor(requireContext());
-        CHART_TEXT_COLOR = SUB_TEXT_COLOR = GBApplication.getSecondaryTextColor(requireContext());
+        final ChartTheme chartTheme = ChartTheme.from(requireContext());
+        BACKGROUND_COLOR = chartTheme.getBackgroundColor();
+        LEGEND_TEXT_COLOR = DESCRIPTION_COLOR = TEXT_COLOR = chartTheme.getTextColor();
+        CHART_TEXT_COLOR = SUB_TEXT_COLOR = chartTheme.getSecondaryTextColor();
     }
 
     protected List<? extends StressSample> getStressSamples(DBHandler db, GBDevice device, int tsStart, int tsEnd) {
@@ -64,19 +62,6 @@ abstract class StressFragment<D extends ChartsData> extends AbstractChartFragmen
         if (firstSample.getTimestamp() > tsStartMillis) {
             samples.add(0, new EmptyStressSample(tsStartMillis));
         }
-    }
-
-    protected List<LegendEntry> createLegendEntries(Chart<?> chart) {
-        List<LegendEntry> legendEntries = new ArrayList<>(StressType.values().length);
-
-        for (final StressType stressType : StressType.values()) {
-            final LegendEntry entry = new LegendEntry();
-            entry.label = stressType.getLabel(requireContext());
-            entry.formColor = stressType.getColor(requireContext());
-            legendEntries.add(entry);
-        }
-
-        return legendEntries;
     }
 
     protected Map<StressType, Integer> calculateStressTotals(Iterable<? extends StressSample> samples, int[] stressRanges, int sampleRate) {
@@ -176,5 +161,11 @@ abstract class StressFragment<D extends ChartsData> extends AbstractChartFragmen
                 return StressType.HIGH;
             }
         }
+    }
+
+    @Nullable
+    @Override
+    public ChartDataRange getAvailableDataRange(final GBDevice device, final DBHandler db) {
+        return ChartDataRange.ofSamples(device.getDeviceCoordinator().getStressSampleProvider(device, db.getDaoSession()));
     }
 }

@@ -19,7 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.garmin;
 import android.bluetooth.BluetoothGattCharacteristic;
 
 import org.junit.Assert;
-import org.junit.BeforeClass;
+import org.junit.Before;
 import org.junit.Test;
 
 import java.io.ByteArrayOutputStream;
@@ -42,12 +42,19 @@ import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.deviceevents.IncomingFitDefinitionDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FieldDefinition;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitLocalMessageBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.NativeFITMessages;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordData;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordDefinition;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordHeader;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.baseTypes.BaseType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.exception.FitParseException;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitDeviceSettings;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitFileId;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitHsaBodyBatteryData;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitNavigationAlert;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSport;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitUserProfile;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.FitDataMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.FitDefinitionMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.GFDIMessage;
@@ -57,9 +64,10 @@ import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 public class GarminSupportTest extends TestBase {
-    @BeforeClass
-    public static void forceUtc() {
+    @Before
+    public void forceUtc() {
         // FIXME this is hacky, but we need the timestamps to match in the toString comparisons below
+        // Robolectric restores the default time zone after each test, so this must run before each test
         TimeZone.setDefault(TimeZone.getTimeZone("UTC"));
     }
 
@@ -107,7 +115,7 @@ public class GarminSupportTest extends TestBase {
         Assert.assertEquals(1, events.size());
         Assert.assertTrue((events.getFirst() instanceof IncomingFitDefinitionDeviceEvent));
 
-        final FitLocalMessageHandler fitLocalMessageHandler = new FitLocalMessageHandler(support, ((IncomingFitDefinitionDeviceEvent) events.getFirst()).getRecordDefinitions());
+        final FitLocalMessageHandler fitLocalMessageHandler = new FitLocalMessageHandler(support, ((IncomingFitDefinitionDeviceEvent) events.getFirst()).getRecordDefinitions(), 375);
 
         final byte[] incomingData = GB.hexStringToByteArray("2E00941302CA960015070000000703466F726572756E6E65722033350000000000000000000000000101010197F3");
         FitDataMessage fitDataMessage = (FitDataMessage) GFDIMessage.parseIncoming(incomingData);
@@ -121,7 +129,7 @@ public class GarminSupportTest extends TestBase {
     @Test
     public void testBaseFields() {
 
-        RecordDefinition recordDefinition = new RecordDefinition(new RecordHeader((byte) 6), ByteOrder.LITTLE_ENDIAN, NativeFITMessages.FIT_WEATHER(), null, null); //just some random data
+        RecordDefinition recordDefinition = new RecordDefinition(new RecordHeader((byte) 6), ByteOrder.LITTLE_ENDIAN, NativeFITMessages.FIT_WEATHER_CONDITIONS(), null, null); //just some random data
         List<FieldDefinition> fieldDefinitionList = new ArrayList<>();
         for (BaseType baseType :
                 BaseType.values()) {
@@ -372,7 +380,7 @@ public class GarminSupportTest extends TestBase {
     public void TestFitFileSettings2() throws FitParseException, IOException {
         //https://github.com/polyvertex/fitdecode/blob/48b6554d8a3baf33f8b5b9b2fd079fcbe9ac8ce2/tests/files/Settings2.fit
         byte[] fileContents = readBinaryResource("/TestFitFileSettings2.fit");
-        String expectedOutput = readTextResource("/TestFitFileSettings2.txt");
+        String expectedOutput = readTextResource("/TestFitFileSettings2.txt").trim();
 
         FitFile fitFile = FitFile.parseIncoming(fileContents);
         String actualOutput = fitFile.toString().replace("}, Fit", "},\nFit").replace("}, RecordData{", "},\nRecordData{");
@@ -384,7 +392,7 @@ public class GarminSupportTest extends TestBase {
     public void TestFitFileDevelopersField() throws FitParseException, IOException {
         //https://github.com/polyvertex/fitdecode/blob/48b6554d8a3baf33f8b5b9b2fd079fcbe9ac8ce2/tests/files/DeveloperData.fit
         byte[] fileContents = readBinaryResource("/TestFitFileDevelopersField.fit");
-        String expectedOutput = readTextResource("/TestFitFileDevelopersField.txt");
+        String expectedOutput = readTextResource("/TestFitFileDevelopersField.txt").trim();;
 
         FitFile fitFile = FitFile.parseIncoming(fileContents);
         String actualOutput = fitFile.toString().replace("}, Fit", "},\nFit").replace("}, RecordData{", "},\nRecordData{");
@@ -397,12 +405,78 @@ public class GarminSupportTest extends TestBase {
     @Test
     public void TestFitMessageTypeParsing() throws FitParseException, IOException {
         byte[] fileContents = readBinaryResource("/TestFitMessageTypeParsing.fit");
-        String expected = readTextResource("/TestFitMessageTypeParsing.txt");
+        String expected = readTextResource("/TestFitMessageTypeParsing.txt").trim();
 
         FitFile fitFile = FitFile.parseIncoming(fileContents);
         String actual = fitFile.toString().replace("}, Fit", "},\nFit").replace("}, RecordData{", "},\nRecordData{");
         Assert.assertEquals(expected, actual);
         getAllFitFieldValues(fitFile);
+    }
+
+    // Encode -> Decode some FIT arrays
+    @Test
+    public void TestFitArrays() throws FitParseException, IOException {
+        final FitLocalMessageBuilder messages = new FitLocalMessageBuilder();
+
+        var fileId = new FitFileId.Builder()
+            .setType(FileType.FILETYPE.DEBUG)
+            .setManufacturer(1)
+            .setProduct(2)
+            .setSerialNumber(3L)
+            .setTimeCreated(GarminTimeUtils.GARMIN_TIME_EPOCH + 4L)
+            .setProductName("GB-TestFitArrays")
+            .build(messages.getNextAvailableLocalMessageType());
+        messages.addRecordData(fileId);
+
+        var devBuilder = new FitDeviceSettings.Builder();
+        // UINT32
+        devBuilder.setTimeOffset(new Long[]{0xFFFFFFFEL, 0xFFFFFFFFL, 1L, 0L});
+        // UINT16
+        devBuilder.setAlarmsTime(new Integer[]{0xFFFE, 0xFFFF, 1, 0});
+        // ENUM
+        devBuilder.setAlarmsMode(new Integer[]{0xFE, 0xFF, 1, 0});
+        // UINT32Z
+        devBuilder.setAlarmsRepeat(new Long[]{0xFFFFFFFFL, 0L, 2L, 1L});
+        var dev = devBuilder.build(messages.getNextAvailableLocalMessageType());
+        messages.addRecordData(dev);
+
+        var userBuilder = new FitUserProfile.Builder();
+        // BYTE
+        userBuilder.setGlobalId(new Integer[]{0x7F, 0xFF, 1, 0});
+        var user = userBuilder.build(messages.getNextAvailableLocalMessageType());
+        messages.addRecordData(user);
+
+        var sportBuilder = new FitSport.Builder();
+        // UINT8
+        sportBuilder.setColor(new Integer[]{0xFE, 0xFF, 1, 0});
+        var sport = sportBuilder.build(messages.getNextAvailableLocalMessageType());
+        messages.addRecordData(sport);
+
+        var navBuilder = new FitNavigationAlert.Builder();
+        // FLOAT32
+        navBuilder.setDistance(new Float[]{1.5f, Float.intBitsToFloat(0xFFFFFFFF), -1.5f, 0.0f});
+        // SINT32
+        navBuilder.setTime(new Long[]{0x7FFFFFFEl, 0x7FFFFFFFL, -1L, 0L});
+        var nav = navBuilder.build(messages.getNextAvailableLocalMessageType());
+        messages.addRecordData(nav);
+
+        var hsaBuilder = new FitHsaBodyBatteryData.Builder();
+        // SINT8
+        hsaBuilder.setLevel(new Integer[]{0x7E, 0x7F, -1, 0});
+        // SINT16
+        hsaBuilder.setUncharged(new Integer[]{0x7FFE, 0x7FFF, -1, 0});
+        var hsa = hsaBuilder.build(messages.getNextAvailableLocalMessageType());
+        messages.addRecordData(hsa);
+
+        final FitFile genFit = new FitFile(messages.getRecordDataList());
+        byte[] genBytes = genFit.getOutgoingMessage();
+
+        FitFile readFit = FitFile.parseIncoming(genBytes);
+
+        String actual = genFit.toString().replace("}, Fit", "},\nFit").replace("}, RecordData{", "},\nRecordData{");
+
+        String expectedText = readTextResource("/TestFitArrays.txt").trim();
+        Assert.assertEquals(expectedText, actual);
     }
 
     // try to retrieve the value of each message's fields

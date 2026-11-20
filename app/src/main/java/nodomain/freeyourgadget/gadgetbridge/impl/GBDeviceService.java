@@ -47,15 +47,21 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.appmanager.config.DynamicAppConfig;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.LoyaltyCard;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventCameraRemote;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.MessagePrivacyMode;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppRepository;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppRules;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationSettings;
 import nodomain.freeyourgadget.gadgetbridge.model.Alarm;
 import nodomain.freeyourgadget.gadgetbridge.model.CalendarEventSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.CallSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.CannedMessagesSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.Contact;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceService;
+import nodomain.freeyourgadget.gadgetbridge.model.FindDeviceTarget;
 import nodomain.freeyourgadget.gadgetbridge.model.MusicSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.MusicStateSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.NavigationInfoSpec;
+import nodomain.freeyourgadget.gadgetbridge.model.NavigationRouteSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.Reminder;
 import nodomain.freeyourgadget.gadgetbridge.model.WorldClock;
@@ -71,26 +77,7 @@ public class GBDeviceService implements DeviceService {
     protected final Context mContext;
     private final GBDevice mDevice;
     private final Class<? extends Service> mServiceClass;
-    public static final String[] transliterationExtras = new String[]{
-            EXTRA_NOTIFICATION_SENDER,
-            EXTRA_NOTIFICATION_SUBJECT,
-            EXTRA_NOTIFICATION_TITLE,
-            EXTRA_NOTIFICATION_BODY,
-            EXTRA_NOTIFICATION_SOURCENAME,
-            EXTRA_CALL_DISPLAYNAME,
-            EXTRA_CALL_SOURCENAME,
-            EXTRA_MUSIC_ARTIST,
-            EXTRA_MUSIC_ALBUM,
-            EXTRA_MUSIC_TRACK,
-            EXTRA_CALENDAREVENT_TITLE,
-            EXTRA_CALENDAREVENT_DESCRIPTION,
-            EXTRA_CALENDAREVENT_LOCATION,
-            EXTRA_CALENDAREVENT_CALNAME,
-    };
-    private final Executor mainExecutor = ContextCompat.getMainExecutor(GBApplication.getContext());
-
-    private final ConflatingDispatcher<NavigationInfoSpec> navigationDispatcher =
-            new ConflatingDispatcher<>(mainExecutor, this::forwardNavigationInfo);
+    private final ConflatingDispatcher<NavigationInfoSpec> navigationDispatcher;
     private static final Logger LOG = LoggerFactory.getLogger(GBDeviceService.class);
 
     public GBDeviceService(@NonNull Context context) {
@@ -101,6 +88,8 @@ public class GBDeviceService implements DeviceService {
         mContext = context;
         mDevice = device;
         mServiceClass = DeviceCommunicationService.class;
+        final Executor mainExecutor = ContextCompat.getMainExecutor(context);
+        navigationDispatcher = new ConflatingDispatcher<>(mainExecutor, this::forwardNavigationInfo);
     }
 
     @Override
@@ -119,14 +108,6 @@ public class GBDeviceService implements DeviceService {
     }
 
     protected void invokeService(@NonNull Intent intent) {
-
-        if (RtlUtils.rtlSupport()) {
-            for (String extra : transliterationExtras) {
-                if (intent.hasExtra(extra)) {
-                    intent.putExtra(extra, RtlUtils.fixRtl(intent.getStringExtra(extra)));
-                }
-            }
-        }
 
         if (mDevice != null) {
             intent.putExtra(GBDevice.EXTRA_DEVICE, mDevice);
@@ -174,30 +155,29 @@ public class GBDeviceService implements DeviceService {
 
     @Override
     public void onNotification(@NonNull NotificationSpec notificationSpec) {
-        String messagePrivacyMode = GBApplication.getPrefs().getString("pref_message_privacy_mode",
-                GBApplication.getContext().getString(R.string.p_message_privacy_mode_off));
-        boolean hideMessageDetails = messagePrivacyMode.equals(GBApplication.getContext().getString(R.string.p_message_privacy_mode_complete));
-        boolean hideMessageBodyOnly = messagePrivacyMode.equals(GBApplication.getContext().getString(R.string.p_message_privacy_mode_bodyonly));
+        if (!NotificationAppRepository.INSTANCE.ensureLoaded()) {
+            LOG.warn("Dropping notification, the notification app configs are not loaded");
+            return;
+        }
+        final MessagePrivacyMode messagePrivacyMode = NotificationAppRules.INSTANCE.resolveSettings(
+                NotificationAppRepository.INSTANCE.get(notificationSpec.getSourceAppId()),
+                NotificationSettings.Companion.fromPrefs(GBApplication.getPrefs())
+        ).getPrivacy();
+        final boolean hideMessageDetails = messagePrivacyMode == MessagePrivacyMode.COMPLETE;
+        final boolean hideMessageBodyOnly = messagePrivacyMode == MessagePrivacyMode.BODY_ONLY;
+
+        NotificationSpec privacyCleared = notificationSpec.copyOf();
+
+        privacyCleared = privacyCleared.withSender(coalesce(privacyCleared.getSender(), getContactDisplayNameByNumber(privacyCleared.getPhoneNumber())));
+
+        if (hideMessageDetails) {
+            privacyCleared = privacyCleared.withMessageDetailsCleared();
+        } else if (hideMessageBodyOnly) {
+            privacyCleared = privacyCleared.withMessageBodyCleared();
+        }
 
         Intent intent = createIntent().setAction(ACTION_NOTIFICATION)
-                .putExtra(EXTRA_NOTIFICATION_FLAGS, notificationSpec.flags)
-                .putExtra(EXTRA_NOTIFICATION_PHONENUMBER, hideMessageDetails ? null : notificationSpec.phoneNumber)
-                .putExtra(EXTRA_NOTIFICATION_SENDER, hideMessageDetails ? null : coalesce(notificationSpec.sender, getContactDisplayNameByNumber(notificationSpec.phoneNumber)))
-                .putExtra(EXTRA_NOTIFICATION_SUBJECT, hideMessageDetails ? null : notificationSpec.subject)
-                .putExtra(EXTRA_NOTIFICATION_TITLE, hideMessageDetails ? null : notificationSpec.title)
-                .putExtra(EXTRA_NOTIFICATION_BODY, hideMessageDetails || hideMessageBodyOnly ? null : notificationSpec.body)
-                .putExtra(EXTRA_NOTIFICATION_ID, notificationSpec.getId())
-                .putExtra(EXTRA_NOTIFICATION_KEY, notificationSpec.key)
-                .putExtra(EXTRA_NOTIFICATION_TYPE, notificationSpec.type)
-                .putExtra(EXTRA_NOTIFICATION_ACTIONS, notificationSpec.attachedActions)
-                .putExtra(EXTRA_NOTIFICATION_SOURCENAME, notificationSpec.sourceName)
-                .putExtra(EXTRA_NOTIFICATION_SOURCEAPPID, notificationSpec.sourceAppId)
-                .putExtra(EXTRA_NOTIFICATION_ICONID, notificationSpec.iconId)
-                .putExtra(EXTRA_NOTIFICATION_ICONPACKAGEID, notificationSpec.iconPackageId)
-                .putExtra(NOTIFICATION_PICTURE_PATH, notificationSpec.picturePath)
-                .putExtra(EXTRA_NOTIFICATION_DNDSUPPRESSED, notificationSpec.dndSuppressed)
-                .putExtra(EXTRA_NOTIFICATION_CHANNEL_ID, notificationSpec.channelId)
-                .putExtra(EXTRA_NOTIFICATION_CATEGORY, notificationSpec.category);
+                .putExtra(EXTRA_NOTIFICATION_SPEC, privacyCleared.withRtlFix());
         invokeService(intent);
     }
 
@@ -227,49 +207,36 @@ public class GBDeviceService implements DeviceService {
         Context context = GBApplication.getContext();
         String currentPrivacyMode = GBApplication.getPrefs().getString("pref_call_privacy_mode", GBApplication.getContext().getString(R.string.p_call_privacy_mode_off));
         if (currentPrivacyMode.equals(context.getString(R.string.p_call_privacy_mode_name))) {
-            callSpec.name = callSpec.number;
+            callSpec.setName(callSpec.getNumber());
         } else if (currentPrivacyMode.equals(context.getString(R.string.p_call_privacy_mode_complete))) {
-            callSpec.number = null;
-            callSpec.name = null;
+            callSpec.setNumber(null);
+            callSpec.setName(null);
         } else if (currentPrivacyMode.equals(context.getString(R.string.p_call_privacy_mode_number))) {
-            callSpec.name = coalesce(callSpec.name, getContactDisplayNameByNumber(callSpec.number));
-            if (callSpec.name != null && !callSpec.name.equals(callSpec.number)) {
-                callSpec.number = null;
+            callSpec.setName(coalesce(callSpec.getName(), getContactDisplayNameByNumber(callSpec.getNumber())));
+            if (callSpec.getName() != null && !callSpec.getName().equals(callSpec.getNumber())) {
+                callSpec.setNumber(null);
             }
         } else {
-            callSpec.name = coalesce(callSpec.name, getContactDisplayNameByNumber(callSpec.number));
+            callSpec.setName(coalesce(callSpec.getName(), getContactDisplayNameByNumber(callSpec.getNumber())));
         }
 
         Intent intent = createIntent().setAction(ACTION_CALLSTATE)
-                .putExtra(EXTRA_CALL_PHONENUMBER, callSpec.number)
-                .putExtra(EXTRA_CALL_DISPLAYNAME, callSpec.name)
-                .putExtra(EXTRA_CALL_SOURCENAME, callSpec.sourceName)
-                .putExtra(EXTRA_CALL_SOURCEAPPID, callSpec.sourceAppId)
-                .putExtra(EXTRA_CALL_KEY, callSpec.key)
-                .putExtra(EXTRA_CALL_CHANNELID, callSpec.channelId)
-                .putExtra(EXTRA_CALL_CATEGORY, callSpec.category)
-                .putExtra(EXTRA_CALL_ISVOIP, callSpec.isVoip)
-                .putExtra(EXTRA_CALL_COMMAND, callSpec.command)
-                .putExtra(EXTRA_CALL_DNDSUPPRESSED, callSpec.dndSuppressed);
+                .putExtra(EXTRA_CALL_SPEC, callSpec.withRtlFix());
+
         invokeService(intent);
     }
 
     @Override
     public void onSetCannedMessages(@NonNull CannedMessagesSpec cannedMessagesSpec) {
         Intent intent = createIntent().setAction(ACTION_SETCANNEDMESSAGES)
-                .putExtra(EXTRA_CANNEDMESSAGES_TYPE, cannedMessagesSpec.type)
-                .putExtra(EXTRA_CANNEDMESSAGES, cannedMessagesSpec.cannedMessages);
+                .putExtra(EXTRA_CANNEDMESSAGES_SPEC, cannedMessagesSpec);
         invokeService(intent);
     }
 
     @Override
     public void onSetMusicState(@NonNull MusicStateSpec stateSpec) {
         Intent intent = createIntent().setAction(ACTION_SETMUSICSTATE)
-                .putExtra(EXTRA_MUSIC_REPEAT, stateSpec.repeat)
-                .putExtra(EXTRA_MUSIC_RATE, stateSpec.playRate)
-                .putExtra(EXTRA_MUSIC_STATE, stateSpec.state)
-                .putExtra(EXTRA_MUSIC_SHUFFLE, stateSpec.shuffle)
-                .putExtra(EXTRA_MUSIC_POSITION, stateSpec.position);
+                .putExtra(EXTRA_MUSIC_STATE_SPEC, stateSpec);
         invokeService(intent);
     }
 
@@ -316,20 +283,30 @@ public class GBDeviceService implements DeviceService {
     }
 
     @Override
+    public void onSyncWorkoutTemplate(final long templateId) {
+        Intent intent = createIntent().setAction(ACTION_SYNC_WORKOUT_TEMPLATE)
+                .putExtra(EXTRA_WORKOUT_TEMPLATE_ID, templateId);
+        invokeService(intent);
+    }
+
+    @Override
     public void onSetMusicInfo(@NonNull MusicSpec musicSpec) {
+        final MusicSpec withRtlFix = musicSpec.withRtlFix();
         Intent intent = createIntent().setAction(ACTION_SETMUSICINFO)
-                .putExtra(EXTRA_MUSIC_ARTIST, musicSpec.artist)
-                .putExtra(EXTRA_MUSIC_ALBUM, musicSpec.album)
-                .putExtra(EXTRA_MUSIC_TRACK, musicSpec.track)
-                .putExtra(EXTRA_MUSIC_DURATION, musicSpec.duration)
-                .putExtra(EXTRA_MUSIC_TRACKCOUNT, musicSpec.trackCount)
-                .putExtra(EXTRA_MUSIC_TRACKNR, musicSpec.trackNr);
+                .putExtra(EXTRA_MUSIC_SPEC, withRtlFix);
         invokeService(intent);
     }
 
     @Override
     public void onSetNavigationInfo(@NonNull NavigationInfoSpec navigationInfoSpec) {
         navigationDispatcher.offer(navigationInfoSpec);
+    }
+
+    @Override
+    public void onSetNavigationRoute(@NonNull NavigationRouteSpec navigationRouteSpec) {
+        Intent intent = createIntent().setAction(ACTION_SETNAVIGATIONROUTE)
+                .putExtra(EXTRA_NAVIGATION_ROUTE_SPEC, navigationRouteSpec);
+        invokeService(intent);
     }
 
     private void forwardNavigationInfo(NavigationInfoSpec navigationInfoSpec) {
@@ -352,6 +329,13 @@ public class GBDeviceService implements DeviceService {
         Intent intent = createIntent().setAction(ACTION_INSTALL)
                 .putExtra(EXTRA_URI, uri)
                 .putExtra(EXTRA_OPTIONS, options);
+        invokeService(intent);
+    }
+
+    @Override
+    public void onInstall(final long sessionId) {
+        final Intent intent = createIntent().setAction(ACTION_INSTALL_SESSION)
+                .putExtra(EXTRA_INSTALL_SESSION_ID, sessionId);
         invokeService(intent);
     }
 
@@ -446,8 +430,14 @@ public class GBDeviceService implements DeviceService {
 
     @Override
     public void onFindDevice(boolean start) {
+        onFindDevice(start, FindDeviceTarget.ALL);
+    }
+
+    @Override
+    public void onFindDevice(final boolean start, @NonNull final FindDeviceTarget target) {
         Intent intent = createIntent().setAction(ACTION_FIND_DEVICE)
-                .putExtra(EXTRA_FIND_START, start);
+                .putExtra(EXTRA_FIND_START, start)
+                .putExtra(EXTRA_FIND_TARGET, target);
         invokeService(intent);
     }
 
@@ -501,22 +491,10 @@ public class GBDeviceService implements DeviceService {
 
     @Override
     public void onAddCalendarEvent(@NonNull CalendarEventSpec calendarEventSpec) {
+        final CalendarEventSpec withRtlFix = calendarEventSpec.withRtlFix();
+
         Intent intent = createIntent().setAction(ACTION_ADD_CALENDAREVENT)
-                .putExtra(EXTRA_CALENDAREVENT_ID, calendarEventSpec.id)
-                .putExtra(EXTRA_CALENDAREVENT_EVENT_ID, calendarEventSpec.eventId)
-                .putExtra(EXTRA_CALENDAREVENT_TYPE, calendarEventSpec.type)
-                .putExtra(EXTRA_CALENDAREVENT_TIMESTAMP, calendarEventSpec.timestamp)
-                .putExtra(EXTRA_CALENDAREVENT_DURATION, calendarEventSpec.durationInSeconds)
-                .putExtra(EXTRA_CALENDAREVENT_ALLDAY, calendarEventSpec.allDay)
-                .putExtra(EXTRA_CALENDAREVENT_REMINDERS, calendarEventSpec.reminders)
-                .putExtra(EXTRA_CALENDAREVENT_TITLE, calendarEventSpec.title)
-                .putExtra(EXTRA_CALENDAREVENT_DESCRIPTION, calendarEventSpec.description)
-                .putExtra(EXTRA_CALENDAREVENT_CALNAME, calendarEventSpec.calName)
-                .putExtra(EXTRA_CALENDAREVENT_CALENDAR_COLOR, calendarEventSpec.calendarColor)
-                .putExtra(EXTRA_CALENDAREVENT_COLOR, calendarEventSpec.color)
-                .putExtra(EXTRA_CALENDAREVENT_LOCATION, calendarEventSpec.location)
-                .putExtra(EXTRA_CALENDAREVENT_STATUS, calendarEventSpec.location)
-                .putExtra(EXTRA_CALENDAREVENT_ATTENDING_STATUS, calendarEventSpec.location);
+                .putExtra(EXTRA_CALENDAREVENT_SPEC, withRtlFix);
         invokeService(intent);
     }
 
@@ -597,6 +575,14 @@ public class GBDeviceService implements DeviceService {
     public void onSetLedColor(int color) {
         Intent intent = createIntent().setAction(ACTION_SET_LED_COLOR)
                 .putExtra(EXTRA_LED_COLOR, color);
+        invokeService(intent);
+    }
+
+    @Override
+    public void onSendWatchAppMessage(@NonNull final String appId, @NonNull final byte[] payload) {
+        Intent intent = createIntent().setAction(ACTION_SEND_WATCH_APP_MESSAGE)
+                .putExtra(EXTRA_WATCH_APP_ID, appId)
+                .putExtra(EXTRA_WATCH_APP_PAYLOAD, payload);
         invokeService(intent);
     }
 

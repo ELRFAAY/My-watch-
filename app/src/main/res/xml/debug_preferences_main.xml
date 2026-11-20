@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <com.bytehamster.lib.preferencesearch.SearchPreference
+        android:key="searchPreference"
+        app:isPreferenceVisible="false" />
 
     <Preference
         android:icon="@drawable/ic_add"
@@ -69,6 +73,13 @@
             android:title="@string/menuitem_weather" />
 
         <Preference
+            android:fragment="nodomain.freeyourgadget.gadgetbridge.activities.debug.NavigationDebugFragment"
+            android:icon="@drawable/ic_navigation"
+            android:key="pref_debug_navigation"
+            android:persistent="false"
+            android:title="@string/pref_header_navigation" />
+
+        <Preference
             android:fragment="nodomain.freeyourgadget.gadgetbridge.activities.debug.DatabaseDebugFragment"
             android:icon="@drawable/ic_database"
             android:key="pref_debug_database"
@@ -98,6 +109,13 @@
             tools:ignore="NewApi" />
 
         <Preference
+            android:fragment="nodomain.freeyourgadget.gadgetbridge.activities.debug.DashboardDebugFragment"
+            android:icon="@drawable/ic_dashboard"
+            android:key="pref_debug_dashboard"
+            android:persistent="false"
+            android:title="@string/bottom_nav_dashboard" />
+
+        <Preference
             android:fragment="nodomain.freeyourgadget.gadgetbridge.activities.debug.WidgetsDebugFragment"
             android:icon="@drawable/ic_widgets"
             android:key="pref_debug_widgets"
@@ -124,6 +142,13 @@
             android:key="pref_debug_other"
             android:persistent="false"
             android:title="@string/debug_other_actions" />
+
+        <Preference
+            android:fragment="nodomain.freeyourgadget.gadgetbridge.activities.debug.InternetHelperDebugFragment"
+            android:icon="@drawable/ic_language"
+            android:key="pref_debug_internethelper"
+            android:persistent="false"
+            android:title="@string/prefs_internet_helper_title" />
 
     </PreferenceCategory>
 

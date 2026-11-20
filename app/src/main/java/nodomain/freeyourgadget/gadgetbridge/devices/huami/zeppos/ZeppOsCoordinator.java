@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.devices.huami.zeppos;
 import android.app.Activity;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 
 import androidx.annotation.NonNull;
@@ -31,7 +32,6 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -52,7 +52,6 @@ import nodomain.freeyourgadget.gadgetbridge.capabilities.password.PasswordCapabi
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.InstallHandler;
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider;
-import nodomain.freeyourgadget.gadgetbridge.devices.SleepAsAndroidFeature;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiConst;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiExtendedSampleProvider;
@@ -61,6 +60,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrackProvider;
+import nodomain.freeyourgadget.gadgetbridge.model.workouts.spec.WorkoutTemplateSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.HuamiLanguageType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.HuamiVibrationPatternNotificationType;
@@ -119,7 +119,7 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
 
     @NonNull
     @Override
-    public final Class<? extends DeviceSupport> getDeviceSupportClass(final GBDevice device) {
+    public final DeviceSupport createDeviceSupport(@NonNull final GBDevice device) {
         // Prioritize user choice
         DeviceCoordinator.ConnectionType connType = GBApplication.getDevicePrefs(device).getForcedConnectionTypeFromPrefs();
         if (connType == DeviceCoordinator.ConnectionType.BOTH) {
@@ -127,8 +127,8 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
         }
 
         return switch (connType) {
-            case BOTH, BT_CLASSIC -> ZeppOsBtbrSupport.class;
-            default -> ZeppOsBtleSupport.class;
+            case BOTH, BT_CLASSIC -> new ZeppOsBtbrSupport();
+            default -> new ZeppOsBtleSupport();
         };
     }
 
@@ -236,11 +236,6 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
     }
 
     @Override
-    public boolean supportsSleepAsAndroid(@NonNull GBDevice device) {
-        return true;
-    }
-
-    @Override
     public boolean supportsSleepScore(@NonNull final GBDevice device) {
         return true;
     }
@@ -252,7 +247,7 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
 
     @Override
     public boolean supportsHrvMeasurement(@NonNull final GBDevice device) {
-        return !hasDisplay() || supportsDisplayItem(device, "hrv") || supportsDisplayItem(device, "readiness");
+        return !hasDisplay() || supportsDisplayItem(device, "hrv") || supportsDisplayItem(device, "readiness") || supportsDisplayItem(device, "bio_charge");
     }
 
     @Override
@@ -312,7 +307,7 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
 
     @Override
     public ActivitySummaryParser getActivitySummaryParser(final GBDevice device, final Context context) {
-        return new ZeppOsActivitySummaryParser(context);
+        return new ZeppOsActivitySummaryParser(context, device);
     }
 
     @Override
@@ -368,7 +363,8 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
 
     @Override
     public boolean supportsAudioRecordings(@NonNull final GBDevice device) {
-        return supportsDisplayItem(device, "voice_memos") && supportsBleFileTransfer(device, "voicememo");
+        return supportsDisplayItem(device, "voice_memos") &&
+            (supportsBleFileTransfer(device, "voicememo") || supportsWifiFtp(device));
     }
 
     @Override
@@ -388,6 +384,15 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
         return new int[]{R.xml.devicesettings_zeppos_experimental};
     }
 
+    @Nullable
+    @Override
+    public WorkoutTemplateSpec getWorkoutTemplateSpec(@NonNull final GBDevice device) {
+        if (!supportsBleFileTransfer(device, "sport")) {
+            return null;
+        }
+        return ZeppOsWorkoutTemplateSpec.INSTANCE.build();
+    }
+
     /**
      * Returns a superset of all settings supported by Zepp OS Devices. Unsupported settings are removed
      * by {@link ZeppOsSettingsCustomizer}.
@@ -405,6 +410,9 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
         }
         if (supportsAudioRecordings(device)) {
             deviceSpecificSettings.addRootScreen(R.xml.devicesettings_audio_recordings);
+        }
+        if (supportsWifiFtp(device) && supportsDisplayItem(device, "music")) {
+            deviceSpecificSettings.addRootScreen(R.xml.devicesettings_musicmanagement);
         }
 
         //
@@ -471,13 +479,16 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
                 workout.add(R.xml.devicesettings_workout_keep_screen_on);
             }
             workout.add(R.xml.devicesettings_workout_detection);
+            if (supportsBleFileTransfer(device, "sport")) {
+                workout.add(R.xml.devicesettings_workout_templates);
+            }
         }
 
         //
         // Notifications
         //
+        final List<Integer> notifications = deviceSpecificSettings.addRootScreen(DeviceSpecificSettingsScreen.CALLS_AND_NOTIFICATIONS);
         if (hasDisplay()) {
-            final List<Integer> notifications = deviceSpecificSettings.addRootScreen(DeviceSpecificSettingsScreen.CALLS_AND_NOTIFICATIONS);
             if (supportsBluetoothPhoneCalls(device)) {
                 notifications.add(R.xml.devicesettings_phone_calls_watch_pair);
             } else {
@@ -492,7 +503,13 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
             if (getCannedRepliesSlotCount(device) > 0) {
                 notifications.add(R.xml.devicesettings_canned_reply_16);
             }
+            if (supportsNavigation(device)) {
+                notifications.add(R.xml.devicesettings_navigation_notifications);
+            }
             notifications.add(R.xml.devicesettings_transliteration);
+        } else {
+            // As of #6755 we support forwarding notifications
+            notifications.add(R.xml.devicesettings_send_app_notifications);
         }
 
         //
@@ -547,6 +564,7 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
         }
         if (supportsFtpServer(device)) {
             developer.add(R.xml.devicesettings_ftp_server);
+            developer.add(R.xml.devicesettings_ftp_file_browser);
         }
         developer.add(R.xml.devicesettings_keep_activity_data_on_device);
         developer.add(R.xml.devicesettings_huami2021_fetch_operation_time_unit);
@@ -659,6 +677,12 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
         return supportsWifiHotspot(device);
     }
 
+    public boolean supportsWifiFtp(final GBDevice device) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+            supportsWifiHotspot(device) &&
+            supportsFtpServer(device);
+    }
+
     public boolean hasGps(final GBDevice device) {
         return supportsConfig(device, ZeppOsConfigService.ConfigArg.AGPS_UPDATE_TIME);
     }
@@ -683,8 +707,19 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
         return supportsDisplayItem(device, "map");
     }
 
+    @Override
+    public boolean supportsNavigation(@NonNull final GBDevice device) {
+        return hasDisplay();
+    }
+
+    @Override
+    public boolean supportsCallControl(@NonNull final GBDevice device) {
+        return supportsPhoneCalls(device) && hasDisplay();
+    }
+
     public boolean supportsMusicUpload(final GBDevice device) {
-        return supportsDisplayItem(device, "music") && supportsBleFileTransfer(device, "music");
+        return supportsDisplayItem(device, "music") &&
+            (supportsBleFileTransfer(device, "music") || supportsWifiFtp(device));
     }
 
     private boolean supportsConfig(final GBDevice device, final ZeppOsConfigService.ConfigArg config) {
@@ -717,5 +752,25 @@ public abstract class ZeppOsCoordinator extends HuamiCoordinator {
                 .stream()
                 .map(BarcodeFormat::valueOf)
                 .collect(Collectors.toSet());
+    }
+
+    @Override
+    public boolean supportsInternetAccess(@NonNull final GBDevice device) {
+        return supportsWifiHotspot(device);
+    }
+
+    @Override
+    public boolean supportsSmsReply(@NonNull final GBDevice device) {
+        return getCannedRepliesSlotCount(device) > 0;
+    }
+
+    @Override
+    public boolean supportsPhoneSilentMode(@NonNull final GBDevice device) {
+        return hasDisplay();
+    }
+
+    @Override
+    public boolean supportsGpsSharing(@NonNull final GBDevice device) {
+        return hasDisplay() && !hasGps(device);
     }
 }

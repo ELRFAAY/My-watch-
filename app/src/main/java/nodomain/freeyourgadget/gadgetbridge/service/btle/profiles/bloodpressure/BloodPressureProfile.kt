@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 
 class BloodPressureProfile<T : AbstractBTLESingleDeviceSupport>(val support: T) : AbstractBleProfile<T>(support) {
     override fun enableNotify(builder: TransactionBuilder, enable: Boolean) {
-        builder.notify(GattCharacteristic.UUID_CHARACTERISTIC_BLOOD_PRESSURE_MEASUREMENT, enable)
+        builder.notify(GattCharacteristic.CHARACTERISTIC_BLOOD_PRESSURE_MEASUREMENT.uuid, enable)
     }
 
     override fun onCharacteristicChanged(
@@ -24,7 +24,7 @@ class BloodPressureProfile<T : AbstractBTLESingleDeviceSupport>(val support: T) 
         characteristic: BluetoothGattCharacteristic,
         value: ByteArray
     ): Boolean {
-        if (GattCharacteristic.UUID_CHARACTERISTIC_BLOOD_PRESSURE_MEASUREMENT != characteristic.uuid) {
+        if (GattCharacteristic.CHARACTERISTIC_BLOOD_PRESSURE_MEASUREMENT.uuid != characteristic.uuid) {
             return false
         }
 
@@ -120,5 +120,7 @@ class BloodPressureProfile<T : AbstractBTLESingleDeviceSupport>(val support: T) 
         const val FLAG_PULSE_RATE = 0x04
         const val FLAG_USER_ID = 0x08
         const val FLAG_MEASUREMENT_STATUS = 0x10
+
+        const val USER_ID_UNKNOWN = 0xff
     }
 }

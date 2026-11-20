@@ -34,8 +34,8 @@ abstract class XiaomiScooterCoordinator : AbstractBLEDeviceCoordinator() {
         return "Xiaomi"
     }
 
-    override fun getDeviceSupportClass(device: GBDevice): Class<out DeviceSupport?> {
-        return XiaomiScooterSupport::class.java
+    override fun createDeviceSupport(device: GBDevice): DeviceSupport {
+        return XiaomiScooterSupport()
     }
 
     override fun createDevice(candidate: GBDeviceCandidate, deviceType: DeviceType): GBDevice? {
@@ -214,8 +214,8 @@ abstract class XiaomiScooterCoordinator : AbstractBLEDeviceCoordinator() {
                 icon = R.drawable.ic_refresh,
                 dependency = DeviceSettingsPreferenceConst.PREF_XIAOMI_SCOOTER_TIRE_PRESSURE_ENABLED,
                 confirmationMessage = R.string.xiaomi_scooter_tire_pressure_reset_confirmation,
-                onClick = { handler ->
-                    handler.notifyPreferenceChanged(DeviceSettingsPreferenceConst.PREF_XIAOMI_SCOOTER_TIRE_PRESSURE_RESET)
+                onClick = { _, device ->
+                    GBApplication.deviceService(device).onSendConfiguration(DeviceSettingsPreferenceConst.PREF_XIAOMI_SCOOTER_TIRE_PRESSURE_RESET)
                     true
                 },
             )

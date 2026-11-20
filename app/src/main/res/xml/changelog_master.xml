@@ -1,5 +1,449 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changelog>
+    <!-- For contributors: do not modify this file - the project maintainers will update it as needed -->
+    <release version="2026.11.1" versioncode="257">
+        <change>Charts: Show sleep period chart total last, below a divider</change>
+        <change>Dashboard: Center axis labels under their bars</change>
+        <change>Dashboard: Fix manage widgets setting</change>
+        <change>Dashboard: Fix tiles reshuffling on long press</change>
+        <change>Dashboard: Improve support for large font sizes</change>
+        <change>Dashboard: Show awake sleep in the day widget</change>
+        <change>Dashboard: Use HRV weekly average chart color for the line</change>
+        <change>Dashboard: Use the sleep chart theme colors in widgets</change>
+        <change>Endurain: Fix SSO login callback</change>
+        <change>Fix crash on weather processing on Android &lt; 13</change>
+        <change>Garmin: Fix regression in web request URL encoding</change>
+        <change>Health Connect: Fix skin temperature deltas relative to the baseline</change>
+        <change>Zepp OS: Improve BTBR packet handling</change>
+    </release>
+    <release version="2026.11.0" versioncode="256">
+        <change>Initial support for Anker Soundcore Motion+, R50i NC, V20i</change>
+        <change>Initial support for Bettdow FB051 (MoYoung / Da Fit)</change>
+        <change>Initial support for Beurer BM59</change>
+        <change>Initial support for BRAZ/7HARRY (FitPro)</change>
+        <change>Initial support for Casio GG-B100</change>
+        <change>Initial support for Colmi P10</change>
+        <change>Initial support for Fire-Boltt 069, KW19-B, Ninja Phantom (MoYoung / Da Fit)</change>
+        <change>Initial support for GE Fit Plus (QN-Scale)</change>
+        <change>Initial support for HiFuture Zone 2 (GloryFit)</change>
+        <change>Initial support for Huawei Watch 6 / 6 Pro / D3</change>
+        <change>Initial support for iGPSPORT BSC 100Max</change>
+        <change>Initial support for Innovo iP900BP-B pulse oximeter</change>
+        <change>Initial support for some other iTag versions</change>
+        <change>Initial support for T70 (GloryFit)</change>
+        <change>Initial support for Teufel Mynd</change>
+        <change>Initial support for Xiaomi Smart Band 11, Smart Band 11 Active, Watch S5</change>
+        <change>Initial support for Yawell Y27 AI Health WatchPad</change>
+        <change>Initial support for Zeblaze Stratos 4 Pro</change>
+        <change>Experimental support for Anker Soundcore Space One</change>
+        <change>Experimental support for Concept2 PM5</change>
+        <change>Experimental support for Coros Pace 3</change>
+        <change>Experimental support for Garmin Quatix 7 / 7X</change>
+        <change>Experimental support for Segway Ninebot F2 Pro KickScooter</change>
+        <change>Experimental support for 15 Anker Soundcore devices</change>
+        <change>Refresh design for alarms list and details</change>
+        <change>Refresh design for app manager</change>
+        <change>Refresh design for charts</change>
+        <change>Refresh design for dashboard</change>
+        <change>Refresh design for device discovery list</change>
+        <change>Refresh design for splash screen</change>
+        <change>Refresh design for permissions screen</change>
+        <change>Refresh design for test device dialog</change>
+        <change>Refresh design for world clocks, contacts, widgets screens</change>
+        <change>AAWireless: Add card item for paired phones</change>
+        <change>Add additional activity icons, refresh others</change>
+        <change>Add altitude correction from SRTM tiles</change>
+        <change>Add companion pairing hint to device cards</change>
+        <change>Add confirmation on zip restore from unknown app</change>
+        <change>Add discovery requirements screen</change>
+        <change>Add file installer device card item for debug builds</change>
+        <change>Add quick controls from device cards</change>
+        <change>Add warning when accessing device developer settings</change>
+        <change>Add workouts tab to main screen</change>
+        <change>Amazfit Bip: Add experimental sleep estimation</change>
+        <change>Anker Soundcore: Add quick settings</change>
+        <change>Anker Soundcore: Allow supported feature overrides</change>
+        <change>Anker Soundcore: Display find device dialog for earbud selection</change>
+        <change>Bangle.js: Fix back button closing the app</change>
+        <change>Bangle.js: Stop double-counting insets in the app loader WebView</change>
+        <change>Charts: Activity list design refresh</change>
+        <change>Charts: Add optional overview page</change>
+        <change>Charts: Adjust some too-bright colors</change>
+        <change>Charts: Display HRV 7-day average</change>
+        <change>Charts: Display workout intervals from track segments</change>
+        <change>Charts: Fix chart ranges daylight savings</change>
+        <change>Charts: Fix sleep time inconsistencies for some devices</change>
+        <change>Charts: Fix VO2 max on some devices</change>
+        <change>Charts: Keep chips in one scrollable row</change>
+        <change>Charts: Keep x-axis marker labels from overlapping</change>
+        <change>Charts: Plot body fat, water and muscle history on the weight chart</change>
+        <change>Charts: Refresh sleep hypnogram</change>
+        <change>Charts: Show heart rate reading on sleep chart if available</change>
+        <change>Charts: Update actionbar title, hide tabs if single chart</change>
+        <change>Charts: Update default HR color to red</change>
+        <change>Charts: Use list preferences for color and range, show the device tabs in the chart settings</change>
+        <change>CMF Watch Pro: Fix sleep time inconsistencies</change>
+        <change>Configure and hide device card items</change>
+        <change>Contacts: Allow import from phone contacts</change>
+        <change>Cycling sensor: Fix CSC measurement parsing for combined sensors</change>
+        <change>Cycling sensor: Record and show crank cadence</change>
+        <change>Cycling sensor: Reset live speed and cadence when the sensor goes silent</change>
+        <change>Dashboard: Allow configuration of stress widget time window</change>
+        <change>Dashboard: Fix today widget in DST transition</change>
+        <change>Data management: Collapse legacy export/import by default</change>
+        <change>Debug: Add preference search</change>
+        <change>Debug: Allow custom notification picture selection</change>
+        <change>Debug: Allow selection of device to import database table</change>
+        <change>Debug: Refresh device icons</change>
+        <change>Deprecate SMS Receiver</change>
+        <change>Device list: Fix some crashes and resets</change>
+        <change>Discovery: Add device candidate details screen</change>
+        <change>Dismiss the welcome screen after the first device is paired</change>
+        <change>DJI Osmo Action 4: Add camera gallery via Wi-Fi</change>
+        <change>Do not display changelog on the very first run</change>
+        <change>Endurain: Add support for Endurain 0.20</change>
+        <change>Expand/collapse folders when clicking the folder icon</change>
+        <change>Fix "Bluetooth is disabled" toast spam on automatic reconnect</change>
+        <change>Fix connection to devices on startup not respecting all-devices setting</change>
+        <change>Fix crash when returning from another screen to device settings</change>
+        <change>Fix crash when switching theme from the welcome screen</change>
+        <change>Fix notification privacy mode on some devices</change>
+        <change>Fix service crash loop on reconnection</change>
+        <change>Fix sleep day assignment in 24h rolling mode</change>
+        <change>Fix some settings in subscreens not working</change>
+        <change>Fossil: Add quick settings</change>
+        <change>Garmin: Add card item to send waypoints</change>
+        <change>Garmin: Add Intent API to send watch messages</change>
+        <change>Garmin: Add notification for app and watch crashes on debug builds</change>
+        <change>Garmin: Add support for custom apps for navigation and loyalty cards</change>
+        <change>Garmin: Add workout templates extra reps, load category</change>
+        <change>Garmin: Allow importing data from official app</change>
+        <change>Garmin: Display map in waypoint activity</change>
+        <change>Garmin: Display workout set exercise name if available</change>
+        <change>Garmin: Dynamically check music and find devices capabilities</change>
+        <change>Garmin: Estimate sleep for older watches</change>
+        <change>Garmin: Fix request MIME type for some web requests</change>
+        <change>Garmin: Fix workout templates step names</change>
+        <change>Garmin: Improve JSON request decoding</change>
+        <change>Garmin: Improve PRG install process</change>
+        <change>Garmin: Improve upload speed</change>
+        <change>Garmin: Optimize loyalty cards sync</change>
+        <change>Garmin: Persist more sleep related statistics</change>
+        <change>Garmin: Remove unsupported capabilities</change>
+        <change>Garmin: Send waypoints from Plus Codes</change>
+        <change>H59: Add notification and incoming call support</change>
+        <change>Health Connect: Do not sync samples with a timestamp in the future</change>
+        <change>Health Connect: Export strength workout sets as exercise segments</change>
+        <change>Health Connect: Implement deletion of activities</change>
+        <change>Health Connect: Map aerobics to exercise class and CrossFit to boot camp</change>
+        <change>Health Connect: Skip weight samples with a value of zero</change>
+        <change>Health Connect: Write total calories if reported by the device</change>
+        <change>Huami / Zepp OS: Fix elevation correction</change>
+        <change>Huami: Enable SpO2 / Stress / PAI for devices that have it</change>
+        <change>Huami: Fix overlapping sleep sessions</change>
+        <change>Huami: Fix parsing of accelerometer data for older non-Zepp-OS devices</change>
+        <change>Huawei: Enable Sleep Breath feature</change>
+        <change>Hydration: Refresh dashboard after manual entry</change>
+        <change>iGPSPORT: Always send notification name and content</change>
+        <change>Load the notifications app list asynchronously</change>
+        <change>Maps: Allow configuration of dark mode theme, add low contrast dark theme</change>
+        <change>Maps: Fix tiles on preference change</change>
+        <change>Mi Body Composition Scale: Fix missing impedance</change>
+        <change>Mi Watch Color Sport: Improve workout parsing</change>
+        <change>Navigation: Optional arrow in generic navigation notifications</change>
+        <change>Notifications: Add Khmer and Thai transliterations</change>
+        <change>Notifications: Allow forwarding local-only notifications</change>
+        <change>Notifications: Allow ignoring app list for VoIP calls</change>
+        <change>Notifications: Fix SMS notification replies</change>
+        <change>Open crash stack traces in a text viewer</change>
+        <change>Oppo Headphones: Add ANC level support</change>
+        <change>Oppo Headphones: Add quick controls</change>
+        <change>Pebble: Add preference for choosing which app store to use</change>
+        <change>Pebble: Allow starting/activating apps and watchfaces from the app manager</change>
+        <change>Pebble: Fix back button closing the app store</change>
+        <change>Pebble: Fix double-counting insets in the app store WebView</change>
+        <change>Pebble: Pebble: Add tab for app/watchface updates to app manager</change>
+        <change>Polar H9/H10: Enable support for live data</change>
+        <change>Quick Settings: Long press to device settings</change>
+        <change>Rename "Keep activity data on device" developer setting</change>
+        <change>Revamp app notifications configuration</change>
+        <change>Shokz: Add quick controls</change>
+        <change>Sinilink: Replace custom actions with quick controls</change>
+        <change>Sleep as Android: Fix alarms skipped outside of tracking</change>
+        <change>Sleep As Android: Multiple stability improvements</change>
+        <change>Sony headphones: Add quick controls</change>
+        <change>Sony headphones: Fix equalizer custom bands not visible</change>
+        <change>Soundcore Liberty 4 NC: Fix NC settings</change>
+        <change>Test Device: Add photo gallery</change>
+        <change>Test Device: Add some missing test data</change>
+        <change>Test Device: Fix feature overrides when multiple test devices exist</change>
+        <change>Test device: Fix test HR samples</change>
+        <change>Test device: Improve configuration of enabled features</change>
+        <change>Test Device: Improve random data generation</change>
+        <change>Throttle device list updates</change>
+        <change>Update some old dialogs to Material 3</change>
+        <change>Weather: Optimise solar calculations</change>
+        <change>Workout details: Allow for more than 2 charts to be selected</change>
+        <change>Workout details: Display HR zone thresholds and time percentages</change>
+        <change>Workout templates: Add button to duplicate steps</change>
+        <change>Workout templates: Add sync status dot indicator</change>
+        <change>Workout templates: Allow sharing workouts</change>
+        <change>Workout templates: Improve repeat group rows</change>
+        <change>Workout templates: Simplify step value labels</change>
+        <change>Workout templates: Sort alphabetically</change>
+        <change>Workout Templates: Use cards in the template list and editor</change>
+        <change>Workouts: Add statistics overview</change>
+        <change>Workouts: Simplify weight column for whole KGs</change>
+        <change>Workouts: Update filter screen to Material 3</change>
+        <change>Xiaomi-protobuf: Add Intent API to send watch messages</change>
+        <change>Xiaomi-protobuf: Add settings for irregular heart rhythm alert and sleep breathing rate</change>
+        <change>Xiaomi-protobuf: Always allow raw summary, details and GPS sharing</change>
+        <change>Xiaomi-protobuf: Fix NPE when fetching body energy samples</change>
+        <change>Xiaomi-protobuf: Fix reprocessing getting stuck when there are no files</change>
+        <change>Xiaomi-protobuf: Keep activities that fail to be parsed</change>
+        <change>Xiaomi-protobuf: Parse sleep respiratory rate and into-bed time</change>
+        <change>Xiaomi-protobuf: Resume workout GPS and live stats transmission on reconnection</change>
+        <change>Xiaomi-protobuf: Sleep As Android improvements</change>
+        <change>Xiaomi: Add SpO2 sleep-only mode, keep the low alert threshold</change>
+        <change>Yawell/Colmi: Fix sync getting stuck and blocking calls</change>
+        <change>Zepp OS: Allow importing shared workout template JSON</change>
+        <change>Zepp OS: Enable HRV if BioCharge app is available</change>
+        <change>Zepp OS: Export swim intervals as FIT length records</change>
+        <change>Zepp OS: Optimise notification image conversion</change>
+        <change>Zepp OS: Respect notification picture orientation</change>
+        <change>Zepp OS: Sync calendar from watch to phone</change>
+    </release>
+    <release version="0.95.1" versioncode="255">
+        <change>Fix build reproducibility</change>
+    </release>
+    <release version="0.95.0" versioncode="254">
+      <change>Initial support for 1MORE SonoFlow SE</change>
+      <change>Initial support for 8BitDo Micro</change>
+      <change>Initial support for Anker Soundcore A30i</change>
+      <change>Initial support for Cardo LS2-4X</change>
+      <change>Initial support for Colmi P81</change>
+      <change>Initial support for FitPro SERIES 11</change>
+      <change>Initial support for HK8 Ultra (Wearfit)</change>
+      <change>Initial support for LeFu Health Scale (1byone, Veeway, and other rebrands)</change>
+      <change>Initial support for Nx Wear B8</change>
+      <change>Initial support for Redmi Buds 6 Lite</change>
+      <change>Initial support for Sennheiser Momentum In-Ear Wireless</change>
+      <change>Initial support for Sony REON Pocket Pro</change>
+      <change>Initial support for UGREEN HiTune Max 5c</change>
+      <change>Initial support for Viatom F8 Scale</change>
+      <change>Initial support for Xiaomi Hipee Smart Posture Corrector P1</change>
+      <change>Experimental support for 7 Garmin D2 watches, Garmin Enduro 4</change>
+      <change>Refreshed design for charts, workout details, device list</change>
+      <change>Add support for navigation instructions as notifications to unsupported devices</change>
+      <change>Alarms: Replace long-press to disable with explicit add/delete</change>
+      <change>Amazfit Balance 3: Fix device name recognition</change>
+      <change>Amazfit Bip Max: Fix device name recognition</change>
+      <change>Anker headphones: Add quick settings</change>
+      <change>Auto fetch: Add safeguard for a last fetch time in the future</change>
+      <change>Beurer BM69: Add active user setting</change>
+      <change>C20 Pro: Fix alarm setting</change>
+      <change>Camera: Take picture immediately when calling event</change>
+      <change>Charts: Add heart rate zone overlay</change>
+      <change>Charts: Adjust HR day chart to full day</change>
+      <change>Charts: Fix cadence charts</change>
+      <change>Charts: Fix labels when there are gaps in the data</change>
+      <change>Charts: Fix multiple labels for the same data</change>
+      <change>Charts: Show BMI on weight chart</change>
+      <change>CoMaps: Add support for navigation route</change>
+      <change>Dashboard: Add widgets for basal metabolic rate, body fat, body water, mucle mass, heart rate, hydration</change>
+      <change>Dashboard: Improve calendar loading performance</change>
+      <change>Dashboard: Load calendar days progressively</change>
+      <change>Dashboard: Round sleep across multiple devices</change>
+      <change>Dashboard: Shrink unit text size</change>
+      <change>Debug: Add Navigation</change>
+      <change>EarFun: Improved device recognition</change>
+      <change>Endurain: Fix crash on SSO login</change>
+      <change>Endurain: Fix upload of unsupported images</change>
+      <change>Endurain: Upload stability improvements</change>
+      <change>FIT export: Fix cadence unit</change>
+      <change>Fix companion pairing for classic and already bonded devices</change>
+      <change>Fix crash when reading large files</change>
+      <change>Fix new device FAB behind system navbar</change>
+      <change>Fix opening files on some devices</change>
+      <change>Fix popup menus design</change>
+      <change>Fix reconnect to devices when the system restarts the service</change>
+      <change>Garmin Edge 520 Plus: Fix activity fetch</change>
+      <change>Garmin: Add experimental settings for Wi-Fi / Wi-Fi Auto Upload</change>
+      <change>Garmin: Add generic metrics for daily ascent, daily descent, and dive readiness</change>
+      <change>Garmin: Add hydration support and charts</change>
+      <change>Garmin: Add quick settings</change>
+      <change>Garmin: Add some missing exercise names</change>
+      <change>Garmin: Fix activity fetch getting stuck after connection loss</change>
+      <change>Garmin: Fix experimental deletion of apps</change>
+      <change>Garmin: Fix fake OAuth on some devices</change>
+      <change>Garmin: Fix sending of some web requests</change>
+      <change>Garmin: Improve decoding of realtime settings</change>
+      <change>Garmin: Improve FIT decoding</change>
+      <change>Garmin: Manage workout templates</change>
+      <change>Generic headphones: Reflect the actual headphones connection</change>
+      <change>H59: Improve device name matching</change>
+      <change>Health Connect: Display workout sync failures</change>
+      <change>Health Connect: Fix cadence export</change>
+      <change>Health Connect: Fix distance sync during some workouts</change>
+      <change>Health Connect: Fix missed samples on some devices</change>
+      <change>Health Connect: Fix sync of single samples</change>
+      <change>Health Connect: Sync blood pressure</change>
+      <change>Huawei Freebuds: Allow find individual earbuds</change>
+      <change>Huawei: Add wheelchair mode</change>
+      <change>Huawei: Auto-export FIT for workouts without GPS</change>
+      <change>Huawei: Fix missing altitude value on exported GPX track and Health Connect</change>
+      <change>Huawei: Merge workout metrics into auto-export FIT/GPX</change>
+      <change>Intent API: Fix synthetic options</change>
+      <change>Location: Fix speed and timestamps for phone GPS location</change>
+      <change>Logging: Fix log rollover from the previous day</change>
+      <change>Maps: Add support for custom Mapsforge themes</change>
+      <change>MoYoung: Fix battery decoding on some devices</change>
+      <change>MoYoung: Fix crash when weather has no location name</change>
+      <change>MoYoung: Fix decoding of time range settings</change>
+      <change>MoYoung: Fix weather min/max temp</change>
+      <change>Notifications: Fix "Open on phone" action on Android 14 and later</change>
+      <change>Oppo / Realme: Add multipoint support</change>
+      <change>Oppo / Realme: Add quick settings</change>
+      <change>Pebble: Fix blank page on app store</change>
+      <change>PineTime: Add quick settings</change>
+      <change>Redmi Buds: Add quick settings</change>
+      <change>SBM67: Add active user setting</change>
+      <change>Shokz: Add battery polling</change>
+      <change>Sleep As Android: Fix Zepp OS and Huami alarm day</change>
+      <change>Sleep As Android: Improved support for Xiaomi-protobuf devices</change>
+      <change>Sleep As Android: Stability improvements</change>
+      <change>Test Device: Improve test data</change>
+      <change>Wanderer: Improve login status</change>
+      <change>Wanderer: Upload stability improvements</change>
+      <change>Workouts: Allow edit of activity type</change>
+      <change>Workouts: Allow export of multiple workouts as FIT files or zip</change>
+      <change>Workouts: Fix attached GPX export to FIT files</change>
+      <change>Xiaomi-protobuf: Add support for navigation instructions</change>
+      <change>Xiaomi-protobuf: Avoid sending duplicated weather locations</change>
+      <change>Xiaomi-protobuf: Enable body energy and VO2 max charts</change>
+      <change>Xiaomi-protobuf: Fix reading of heart rate interval setting</change>
+      <change>Xiaomi-protobuf: Fix resting heart rate query</change>
+      <change>Xiaomi-protobuf: Fix sleep stages parsing failing on some devices</change>
+      <change>Xiaomi-protobuf: Improve connection when packets are lost</change>
+      <change>Xiaomi-protobuf: Improve watchface compatibility checking</change>
+      <change>Xiaomi-protobuf: Improve workout parsing</change>
+      <change>Xiaomi-protobuf: Improved activity details parsing</change>
+      <change>Xiaomi-protobuf: Share a workout's raw DETAILS and GPS files from dev tools</change>
+      <change>Xiaomi-protobuf: Training load charts</change>
+      <change>Yawell: Add quick settings</change>
+      <change>Zepp OS: Add support for navigation instructions</change>
+      <change>Zepp OS: Add support for V6 weather</change>
+      <change>Zepp OS: Decode cumulative workout distance</change>
+      <change>Zepp OS: FTP file browser via Wi-Fi</change>
+      <change>Zepp OS: Manage workout templates</change>
+      <change>Zepp OS: Music and map upload via Wi-Fi</change>
+      <change>Zepp OS: Voice memo download via Wi-Fi</change>
+    </release>
+    <release version="0.94.0" versioncode="253">
+      <change>Initial support for Bose NC 700</change>
+      <change>Initial support for Beurer BM69</change>
+      <change>Initial support for Colmi i31 (FitCloud)</change>
+      <change>Initial support for Redmi Watch 6</change>
+      <change>Initial support for Garmin Edge 1050, Forerunner 230, Vívoactive 3 Music</change>
+      <change>Initial support for GRV FC1, Swiss Peak (GloryFit)</change>
+      <change>Initial support for Huawei Watch GT 7</change>
+      <change>Initial support for Jabra Evole 65, Evolve2 55 / Evolve2 65</change>
+      <change>Initial support for more MoYoung / Da Fit devices: Alt Vibe, C20_Pro, Garett Eva, MT55</change>
+      <change>Initial support for QN-Scale (Chipsea CS20 family)</change>
+      <change>Initial support for Roidmi F8 Storm vacuum cleaner</change>
+      <change>Initial support for Shokz OpenRun Pro 2</change>
+      <change>Initial support for Xiaomi Watch 5</change>
+      <change>Experimental support for Huawei Watch GT 7 Pro</change>
+      <change>Experimental support for Zeblaze Beyond 3 Pro</change>
+      <change>Experimental support for 59 new Garmin devices</change>
+      <change>1MORE SonoFlow: Add quick settings</change>
+      <change>Accessibility: Label image controls for screen readers</change>
+      <change>Activity list: Fix occasional crash</change>
+      <change>Add a device setting to connect when another device connects</change>
+      <change>Allow notifications from other users</change>
+      <change>Amazfit GTS2 / GTR2: Fix title and sender on some notifications</change>
+      <change>Amazfit Helio Band: Vibrate on notifications and calls</change>
+      <change>Anker Soundcore Sport X20: Add multipoint pairing</change>
+      <change>BLE Intent API: Allow multiple target packages</change>
+      <change>BLE Intent API: Prevent abortion of device init</change>
+      <change>Bose: Add quick settings</change>
+      <change>Charts: Add body composition estimation for scales with impedance measurement</change>
+      <change>Charts: Add optimal training load baseline</change>
+      <change>Charts: Add VO2 Max 6-month and year views</change>
+      <change>Charts: Display HR on blood pressure charts</change>
+      <change>Charts: Fix crash when exiting live activity</change>
+      <change>Charts: Fix temperature unit not respecting settings</change>
+      <change>CMF Watch 2+: Fixed watchface upload</change>
+      <change>Colmi/Yawell rings: Ignore heart rate samples in the future</change>
+      <change>Dashboard: Add per-widget configuration</change>
+      <change>Dashboard: Add SpO2 widget</change>
+      <change>Dashboard: Add weight and BMI widgets</change>
+      <change>Dashboard: Show empty state when no sleep score is available</change>
+      <change>Debug: Add Internet Helper</change>
+      <change>Discovery Activity: Improve list refresh timing</change>
+      <change>Endurain: Map some missing activity types</change>
+      <change>Fix 12-hour midnight display on time preferences</change>
+      <change>Fix crash on some Android 13 ROMs</change>
+      <change>Fix crash when unable to decrypt shared preferences for wanderer/endurain</change>
+      <change>Garmin Vivoactive 6: Enable new sync protocol by default</change>
+      <change>Garmin: Add charts for race time prediction, training readiness, solar charging</change>
+      <change>Garmin: Add new oauth token urls</change>
+      <change>Garmin: Add support for watch-initiated sync</change>
+      <change>Garmin: Add time sync device setting</change>
+      <change>Garmin: Allow upload of gpx with navigation instructions</change>
+      <change>Garmin: Allow waypoint upload on all devices</change>
+      <change>Garmin: Do not send stale GPS location to watch</change>
+      <change>Garmin: Enable MLR by default</change>
+      <change>Garmin: Fix COBS decoder wedging on truncated frames</change>
+      <change>Garmin: Fix crash on some older devices</change>
+      <change>Garmin: Fix dismiss of old notifications</change>
+      <change>Garmin: Fix gpx routes freezing some watches</change>
+      <change>Garmin: Fix occasional crash on reconnection</change>
+      <change>Garmin: Fix processing of synced ZIP files</change>
+      <change>Garmin: Fix realtime settings crash in some pages</change>
+      <change>Garmin: Fix some crashes on disconnection</change>
+      <change>Garmin: Fix stuck connection when a frame is dropped</change>
+      <change>Garmin: Make activity sync progress unit explicit</change>
+      <change>Garmin: Send phone info to watch</change>
+      <change>GloryFit: Add weather</change>
+      <change>GloryFit: Fix crash on health settings screen</change>
+      <change>GPX export: Give tracks a real name</change>
+      <change>Huawei: Fix battery charging status on some watches</change>
+      <change>Improve reconnection to some devices when MTU was already negotiated</change>
+      <change>iTECH Active 3: Fix HR fragment crash</change>
+      <change>Maps: Display map files in selected folder</change>
+      <change>Mi Body Composition Scale 2: Do not persist implausible weight samples</change>
+      <change>Mi Scales: Refresh the dashboard after a measurement</change>
+      <change>MoYoung: Add manual SpO2 measurement from device card</change>
+      <change>MoYoung: Add more workout types and parse max speed</change>
+      <change>Moyoung: Fix battery percentage on some devices</change>
+      <change>Nothing Ear (a): Fix bluetooth name</change>
+      <change>Nothing Ear: Add support for quick settings tiles</change>
+      <change>Optionally order disconnected devices by their most recent connection instead of by name</change>
+      <change>Pebble: Add support for SimpleWeather watchface</change>
+      <change>Pebble: Initial support for new weather v4</change>
+      <change>Rate limit the serialization of incoming CoMaps navigation messages</change>
+      <change>Sony Headphones: Fix reconnection</change>
+      <change>UNA Watch: Connection improvements</change>
+      <change>UNA Watch: Faster workout and health sync</change>
+      <change>UNA Watch: Import workouts as soon as they are saved on the watch</change>
+      <change>UNA Watch: Per-minute heart rate and honest daily totals</change>
+      <change>UNA Watch: Phone notifications</change>
+      <change>WeatherSpec: Add atmospheric pressure, cloud cover and dew point forecasts</change>
+      <change>Workouts: Compute distance from GPS tracks and speed if not reported by the device</change>
+      <change>Workouts: Fix chart interpolation on large gaps</change>
+      <change>Workouts: Fix some missing units localization</change>
+      <change>Workouts: Propagate custom label to charts/maps titles</change>
+      <change>Xiaomi-protobuf: Fix crash on resting heart rate query</change>
+      <change>Xiaomi-protobuf: Fix crash when dismissing some notifications</change>
+      <change>Xiaomi-protobuf: Fix notification "open on phone"</change>
+      <change>Xiaomi-protobuf: Fix SpO2 all-day mode on some devices</change>
+      <change>Xiaomi-protobuf: Improve workout and activity parsing</change>
+      <change>Zepp OS: Add some missing display items and shortcut cards</change>
+      <change>Zepp OS: Fix download of long voice notes</change>
+      <change>Zepp OS: Fix setting unknown languages</change>
+      <change>Zepp OS: Improve weather support</change>
+    </release>
     <release version="0.93.0" versioncode="252">
       <change>Initial support for AK75 Pro, AK86, AK102 (TopStep / FitCloud)</change>
       <change>Initial support for DM58 (GloryFit Pro)</change>

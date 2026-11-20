@@ -1,8 +1,14 @@
 package nodomain.freeyourgadget.gadgetbridge.activities.workouts;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_CELSIUS;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_FAHRENHEIT;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_FOOT;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_JUMPS;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_KG;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_KILOMETERS;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_KMPH;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_KNOTS;
@@ -10,10 +16,15 @@ import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_MILE;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_METERS_PER_SECOND;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_MM;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_REPS;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_REVS;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_SECONDS_PER_100_METERS;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_SECONDS_PER_500_METERS;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_SECONDS_PER_KM;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_SECONDS_PER_M;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_SPM;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_STEPS;
+import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_STROKES;
 
 import org.junit.After;
 import org.junit.Before;
@@ -65,6 +76,33 @@ public class WorkoutValueFormatterTest extends TestBase {
     }
 
     @Test
+    public void paceRoundingCarriesSecondsIntoMinutes() {
+        final String[] units = {
+                UNIT_SECONDS_PER_KM,
+                UNIT_SECONDS_PER_M,
+                UNIT_SECONDS_PER_100_METERS,
+                UNIT_SECONDS_PER_500_METERS
+        };
+        final String[] metricLabels = {"min/km", "min/km", "min/100m", "min/500m"};
+        final String[] imperialLabels = {"min/mi", "min/mi", "min/100yd", "min/500m"};
+        final double[] metricFactors = {1, 1000, 1, 1};
+        final double[] imperialFactors = {1.609344, 1609.344, 0.9144, 1};
+        final double[] seconds = {0, 299.4, 299.6, 300};
+        final String[] expected = {"0:00", "4:59", "5:00", "5:00"};
+
+        for (int i = 0; i < units.length; i++) {
+            for (int j = 0; j < seconds.length; j++) {
+                final double metricValue = seconds[j] / metricFactors[i];
+                final double imperialValue = seconds[j] / imperialFactors[i];
+                assertEquals(expected[j] + " " + metricLabels[i], metric(metricValue, units[i]));
+                assertEquals(expected[j] + " " + imperialLabels[i], imperial(imperialValue, units[i]));
+                assertEquals(expected[j], metric.formatValue(metricValue, units[i], false));
+                assertEquals(expected[j], imperial.formatValue(imperialValue, units[i], false));
+            }
+        }
+    }
+
+    @Test
     public void paceSecondsPerMeter() {
         assertEquals("5:00 min/km", metric(0.3, UNIT_SECONDS_PER_M));
         assertEquals("8:03 min/mi", imperial(0.3, UNIT_SECONDS_PER_M));
@@ -81,6 +119,34 @@ public class WorkoutValueFormatterTest extends TestBase {
         // rowing 500 m pace is conventionally kept metric regardless of the imperial setting
         assertEquals("2:00 min/500m", metric(120, UNIT_SECONDS_PER_500_METERS));
         assertEquals("2:00 min/500m", imperial(120, UNIT_SECONDS_PER_500_METERS));
+    }
+
+    @Test
+    public void temperatureRespectsUnitPreference() {
+        final WorkoutValueFormatter fahrenheit =
+                new WorkoutValueFormatter(ActivityKind.UNKNOWN, DistanceUnit.METRIC, WeightUnit.KILOGRAM, false, true);
+        assertEquals("20 ℃", metric(20, UNIT_CELSIUS));
+        assertEquals("68 ℉", fahrenheit.formatValue(20, UNIT_CELSIUS, true));
+        assertEquals("20 ℃", metric(68, UNIT_FAHRENHEIT));
+        assertEquals("68 ℉", fahrenheit.formatValue(68, UNIT_FAHRENHEIT, true));
+    }
+
+    @Test
+    public void tileValuesSkipTheUnitForCounts() {
+        assertEquals("8432", metric.formatTileValue(8432, UNIT_STEPS));
+        assertEquals("1208", metric.formatTileValue(1208, UNIT_STROKES));
+        assertEquals("30", metric.formatTileValue(30, UNIT_JUMPS));
+        assertEquals("12", metric.formatTileValue(12, UNIT_REPS));
+        assertEquals("55", metric.formatTileValue(55, UNIT_REVS));
+        // rates and everything else keep their unit
+        assertEquals("170 steps/min", metric.formatTileValue(170, UNIT_SPM));
+        assertEquals("10 km", metric.formatTileValue(10, UNIT_KILOMETERS));
+    }
+
+    @Test
+    public void plainFormatValueStillShowsCountUnits() {
+        // only tiles drop the unit, e.g. the Details tab rows keep it
+        assertEquals("8432 steps", metric(8432, UNIT_STEPS));
     }
 
     // --- Speed ---
@@ -150,5 +216,18 @@ public class WorkoutValueFormatterTest extends TestBase {
         WorkoutValueFormatter.Converted knots = sailing.convert(10, UNIT_METERS_PER_SECOND, true);
         assertEquals(UNIT_KNOTS, knots.unit);
         assertEquals(19.43844, knots.value, 1e-4);
+    }
+
+    // --- Weight ---
+
+    @Test
+    public void wholeKilograms() {
+        assertTrue(metric.isWholeKilograms(20.0, UNIT_KG));
+        assertTrue(metric.isWholeKilograms(0.0, UNIT_KG));
+        assertFalse(metric.isWholeKilograms(22.5, UNIT_KG));
+        assertFalse(metric.isWholeKilograms(0.5, UNIT_KG));
+        assertFalse(new WorkoutValueFormatter(ActivityKind.UNKNOWN, DistanceUnit.METRIC, WeightUnit.POUND, false).isWholeKilograms(20.0, UNIT_KG));
+        assertEquals("20 kg", metric.formatWholeKilograms(20.0, UNIT_KG, true));
+        assertEquals("20", metric.formatWholeKilograms(20.0, UNIT_KG, false));
     }
 }

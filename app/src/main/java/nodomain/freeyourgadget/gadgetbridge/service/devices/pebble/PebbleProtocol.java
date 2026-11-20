@@ -41,6 +41,7 @@ import java.util.Random;
 import java.util.SimpleTimeZone;
 import java.util.UUID;
 
+import lineageos.weather.util.TemperatureUtils;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventAppInfo;
@@ -432,15 +433,12 @@ public class PebbleProtocol extends GBDeviceProtocol {
     private static final UUID UUID_LOVE_WEATHER = UUID.fromString("1f0b0701-cc8f-47ec-86e7-7181397f8888");
     private static final UUID UUID_WEATHER_LAND = UUID.fromString("1f0b0701-cc8f-47ec-86e7-7181397f9a25");
     private static final UUID UUID_REAL_WEATHER = UUID.fromString("1f0b0701-cc8f-47ec-86e7-7181397f9a52");
-
+    private static final UUID UUID_SIMPLE_WEATHER = UUID.fromString("fc42139a-5710-4456-b164-ddc12c464398");
     private static final UUID UUID_TOTK = UUID.fromString("c234bf39-a905-48a4-9972-2931aadf4d9e");
 
     private static final UUID UUID_ZERO = new UUID(0, 0);
-
     private static final UUID UUID_LOCATION = UUID.fromString("2c7e6a86-51e5-4ddd-b606-db43d1e4ad28"); // might be the location of "Berlin" or "Auto"
-
     private final Map<UUID, AppMessageHandler> mAppMessageHandlers = new HashMap<>();
-
     private UUID currentRunningApp = UUID_ZERO;
 
     public PebbleProtocol(GBDevice device) {
@@ -468,6 +466,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
             mAppMessageHandlers.put(UUID_REAL_WEATHER, new AppMessageHandlerRenoWeather(UUID_REAL_WEATHER, PebbleProtocol.this));
             mAppMessageHandlers.put(UUID_LOVE_WEATHER, new AppMessageHandlerRenoWeather(UUID_LOVE_WEATHER, PebbleProtocol.this));
             mAppMessageHandlers.put(UUID_WEATHER_LAND, new AppMessageHandlerRenoWeather(UUID_WEATHER_LAND, PebbleProtocol.this));
+            mAppMessageHandlers.put(UUID_SIMPLE_WEATHER, new AppMessageHandlerSimpleWeather(UUID_SIMPLE_WEATHER, PebbleProtocol.this));
             mAppMessageHandlers.put(UUID_TOTK, new AppMessageHandlerTearsOfTheKingdom(UUID_TOTK, PebbleProtocol.this));
         }
     }
@@ -538,19 +537,19 @@ public class PebbleProtocol extends GBDeviceProtocol {
         String subtitle = null;
 
         // for SMS that came in though the SMS receiver
-        if (notificationSpec.sender != null) {
-            title = notificationSpec.sender;
-            subtitle = notificationSpec.subject;
+        if (notificationSpec.getSender() != null) {
+            title = notificationSpec.getSender();
+            subtitle = notificationSpec.getSubject();
         } else {
-            title = notificationSpec.title;
+            title = notificationSpec.getTitle();
         }
 
         long ts = System.currentTimeMillis();
         ts /= 1000;
 
-        return encodeNotification(id, (int) (ts & 0xffffffffL), title, subtitle, notificationSpec.body,
+        return encodeNotification(id, (int) (ts & 0xffffffffL), title, subtitle, notificationSpec.getBody(),
                 pebbleNotification,
-                notificationSpec.cannedReplies, notificationSpec.attachedActions);
+                notificationSpec.getCannedReplies(), notificationSpec.getAttachedActions());
     }
 
     @Override
@@ -560,11 +559,11 @@ public class PebbleProtocol extends GBDeviceProtocol {
 
     @Override
     public byte[] encodeAddCalendarEvent(CalendarEventSpec calendarEventSpec) {
-        long id = calendarEventSpec.id != -1 ? calendarEventSpec.id : mRandom.nextLong();
+        long id = calendarEventSpec.getId() != -1 ? calendarEventSpec.getId() : mRandom.nextLong();
         int iconId;
         ArrayList<Pair<Integer, Object>> attributes = new ArrayList<>();
-        attributes.add(new Pair<>(1, calendarEventSpec.title));
-        switch (calendarEventSpec.type) {
+        attributes.add(new Pair<>(1, calendarEventSpec.getTitle()));
+        switch (calendarEventSpec.getType()) {
             case CalendarEventSpec.TYPE_SUNRISE:
                 iconId = PebbleIconID.SUNRISE;
                 break;
@@ -573,13 +572,13 @@ public class PebbleProtocol extends GBDeviceProtocol {
                 break;
             default:
                 iconId = PebbleIconID.TIMELINE_CALENDAR;
-                attributes.add(new Pair<>(3, calendarEventSpec.description));
-                attributes.add(new Pair<>(11, calendarEventSpec.location));
+                attributes.add(new Pair<>(3, calendarEventSpec.getDescription()));
+                attributes.add(new Pair<>(11, calendarEventSpec.getLocation()));
         }
 
 
-        int startTimestamp = calendarEventSpec.timestamp;
-        if (calendarEventSpec.allDay) {
+        int startTimestamp = calendarEventSpec.getTimestamp();
+        if (calendarEventSpec.getAllDay()) {
             // For all-day events, Pebble expects the start date to match the midnight boundaries
             // in the user's timezone. However, the calendar event will have them in the UTC timezone,
             // so we need to convert it
@@ -587,7 +586,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
             startTimestamp = (int) (DateTimeUtils.utcDateTimeToLocal(startTimestampMs) / 1000);
         }
 
-        return encodeTimelinePin(new UUID(GB_UUID_MASK | calendarEventSpec.type, id), startTimestamp, (short) (calendarEventSpec.durationInSeconds / 60), iconId, attributes);
+        return encodeTimelinePin(new UUID(GB_UUID_MASK | calendarEventSpec.getType(), id), startTimestamp, (short) (calendarEventSpec.getDurationInSeconds() / 60), iconId, attributes);
     }
 
     @Override
@@ -911,7 +910,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
         if (attachedActions != null && !attachedActions.isEmpty()) {
             for (Action act : attachedActions) {
                 actions_count++;
-                actions_length += (short) (ACTION_LENGTH_MIN + act.title.getBytes().length);
+                actions_length += (short) (ACTION_LENGTH_MIN + act.getTitle().getBytes().length);
                 if (act.isReply()) {
                     actions_length += (short) ((short) replies_length + 3);  // 3 = attribute id (byte) + length(short)
                 }
@@ -981,7 +980,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
         if (attachedActions != null && !attachedActions.isEmpty()) {
             for (int ai = 0; ai < attachedActions.size(); ai++) {
                 Action act = attachedActions.get(ai);
-                switch (act.type) {
+                switch (act.getType()) {
                     case Action.TYPE_SYNTHETIC_OPEN:
                         buf.put((byte) 0x01);
                         break;
@@ -1002,7 +1001,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
                     buf.put((byte) 0x03); // reply action
                     buf.put((byte) 0x02); // number attributes
                 } else {
-                    if (act.type == Action.TYPE_SYNTHETIC_DISMISS) {
+                    if (act.getType() == Action.TYPE_SYNTHETIC_DISMISS) {
                         buf.put(dismiss_action_type);
                     } else {
                         buf.put((byte) 0x02); // generic action
@@ -1011,8 +1010,8 @@ public class PebbleProtocol extends GBDeviceProtocol {
                 }
 
                 buf.put((byte) 0x01); // attribute id (title)
-                buf.putShort((short) act.title.getBytes().length);
-                buf.put(act.title.getBytes());
+                buf.putShort((short) act.getTitle().getBytes().length);
+                buf.put(act.getTitle().getBytes());
                 if (act.isReply()) {
                     buf.put((byte) 0x08); // canned replies
                     buf.putShort((short) replies_length);
@@ -1200,12 +1199,12 @@ public class PebbleProtocol extends GBDeviceProtocol {
 
         final TemperatureUnit temperatureUnit = GBApplication.getPrefs().getTemperatureUnit();
         if (temperatureUnit == TemperatureUnit.FAHRENHEIT) {
-            currentTemp = (short) (currentTemp * 1.8f + 32);
-            currentTempFeelsLike = (short) (currentTempFeelsLike * 1.8f + 32);
-            todayMax = (short) (todayMax * 1.8f + 32);
-            todayMin = (short) (todayMin * 1.8f + 32);
-            tomorrowMax = (short) (tomorrowMax * 1.8f + 32);
-            tomorrowMin = (short) (tomorrowMin * 1.8f + 32);
+            currentTemp = (short) TemperatureUtils.celsiusToFahrenheit(currentTemp);
+            currentTempFeelsLike = (short) TemperatureUtils.celsiusToFahrenheit(currentTempFeelsLike);
+            todayMax = (short) TemperatureUtils.celsiusToFahrenheit(todayMax);
+            todayMin = (short) TemperatureUtils.celsiusToFahrenheit(todayMin);
+            tomorrowMax = (short) TemperatureUtils.celsiusToFahrenheit(tomorrowMax);
+            tomorrowMin = (short) TemperatureUtils.celsiusToFahrenheit(tomorrowMin);
         }
         final short WEATHER_FORECAST_LENGTH_V3 = 20;
         final short WEATHER_FORECAST_LENGTH_V4 = 120;
@@ -1265,8 +1264,8 @@ public class PebbleProtocol extends GBDeviceProtocol {
                 short dailyMin = (short) (daily.getMinTemp() - 273);
                 byte dailyConditionCode = WeatherMapper.mapToPebbleCondition(daily.getConditionCode());
                 if (temperatureUnit == TemperatureUnit.FAHRENHEIT) {
-                    dailyMax = (short) (dailyMax * 1.8f + 32);
-                    dailyMin = (short) (dailyMin * 1.8f + 32);
+                    dailyMax = (short) TemperatureUtils.celsiusToFahrenheit(dailyMax);
+                    dailyMin = (short) TemperatureUtils.celsiusToFahrenheit(dailyMin);
                 }
                 buf.putShort(dailyMax);
                 buf.putShort(dailyMin);
@@ -1292,7 +1291,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
                         WeatherSpec.Hourly hourlyForecast = hourlyForecasts.get(i - local_hour);
                         hourly_condition[i] = WeatherMapper.mapToPebbleCondition(hourlyForecast.getConditionCode());
                         if (temperatureUnit == TemperatureUnit.FAHRENHEIT) {
-                            hourly_temperature[i] = (byte) ((hourlyForecast.getTemp() - 273) * 1.8f + 32);
+                            hourly_temperature[i] = (byte) TemperatureUtils.celsiusToFahrenheit(hourlyForecast.getTemp() - 273);
                         } else {
                             hourly_temperature[i] = (byte) (hourlyForecast.getTemp() - 273);
                         }
@@ -1590,12 +1589,12 @@ public class PebbleProtocol extends GBDeviceProtocol {
     @Override
     public byte[] encodeSetCannedMessages(CannedMessagesSpec cannedMessagesSpec) {
 
-        if (cannedMessagesSpec.cannedMessages == null || cannedMessagesSpec.cannedMessages.length == 0) {
+        if (cannedMessagesSpec.getCannedMessages() == null || cannedMessagesSpec.getCannedMessages().length == 0) {
             return null;
         }
 
         String blobDBKey;
-        switch (cannedMessagesSpec.type) {
+        switch (cannedMessagesSpec.getType()) {
             case CannedMessagesSpec.TYPE_REJECTEDCALLS:
                 blobDBKey = "com.pebble.android.phone";
                 break;
@@ -1608,7 +1607,7 @@ public class PebbleProtocol extends GBDeviceProtocol {
 
         int replies_length = -1;
 
-        for (String reply : cannedMessagesSpec.cannedMessages) {
+        for (String reply : cannedMessagesSpec.getCannedMessages()) {
             replies_length += reply.getBytes().length + 1;
         }
 
@@ -1624,12 +1623,12 @@ public class PebbleProtocol extends GBDeviceProtocol {
         buf.put((byte) 0x01); // attributes count
         buf.put((byte) 0x08); // canned messages
         buf.putShort((short) replies_length);
-        for (int i = 0; i < cannedMessagesSpec.cannedMessages.length - 1; i++) {
-            buf.put(cannedMessagesSpec.cannedMessages[i].getBytes());
+        for (int i = 0; i < cannedMessagesSpec.getCannedMessages().length - 1; i++) {
+            buf.put(cannedMessagesSpec.getCannedMessages()[i].getBytes());
             buf.put((byte) 0x00);
         }
         // last one must not be zero terminated, else we get an additional empty reply
-        buf.put(cannedMessagesSpec.cannedMessages[cannedMessagesSpec.cannedMessages.length - 1].getBytes());
+        buf.put(cannedMessagesSpec.getCannedMessages()[cannedMessagesSpec.getCannedMessages().length - 1].getBytes());
 
         return encodeBlobdb(blobDBKey, BLOBDB_INSERT, BLOBDB_CANNED_MESSAGES, buf.array());
     }

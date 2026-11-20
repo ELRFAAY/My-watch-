@@ -1,54 +1,469 @@
 ### Changelog
 
-#### Next version (WIP)
+<!-- For contributors: do not modify this file - the project maintainers will update it as needed -->
 
+#### Next release (WIP)
+
+* Initial support for Coospo H808S
+* Add automatic sync of loyalty cards
+* Casio GBD-200: Migrate old paired devices to new implementation
+* Coospo: Expose live heart rate
+* Enable predictive back gesture
+* Garmin: Add charts for training status
+* Garmin: Add new dashboard widgets for ascent, descent, and dive readiness
+* Garmin: Generate turns from points in GPX track
+* Health Connect: Sync basal metabolic rate
+* Mi Band 6: Improve workout details parsing
+* Replace initial permissions request with per-device permissions
+* Update minSdk to 24 (Android 7 / Nougat)
+
+#### 2026.11.1
+
+* Charts: Show sleep period chart total last, below a divider
+* Dashboard: Center axis labels under their bars
+* Dashboard: Fix manage widgets setting
+* Dashboard: Fix tiles reshuffling on long press
+* Dashboard: Improve support for large font sizes
+* Dashboard: Show awake sleep in the day widget
+* Dashboard: Use HRV weekly average chart color for the line
+* Dashboard: Use the sleep chart theme colors in widgets
+* Endurain: Fix SSO login callback
+* Fix crash on weather processing on Android < 13
+* Garmin: Fix regression in web request URL encoding
+* Health Connect: Fix skin temperature deltas relative to the baseline
+* Zepp OS: Improve BTBR packet handling
+
+#### 2026.11.0
+
+* Initial support for Anker Soundcore Motion+, R50i NC, V20i
+* Initial support for Bettdow FB051 (MoYoung / Da Fit)
+* Initial support for Beurer BM59
+* Initial support for BRAZ/7HARRY (FitPro)
+* Initial support for Casio GG-B100
+* Initial support for Colmi P10
+* Initial support for Fire-Boltt 069, KW19-B, Ninja Phantom (MoYoung / Da Fit)
+* Initial support for GE Fit Plus (QN-Scale)
+* Initial support for HiFuture Zone 2 (GloryFit)
+* Initial support for Huawei Watch 6 / 6 Pro / D3
+* Initial support for iGPSPORT BSC 100Max
+* Initial support for Innovo iP900BP-B pulse oximeter
+* Initial support for some other iTag versions
+* Initial support for T70 (GloryFit)
+* Initial support for Teufel Mynd
+* Initial support for Xiaomi Smart Band 11, Smart Band 11 Active, Watch S5
+* Initial support for Yawell Y27 AI Health WatchPad
+* Initial support for Zeblaze Stratos 4 Pro
+* Experimental support for Anker Soundcore Space One
+* Experimental support for Concept2 PM5
+* Experimental support for Coros Pace 3
+* Experimental support for Garmin Quatix 7 / 7X
+* Experimental support for Segway Ninebot F2 Pro KickScooter
+* Experimental support for 15 Anker Soundcore devices
+* Refresh design for alarms list and details
+* Refresh design for app manager
+* Refresh design for charts
+* Refresh design for dashboard
+* Refresh design for device discovery list
+* Refresh design for splash screen
+* Refresh design for permissions screen
+* Refresh design for test device dialog
+* Refresh design for world clocks, contacts, widgets screens
+* AAWireless: Add card item for paired phones
+* Add additional activity icons, refresh others
+* Add altitude correction from SRTM tiles
+* Add companion pairing hint to device cards
+* Add confirmation on zip restore from unknown app
+* Add discovery requirements screen
+* Add file installer device card item for debug builds
+* Add quick controls from device cards
+* Add warning when accessing device developer settings
+* Add workouts tab to main screen
+* Amazfit Bip: Add experimental sleep estimation
+* Anker Soundcore: Add quick settings
+* Anker Soundcore: Allow supported feature overrides
+* Anker Soundcore: Display find device dialog for earbud selection
+* Bangle.js: Fix back button closing the app
+* Bangle.js: Stop double-counting insets in the app loader WebView
+* Charts: Activity list design refresh
+* Charts: Add optional overview page
+* Charts: Adjust some too-bright colors
+* Charts: Display HRV 7-day average
+* Charts: Display workout intervals from track segments
+* Charts: Fix chart ranges daylight savings
+* Charts: Fix sleep time inconsistencies for some devices
+* Charts: Fix VO2 max on some devices
+* Charts: Keep chips in one scrollable row
+* Charts: Keep x-axis marker labels from overlapping
+* Charts: Plot body fat, water and muscle history on the weight chart
+* Charts: Refresh sleep hypnogram
+* Charts: Show heart rate reading on sleep chart if available
+* Charts: Update actionbar title, hide tabs if single chart
+* Charts: Update default HR color to red
+* Charts: Use list preferences for color and range, show the device tabs in the chart settings
+* CMF Watch Pro: Fix sleep time inconsistencies
+* Configure and hide device card items
+* Contacts: Allow import from phone contacts
+* Cycling sensor: Fix CSC measurement parsing for combined sensors
+* Cycling sensor: Record and show crank cadence
+* Cycling sensor: Reset live speed and cadence when the sensor goes silent
+* Dashboard: Allow configuration of stress widget time window
+* Dashboard: Fix today widget in DST transition
+* Data management: Collapse legacy export/import by default
+* Debug: Add preference search
+* Debug: Allow custom notification picture selection
+* Debug: Allow selection of device to import database table
+* Debug: Refresh device icons
+* Deprecate SMS Receiver
+* Device list: Fix some crashes and resets
+* Discovery: Add device candidate details screen
+* Dismiss the welcome screen after the first device is paired
+* DJI Osmo Action 4: Add camera gallery via Wi-Fi
+* Do not display changelog on the very first run
+* Endurain: Add support for Endurain 0.20
+* Expand/collapse folders when clicking the folder icon
+* Fix "Bluetooth is disabled" toast spam on automatic reconnect
+* Fix connection to devices on startup not respecting all-devices setting
+* Fix crash when returning from another screen to device settings
+* Fix crash when switching theme from the welcome screen
+* Fix notification privacy mode on some devices
+* Fix service crash loop on reconnection
+* Fix sleep day assignment in 24h rolling mode
+* Fix some settings in subscreens not working
+* Fossil: Add quick settings
+* Garmin: Add card item to send waypoints
+* Garmin: Add Intent API to send watch messages
+* Garmin: Add notification for app and watch crashes on debug builds
+* Garmin: Add support for custom apps for navigation and loyalty cards
+* Garmin: Add workout templates extra reps, load category
+* Garmin: Allow importing data from official app
+* Garmin: Display map in waypoint activity
+* Garmin: Display workout set exercise name if available
+* Garmin: Dynamically check music and find devices capabilities
+* Garmin: Estimate sleep for older watches
+* Garmin: Fix request MIME type for some web requests
+* Garmin: Fix workout templates step names
+* Garmin: Improve JSON request decoding
+* Garmin: Improve PRG install process
+* Garmin: Improve upload speed
+* Garmin: Optimize loyalty cards sync
+* Garmin: Persist more sleep related statistics
+* Garmin: Remove unsupported capabilities
+* Garmin: Send waypoints from Plus Codes
+* H59: Add notification and incoming call support
+* Health Connect: Do not sync samples with a timestamp in the future
+* Health Connect: Export strength workout sets as exercise segments
+* Health Connect: Implement deletion of activities
+* Health Connect: Map aerobics to exercise class and CrossFit to boot camp
+* Health Connect: Skip weight samples with a value of zero
+* Health Connect: Write total calories if reported by the device
+* Huami / Zepp OS: Fix elevation correction
+* Huami: Enable SpO2 / Stress / PAI for devices that have it
+* Huami: Fix overlapping sleep sessions
+* Huami: Fix parsing of accelerometer data for older non-Zepp-OS devices
+* Huawei: Enable Sleep Breath feature
+* Hydration: Refresh dashboard after manual entry
+* iGPSPORT: Always send notification name and content
+* Load the notifications app list asynchronously
+* Maps: Allow configuration of dark mode theme, add low contrast dark theme
+* Maps: Fix tiles on preference change
+* Mi Body Composition Scale: Fix missing impedance
+* Mi Watch Color Sport: Improve workout parsing
+* Navigation: Optional arrow in generic navigation notifications
+* Notifications: Add Khmer and Thai transliterations
+* Notifications: Allow forwarding local-only notifications
+* Notifications: Allow ignoring app list for VoIP calls
+* Notifications: Fix SMS notification replies
+* Open crash stack traces in a text viewer
+* Oppo Headphones: Add ANC level support
+* Oppo Headphones: Add quick controls
+* Pebble: Add preference for choosing which app store to use
+* Pebble: Allow starting/activating apps and watchfaces from the app manager
+* Pebble: Fix back button closing the app store
+* Pebble: Fix double-counting insets in the app store WebView
+* Pebble: Pebble: Add tab for app/watchface updates to app manager
+* Polar H9/H10: Enable support for live data
+* Quick Settings: Long press to device settings
+* Rename "Keep activity data on device" developer setting
+* Revamp app notifications configuration
+* Shokz: Add quick controls
+* Sinilink: Replace custom actions with quick controls
+* Sleep as Android: Fix alarms skipped outside of tracking
+* Sleep As Android: Multiple stability improvements
+* Sony headphones: Add quick controls
+* Sony headphones: Fix equalizer custom bands not visible
+* Soundcore Liberty 4 NC: Fix NC settings
+* Test Device: Add photo gallery
+* Test Device: Add some missing test data
+* Test Device: Fix feature overrides when multiple test devices exist
+* Test device: Fix test HR samples
+* Test device: Improve configuration of enabled features
+* Test Device: Improve random data generation
+* Throttle device list updates
+* Update some old dialogs to Material 3
+* Weather: Optimise solar calculations
+* Workout details: Allow for more than 2 charts to be selected
+* Workout details: Display HR zone thresholds and time percentages
+* Workout templates: Add button to duplicate steps
+* Workout templates: Add sync status dot indicator
+* Workout templates: Allow sharing workouts
+* Workout templates: Improve repeat group rows
+* Workout templates: Simplify step value labels
+* Workout templates: Sort alphabetically
+* Workout Templates: Use cards in the template list and editor
+* Workouts: Add statistics overview
+* Workouts: Simplify weight column for whole KGs
+* Workouts: Update filter screen to Material 3
+* Xiaomi-protobuf: Add Intent API to send watch messages
+* Xiaomi-protobuf: Add settings for irregular heart rhythm alert and sleep breathing rate
+* Xiaomi-protobuf: Always allow raw summary, details and GPS sharing
+* Xiaomi-protobuf: Fix NPE when fetching body energy samples
+* Xiaomi-protobuf: Fix reprocessing getting stuck when there are no files
+* Xiaomi-protobuf: Keep activities that fail to be parsed
+* Xiaomi-protobuf: Parse sleep respiratory rate and into-bed time
+* Xiaomi-protobuf: Resume workout GPS and live stats transmission on reconnection
+* Xiaomi-protobuf: Sleep As Android improvements
+* Xiaomi: Add SpO2 sleep-only mode, keep the low alert threshold
+* Yawell/Colmi: Fix sync getting stuck and blocking calls
+* Zepp OS: Allow importing shared workout template JSON
+* Zepp OS: Enable HRV if BioCharge app is available
+* Zepp OS: Export swim intervals as FIT length records
+* Zepp OS: Optimise notification image conversion
+* Zepp OS: Respect notification picture orientation
+* Zepp OS: Sync calendar from watch to phone
+
+#### 0.95.1
+
+* Fix build reproducibility
+
+#### 0.95.0
+
+* Initial support for 1MORE SonoFlow SE
+* Initial support for 8BitDo Micro
+* Initial support for Anker Soundcore A30i
+* Initial support for Cardo LS2-4X
+* Initial support for Colmi P81
+* Initial support for FitPro SERIES 11
+* Initial support for HK8 Ultra (Wearfit)
+* Initial support for LeFu Health Scale (1byone, Veeway, and other rebrands)
+* Initial support for Nx Wear B8
+* Initial support for Redmi Buds 6 Lite
+* Initial support for Sennheiser Momentum In-Ear Wireless
+* Initial support for Sony REON Pocket Pro
+* Initial support for UGREEN HiTune Max 5c
+* Initial support for Viatom F8 Scale
+* Initial support for Xiaomi Hipee Smart Posture Corrector P1
+* Experimental support for 7 Garmin D2 watches, Garmin Enduro 4
+* Refreshed design for charts, workout details, device list
+* Add support for navigation instructions as notifications to unsupported devices
+* Alarms: Replace long-press to disable with explicit add/delete
+* Amazfit Balance 3: Fix device name recognition
+* Amazfit Bip Max: Fix device name recognition
+* Anker headphones: Add quick settings
+* Auto fetch: Add safeguard for a last fetch time in the future
+* Beurer BM69: Add active user setting
+* C20 Pro: Fix alarm setting
+* Camera: Take picture immediately when calling event
+* Charts: Add heart rate zone overlay
+* Charts: Adjust HR day chart to full day
+* Charts: Fix cadence charts
+* Charts: Fix labels when there are gaps in the data
+* Charts: Fix multiple labels for the same data
+* Charts: Show BMI on weight chart
+* CoMaps: Add support for navigation route
+* Dashboard: Add widgets for basal metabolic rate, body fat, body water, mucle mass, heart rate, hydration
+* Dashboard: Improve calendar loading performance
+* Dashboard: Load calendar days progressively
+* Dashboard: Round sleep across multiple devices
+* Dashboard: Shrink unit text size
+* Debug: Add Navigation
+* EarFun: Improved device recognition
+* Endurain: Fix crash on SSO login
+* Endurain: Fix upload of unsupported images
+* Endurain: Upload stability improvements
+* FIT export: Fix cadence unit
+* Fix companion pairing for classic and already bonded devices
+* Fix crash when reading large files
+* Fix new device FAB behind system navbar
+* Fix opening files on some devices
+* Fix popup menus design
+* Fix reconnect to devices when the system restarts the service
+* Garmin Edge 520 Plus: Fix activity fetch
+* Garmin: Add experimental settings for Wi-Fi / Wi-Fi Auto Upload
+* Garmin: Add generic metrics for daily ascent, daily descent, and dive readiness
+* Garmin: Add hydration support and charts
+* Garmin: Add quick settings
+* Garmin: Add some missing exercise names
+* Garmin: Fix activity fetch getting stuck after connection loss
+* Garmin: Fix experimental deletion of apps
+* Garmin: Fix fake OAuth on some devices
+* Garmin: Fix sending of some web requests
+* Garmin: Improve decoding of realtime settings
+* Garmin: Improve FIT decoding
+* Garmin: Manage workout templates
+* Generic headphones: Reflect the actual headphones connection
+* H59: Improve device name matching
+* Health Connect: Display workout sync failures
+* Health Connect: Fix cadence export
+* Health Connect: Fix distance sync during some workouts
+* Health Connect: Fix missed samples on some devices
+* Health Connect: Fix sync of single samples
+* Health Connect: Sync blood pressure
+* Huawei Freebuds: Allow find individual earbuds
+* Huawei: Add wheelchair mode
+* Huawei: Auto-export FIT for workouts without GPS
+* Huawei: Fix missing altitude value on exported GPX track and Health Connect
+* Huawei: Merge workout metrics into auto-export FIT/GPX
+* Intent API: Fix synthetic options
+* Location: Fix speed and timestamps for phone GPS location
+* Logging: Fix log rollover from the previous day
+* Maps: Add support for custom Mapsforge themes
+* MoYoung: Fix battery decoding on some devices
+* MoYoung: Fix crash when weather has no location name
+* MoYoung: Fix decoding of time range settings
+* MoYoung: Fix weather min/max temp
+* Notifications: Fix "Open on phone" action on Android 14 and later
+* Oppo / Realme: Add multipoint support
+* Oppo / Realme: Add quick settings
+* Pebble: Fix blank page on app store
+* PineTime: Add quick settings
+* Redmi Buds: Add quick settings
+* SBM67: Add active user setting
+* Shokz: Add battery polling
+* Sleep As Android: Fix Zepp OS and Huami alarm day
+* Sleep As Android: Improved support for Xiaomi-protobuf devices
+* Sleep As Android: Stability improvements
+* Test Device: Improve test data
+* Wanderer: Improve login status
+* Wanderer: Upload stability improvements
+* Workouts: Allow edit of activity type
+* Workouts: Allow export of multiple workouts as FIT files or zip
+* Workouts: Fix attached GPX export to FIT files
+* Xiaomi-protobuf: Add support for navigation instructions
+* Xiaomi-protobuf: Avoid sending duplicated weather locations
+* Xiaomi-protobuf: Enable body energy and VO2 max charts
+* Xiaomi-protobuf: Fix reading of heart rate interval setting
+* Xiaomi-protobuf: Fix resting heart rate query
+* Xiaomi-protobuf: Fix sleep stages parsing failing on some devices
+* Xiaomi-protobuf: Improve connection when packets are lost
+* Xiaomi-protobuf: Improve watchface compatibility checking
+* Xiaomi-protobuf: Improve workout parsing
+* Xiaomi-protobuf: Improved activity details parsing
+* Xiaomi-protobuf: Share a workout's raw DETAILS and GPS files from dev tools
+* Xiaomi-protobuf: Training load charts
+* Yawell: Add quick settings
+* Zepp OS: Add support for navigation instructions
+* Zepp OS: Add support for V6 weather
+* Zepp OS: Decode cumulative workout distance
+* Zepp OS: FTP file browser via Wi-Fi
+* Zepp OS: Manage workout templates
+* Zepp OS: Music and map upload via Wi-Fi
+* Zepp OS: Voice memo download via Wi-Fi
+
+#### 0.94.0
+
+* Initial support for Bose NC 700
+* Initial support for Beurer BM69
+* Initial support for Colmi i31 (FitCloud)
 * Initial support for Redmi Watch 6
 * Initial support for Garmin Edge 1050, Forerunner 230, Vívoactive 3 Music
 * Initial support for GRV FC1, Swiss Peak (GloryFit)
-* Initial support for Alt Vibe (MoYoung / Da Fit)
+* Initial support for Huawei Watch GT 7
+* Initial support for Jabra Evole 65, Evolve2 55 / Evolve2 65
+* Initial support for more MoYoung / Da Fit devices: Alt Vibe, C20_Pro, Garett Eva, MT55
+* Initial support for QN-Scale (Chipsea CS20 family)
+* Initial support for Roidmi F8 Storm vacuum cleaner
+* Initial support for Shokz OpenRun Pro 2
 * Initial support for Xiaomi Watch 5
-* Experimental support for 54 new Garmin devices
+* Experimental support for Huawei Watch GT 7 Pro
+* Experimental support for Zeblaze Beyond 3 Pro
+* Experimental support for 59 new Garmin devices
+* 1MORE SonoFlow: Add quick settings
 * Accessibility: Label image controls for screen readers
 * Activity list: Fix occasional crash
+* Add a device setting to connect when another device connects
 * Allow notifications from other users
+* Amazfit GTS2 / GTR2: Fix title and sender on some notifications
+* Amazfit Helio Band: Vibrate on notifications and calls
+* Anker Soundcore Sport X20: Add multipoint pairing
+* BLE Intent API: Allow multiple target packages
+* BLE Intent API: Prevent abortion of device init
+* Bose: Add quick settings
+* Charts: Add body composition estimation for scales with impedance measurement
+* Charts: Add optimal training load baseline
 * Charts: Add VO2 Max 6-month and year views
+* Charts: Display HR on blood pressure charts
+* Charts: Fix crash when exiting live activity
+* Charts: Fix temperature unit not respecting settings
 * CMF Watch 2+: Fixed watchface upload
-* Fix crash when unable to decrypt shared preferences for wanderer/endurain
-* Garmin: Add new oauth token urls
-* Garmin: Add time sync device setting
-* Garmin: Allow waypoint upload on all devices
-* Garmin: Fix crash on some older devices
-* Garmin: Fix some crashes on disconnection
-* Garmin: Make activity sync progress unit explicit
-* Garmin: Fix COBS decoder wedging on truncated frames
-* GloryFit: Fix crash on health settings screen
-* Garmin: Fix occasional crash on reconnection
-* Garmin: Fix dismiss of old notifications
-* Garmin: Fix stuck connection when a frame is dropped
-* Garmin: Do not send stale GPS location to watch
-* Garmin: Send phone info to watch
+* Colmi/Yawell rings: Ignore heart rate samples in the future
+* Dashboard: Add per-widget configuration
+* Dashboard: Add SpO2 widget
+* Dashboard: Add weight and BMI widgets
+* Dashboard: Show empty state when no sleep score is available
+* Debug: Add Internet Helper
 * Discovery Activity: Improve list refresh timing
+* Endurain: Map some missing activity types
+* Fix 12-hour midnight display on time preferences
+* Fix crash on some Android 13 ROMs
+* Fix crash when unable to decrypt shared preferences for wanderer/endurain
+* Garmin Vivoactive 6: Enable new sync protocol by default
+* Garmin: Add charts for race time prediction, training readiness, solar charging
+* Garmin: Add new oauth token urls
+* Garmin: Add support for watch-initiated sync
+* Garmin: Add time sync device setting
+* Garmin: Allow upload of gpx with navigation instructions
+* Garmin: Allow waypoint upload on all devices
+* Garmin: Do not send stale GPS location to watch
+* Garmin: Enable MLR by default
+* Garmin: Fix COBS decoder wedging on truncated frames
+* Garmin: Fix crash on some older devices
+* Garmin: Fix dismiss of old notifications
+* Garmin: Fix gpx routes freezing some watches
+* Garmin: Fix occasional crash on reconnection
+* Garmin: Fix processing of synced ZIP files
+* Garmin: Fix realtime settings crash in some pages
+* Garmin: Fix some crashes on disconnection
+* Garmin: Fix stuck connection when a frame is dropped
+* Garmin: Make activity sync progress unit explicit
+* Garmin: Send phone info to watch
+* GloryFit: Add weather
+* GloryFit: Fix crash on health settings screen
+* GPX export: Give tracks a real name
+* Huawei: Fix battery charging status on some watches
+* Improve reconnection to some devices when MTU was already negotiated
+* iTECH Active 3: Fix HR fragment crash
+* Maps: Display map files in selected folder
+* Mi Body Composition Scale 2: Do not persist implausible weight samples
+* Mi Scales: Refresh the dashboard after a measurement
+* MoYoung: Add manual SpO2 measurement from device card
+* MoYoung: Add more workout types and parse max speed
+* Moyoung: Fix battery percentage on some devices
 * Nothing Ear (a): Fix bluetooth name
+* Nothing Ear: Add support for quick settings tiles
 * Optionally order disconnected devices by their most recent connection instead of by name
+* Pebble: Add support for SimpleWeather watchface
+* Pebble: Initial support for new weather v4
 * Rate limit the serialization of incoming CoMaps navigation messages
+* Sony Headphones: Fix reconnection
 * UNA Watch: Connection improvements
 * UNA Watch: Faster workout and health sync
 * UNA Watch: Import workouts as soon as they are saved on the watch
 * UNA Watch: Per-minute heart rate and honest daily totals
+* UNA Watch: Phone notifications
 * WeatherSpec: Add atmospheric pressure, cloud cover and dew point forecasts
-* MoYoung: Add more workout types and parse max speed
-* Pebble: Initial support for new weather v4
-* Charts: Fix crash when exiting live activity
+* Workouts: Compute distance from GPS tracks and speed if not reported by the device
+* Workouts: Fix chart interpolation on large gaps
+* Workouts: Fix some missing units localization
+* Workouts: Propagate custom label to charts/maps titles
+* Xiaomi-protobuf: Fix crash on resting heart rate query
+* Xiaomi-protobuf: Fix crash when dismissing some notifications
+* Xiaomi-protobuf: Fix notification "open on phone"
+* Xiaomi-protobuf: Fix SpO2 all-day mode on some devices
+* Xiaomi-protobuf: Improve workout and activity parsing
 * Zepp OS: Add some missing display items and shortcut cards
 * Zepp OS: Fix download of long voice notes
-* Xiaomi-protobuf: Fix notification "open on phone"
-* Xiaomi-protobuf: Improve workout and activity parsing
-* Xiaomi-protobuf: Fix crash when dismissing some notifications
-* BLE Intent API: Allow multiple target packages
-* BLE Intent API: Prevent abortion of device init
-* GPX export: Give tracks a real name
-* Garmin: Allow upload of gpx with navigation instructions
-* Xiaomi-protobuf: Fix crash on resting heart rate query
+* Zepp OS: Fix setting unknown languages
+* Zepp OS: Improve weather support
 
 #### 0.93.0
 

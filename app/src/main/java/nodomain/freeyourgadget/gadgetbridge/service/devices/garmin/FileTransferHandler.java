@@ -1,4 +1,4 @@
-/*  Copyright (C) 2024-2025 Daniele Gobbetti, José Rebelo, Thomas Kuehne
+/*  Copyright (C) 2024-2026 Daniele Gobbetti, José Rebelo, Thomas Kuehne
 
     This file is part of Gadgetbridge.
 
@@ -15,6 +15,8 @@
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.garmin;
+
+import static nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.FilterMessage.FilterType.ONLY_NEW_3;
 
 import android.content.Intent;
 
@@ -33,14 +35,13 @@ import java.nio.ByteOrder;
 import java.util.ArrayDeque;
 import java.util.Date;
 import java.util.Deque;
-import java.util.HashSet;
-import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.deviceevents.FileDownloadedDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.CreateFileMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.DownloadRequestMessage;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.FileAvailableMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.FileTransferDataMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.FilterMessage;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.messages.GFDIMessage;
@@ -120,6 +121,10 @@ public class FileTransferHandler implements MessageHandler {
             return processSynchronizationMessage((SynchronizationMessage) message);
         else if (message instanceof FilterStatusMessage)
             return initiateDownload();
+        else if (message instanceof FileAvailableMessage available) {
+            conditionallyDownload(available.getDirectoryEntry());
+            return null;
+        }
         return null;
     }
 
@@ -127,20 +132,20 @@ public class FileTransferHandler implements MessageHandler {
         if (!message.shouldProceed())
             return null;
         if (upload.isIdle())
-            return new FilterMessage();
+            return new FilterMessage(ONLY_NEW_3);
         // defer reply until upload idle
-        runWhenUploadIdle(() -> deviceSupport.sendOutgoingMessage("send filter (deferred)", new FilterMessage()));
+        runWhenUploadIdle(() -> deviceSupport.sendOutgoingMessage("send filter (deferred)", new FilterMessage(ONLY_NEW_3)));
         return null;
     }
 
     public DownloadRequestMessage downloadDirectoryEntry(DirectoryEntry directoryEntry) {
         download.setCurrentlyDownloading(new FileFragment(directoryEntry));
-        return new DownloadRequestMessage(directoryEntry.getFileIndex(), 0, DownloadRequestMessage.REQUEST_TYPE.NEW, 0, 0);
+        return new DownloadRequestMessage(directoryEntry.getFileIndex(), 0, DownloadRequestMessage.REQUEST_TYPE.NEW, 0, 0, 0);
     }
 
     public DownloadRequestMessage initiateDownload() {
         download.setCurrentlyDownloading(new FileFragment(new DirectoryEntry(0, FileType.FILETYPE.DIRECTORY, 0, 0, 0, 0, null)));
-        return new DownloadRequestMessage(0, 0, DownloadRequestMessage.REQUEST_TYPE.NEW, 0, 0);
+        return new DownloadRequestMessage(0, 0, DownloadRequestMessage.REQUEST_TYPE.NEW, 0, 0, 0);
     }
 
     public DirectoryEntry getDeviceXmlDirectoryEntry() {
@@ -152,9 +157,23 @@ public class FileTransferHandler implements MessageHandler {
 //        return new DownloadRequestMessage(0, 0, DownloadRequestMessage.REQUEST_TYPE.NEW, 0, 0);
 //    }
 //
-public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYPE filetype) {
-    return upload.startOrQueue(new FileFragment(new DirectoryEntry(0, filetype, 0, 0, 0, fileAsByteArray.length, null), fileAsByteArray));
-}
+    public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYPE filetype) {
+        return initiateUpload(fileAsByteArray, filetype, null);
+    }
+
+    /**
+     * Uploads a file to the device. An upload with a listener does not show the install notification.
+     */
+    public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYPE filetype, @Nullable UploadListener listener) {
+        return upload.startOrQueue(new FileFragment(new DirectoryEntry(0, filetype, 0, 0, 0, fileAsByteArray.length, null), fileAsByteArray, listener));
+    }
+
+    public interface UploadListener {
+        default void onProgress(final int percentage) {
+        }
+
+        void onComplete(boolean success);
+    }
 
 
     public class Download {
@@ -243,11 +262,12 @@ public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYP
                 throw new IllegalArgumentException("Invalid directory data length");
             final GarminByteBufferReader reader = new GarminByteBufferReader(currentlyDownloading.dataHolder.array());
             reader.setByteOrder(ByteOrder.LITTLE_ENDIAN);
-            final boolean fetchUnknownFiles = deviceSupport.getDevicePrefs().getFetchUnknownFiles();
+            boolean hasFitFiles = false;
             while (reader.remaining() > 0) {
                 final int fileIndex = reader.readShort();//2
                 final int fileDataType = reader.readByte();//3
                 final int fileSubType = reader.readByte();//4
+                hasFitFiles |= fileDataType == 128;
                 final FileType.FILETYPE filetype = FileType.FILETYPE.fromDataTypeSubType(fileDataType, fileSubType);
                 final int fileNumber = reader.readShort();//6
                 final int specificFlags = reader.readByte();//7
@@ -267,19 +287,40 @@ public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYP
                     LOG.warn("Unsupported directory entry of type {}/{}: {}", fileDataType, fileSubType, directoryEntry);
                     continue;
                 }
-                if (fileType != FileType.FILETYPE.DIRECTORY && !filetype.pull && !fetchUnknownFiles) {
-                    LOG.debug("Skipping directory entry: {}", directoryEntry);
-                    continue;
-                }
-                if (fileIndex == 0 && fileDataType == 0 && fileSubType == 0 && fileNumber == 0 && specificFlags == 0 && fileFlags == 0 && fileSize == 0) {
-                    LOG.warn("Ignoring {} to avoid infinite loop", directoryEntry);
-                    continue;
-                }
-                LOG.debug("Queueing {} for download", directoryEntry);
-                deviceSupport.addFileToDownloadList(directoryEntry);
+                conditionallyDownload(directoryEntry);
             }
             currentlyDownloading = null;
+            if (!hasFitFiles) {
+                deviceSupport.onDirectoryWithoutFitFiles();
+            }
         }
+    }
+
+    private void conditionallyDownload(@Nullable final DirectoryEntry entry) {
+        if (entry == null){
+            LOG.warn("Directory entry is null");
+            return;
+        }
+
+        if (entry.isAllNull()) {
+            LOG.warn("Ignoring directory entry to avoid infinite loop: {}", entry);
+            return;
+        }
+
+        final FileType.FILETYPE fileType = entry.getFiletype();
+        if (fileType == null){
+            LOG.warn("Directory entry has unknown file type: {}", entry);
+            return;
+        }
+
+        final boolean fetchUnknownFiles = deviceSupport.getDevicePrefs().getFetchUnknownFiles();
+        if (fileType != FileType.FILETYPE.DIRECTORY && !fileType.pull && !fetchUnknownFiles) {
+            LOG.debug("Skipping directory entry: {}", entry);
+            return;
+        }
+
+        LOG.debug("Queueing {} for download", entry);
+        deviceSupport.addFileToDownloadList(entry);
     }
 
     private void updateUploadProgress(final int percentage) {
@@ -328,7 +369,10 @@ public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYP
             return new CreateFileMessage(fragment.getDataSize(), fragment.getFiletype());
         }
 
-        private void advanceQueue() {
+        private void advanceQueue(final boolean success) {
+            if (this.currentlyUploading != null) {
+                this.currentlyUploading.notifyCompletion(success);
+            }
             this.currentlyUploading = null;
             final FileFragment next = pendingUploads.poll();
             if (next != null) {
@@ -345,13 +389,15 @@ public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYP
         private UploadRequestMessage setCreateFileStatusMessage(CreateFileStatusMessage createFileStatusMessage) {
             if (createFileStatusMessage.canProceed()) {
                 LOG.info("SENDING UPLOAD FILE");
-                if (currentlyUploading.directoryEntry.filetype != FileType.FILETYPE.SETTINGS) {
+                if (currentlyUploading.shouldShowProgressNotification()) {
                     updateUploadProgress(0);
+                } else {
+                    currentlyUploading.notifyProgress(0);
                 }
                 return new UploadRequestMessage(createFileStatusMessage.getFileIndex(), currentlyUploading.getDataSize());
             } else {
                 LOG.warn("Cannot proceed with upload");
-                advanceQueue();
+                advanceQueue(false);
             }
             return null;
         }
@@ -365,38 +411,43 @@ public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYP
                 return currentlyUploading.take();
             } else {
                 LOG.warn("Cannot proceed with upload");
-                if (currentlyUploading.directoryEntry.filetype != FileType.FILETYPE.SETTINGS) {
+                if (currentlyUploading.shouldShowProgressNotification()) {
                     updateUploadProgress(-1);
                 }
-                advanceQueue();
+                advanceQueue(false);
             }
             return null;
         }
 
         private GFDIMessage processUploadProgress(FileTransferDataStatusMessage fileTransferDataStatusMessage) {
-            final boolean showNotification = currentlyUploading.directoryEntry.filetype != FileType.FILETYPE.SETTINGS;
+            final boolean showNotification = currentlyUploading.shouldShowProgressNotification();
 
             if (currentlyUploading.getDataSize() <= fileTransferDataStatusMessage.getDataOffset()) {
                 LOG.info("SENDING SYNC COMPLETE!!!");
                 if (showNotification) {
                     updateUploadProgress(100);
                 }
-                advanceQueue();
+                advanceQueue(true);
 
                 return new SystemEventMessage(SystemEventMessage.GarminSystemEventType.SYNC_COMPLETE, 0);
             } else {
                 if (fileTransferDataStatusMessage.canProceed()) {
                     LOG.info("SENDING NEXT CHUNK!!!");
+                    final int percentage = (100 * currentlyUploading.dataHolder.position()) / currentlyUploading.dataHolder.limit();
                     if (showNotification) {
-                        updateUploadProgress((100 * currentlyUploading.dataHolder.position()) / currentlyUploading.dataHolder.limit());
+                        updateUploadProgress(percentage);
+                    } else {
+                        currentlyUploading.notifyProgress(percentage);
                     }
                     if (fileTransferDataStatusMessage.getDataOffset() != currentlyUploading.dataHolder.position())
                         throw new IllegalStateException("Received file transfer status with unaligned offset");
                     return currentlyUploading.take();
                 } else {
                     LOG.warn("Cannot proceed with upload");
-                    updateUploadProgress(-1);
-                    advanceQueue();
+                    if (showNotification) {
+                        updateUploadProgress(-1);
+                    }
+                    advanceQueue(false);
                 }
 
             }
@@ -411,22 +462,56 @@ public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYP
 
     public class FileFragment {
         private final DirectoryEntry directoryEntry;
+        @Nullable
+        private final UploadListener listener;
         private int dataSize;
         private ByteBuffer dataHolder;
         private int runningCrc;
 
         FileFragment(DirectoryEntry directoryEntry) {
             this.directoryEntry = directoryEntry;
+            this.listener = null;
             this.setRunningCrc(0);
         }
 
-        FileFragment(DirectoryEntry directoryEntry, byte[] contents) {
+        FileFragment(DirectoryEntry directoryEntry, byte[] contents, @Nullable UploadListener listener) {
             this.directoryEntry = directoryEntry;
+            this.listener = listener;
             this.setDataSize(contents.length);
             this.dataHolder = ByteBuffer.wrap(contents);
             this.dataHolder.flip(); //we'll be only reading from here on
             this.dataHolder.compact();
             this.setRunningCrc(0);
+        }
+
+        /**
+         * Whether this upload reports its progress in the install notification. An upload with a
+         * listener does not.
+         */
+        private boolean shouldShowProgressNotification() {
+            return directoryEntry.getFiletype() != FileType.FILETYPE.SETTINGS && listener == null;
+        }
+
+        private void notifyProgress(final int percentage) {
+            if (listener == null) {
+                return;
+            }
+            try {
+                listener.onProgress(percentage);
+            } catch (final Exception e) {
+                LOG.error("Upload progress listener failed", e);
+            }
+        }
+
+        private void notifyCompletion(final boolean success) {
+            if (listener == null) {
+                return;
+            }
+            try {
+                listener.onComplete(success);
+            } catch (final Exception e) {
+                LOG.error("Upload completion listener failed", e);
+            }
         }
 
         private void setSize(DownloadRequestStatusMessage downloadRequestStatusMessage) {
@@ -499,6 +584,16 @@ public CreateFileMessage initiateUpload(byte[] fileAsByteArray, FileType.FILETYP
             this.fileFlags = fileFlags;
             this.fileSize = fileSize;
             this.fileDate = fileDate;
+        }
+
+        public boolean isAllNull() {
+            return fileIndex == 0
+                    && (filetype == null || filetype == FileType.FILETYPE.DIRECTORY)
+                    && fileNumber == 0
+                    && specificFlags == 0
+                    && fileFlags == 0
+                    && fileSize == 0
+                    && fileDate == null;
         }
 
         public int getFileIndex() {

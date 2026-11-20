@@ -31,9 +31,7 @@ import android.widget.Toast;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import net.e175.klaus.solarpositioning.DeltaT;
-import net.e175.klaus.solarpositioning.SPA;
-import net.e175.klaus.solarpositioning.SunriseResult;
+import net.e175.klaus.solarpositioning.SolarEvents;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.apache.commons.lang3.StringUtils;
@@ -618,11 +616,11 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
         }
 
         final String senderOrTitle = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.getFirstOf(
-                notificationSpec.sender,
-                notificationSpec.title
+                notificationSpec.getSender(),
+                notificationSpec.getTitle()
         );
 
-        final String body = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.getFirstOf(notificationSpec.body, "");
+        final String body = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.getFirstOf(notificationSpec.getBody(), "");
 
         final byte[] senderOrTitleBytes = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.truncateToBytes(senderOrTitle, 20); // TODO confirm max
         final byte[] bodyBytes = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.truncateToBytes(body, 128); // TODO confirm max
@@ -632,7 +630,7 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
 
         buf.put(CmfNotificationIcon.forNotification(notificationSpec).getCode());
         buf.put((byte) 0x00); // ?
-        buf.putInt((int) (notificationSpec.when / 1000));
+        buf.putInt((int) (notificationSpec.getWhen() / 1000));
         buf.put((byte) senderOrTitleBytes.length);
         buf.put(senderOrTitleBytes);
         buf.put(bodyBytes);
@@ -734,7 +732,7 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
         final byte stateByte;
         if (musicSpec == null || musicStateSpec == null) {
             stateByte = 0x00;
-        } else if (musicStateSpec.state == MusicStateSpec.STATE_PLAYING) {
+        } else if (musicStateSpec.getState() == MusicStateSpec.STATE_PLAYING) {
             stateByte = 0x02;
         } else {
             stateByte = 0x01;
@@ -744,8 +742,8 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
         final byte[] artist;
 
         if (musicSpec != null) {
-            track = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.truncateToBytes(musicSpec.track, 63);
-            artist = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.truncateToBytes(musicSpec.artist, 63);
+            track = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.truncateToBytes(musicSpec.getTrack(), 63);
+            artist = nodomain.freeyourgadget.gadgetbridge.util.StringUtils.truncateToBytes(musicSpec.getArtist(), 63);
         } else {
             track = new byte[0];
             artist = new byte[0];
@@ -956,16 +954,11 @@ public class CmfWatchProSupport extends AbstractBTLESingleDeviceSupport implemen
     }
 
     private void putSunriseSunset(final ByteBuffer buf, final Location location, final GregorianCalendar date) {
-        final SunriseResult sunriseResult = SPA.calculateSunriseTransitSet(
-                date.toZonedDateTime(),
-                location.getLatitude(),
-                location.getLongitude(),
-                DeltaT.estimate(date.toZonedDateTime().toLocalDate())
-        );
+        final SolarEvents.Day solarDay = WeatherSpec.solarDay(date, location);
 
-        if (sunriseResult instanceof SunriseResult.RegularDay regularDay) {
-            buf.putInt((int) regularDay.sunrise().toInstant().getEpochSecond());
-            buf.putInt((int) regularDay.sunset().toInstant().getEpochSecond());
+        if (!solarDay.rises().isEmpty() && !solarDay.sets().isEmpty()) {
+            buf.putInt((int) solarDay.rises().get(0).toEpochSecond());
+            buf.putInt((int) solarDay.sets().get(0).toEpochSecond());
         } else {
             buf.putInt(0);
             buf.putInt(0);

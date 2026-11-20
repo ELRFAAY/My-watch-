@@ -71,7 +71,7 @@ public class CasioGB6900DeviceSupport extends CasioSupport {
 
     public CasioGB6900DeviceSupport() {
         super(LOG);
-        addSupportedService(GattService.UUID_SERVICE_IMMEDIATE_ALERT);
+        addSupportedService(GattService.SERVICE_IMMEDIATE_ALERT.uuid);
         addSupportedService(CasioConstants.CASIO_VIRTUAL_SERVER_SERVICE);
         addSupportedService(CasioConstants.ALERT_SERVICE_UUID);
         addSupportedService(CasioConstants.CASIO_IMMEDIATE_ALERT_SERVICE_UUID);
@@ -472,9 +472,9 @@ public class CasioGB6900DeviceSupport extends CasioSupport {
 
     @Override
     public void onNotification(NotificationSpec notificationSpec) {
-        String notificationTitle = StringUtils.getFirstOf(notificationSpec.sender, notificationSpec.title);
+        String notificationTitle = StringUtils.getFirstOf(notificationSpec.getSender(), notificationSpec.getTitle());
         byte icon;
-        switch (notificationSpec.type.getGenericType()) {
+        switch (notificationSpec.getType().getGenericType()) {
             case "generic_sms":
                 icon = CasioConstants.SMS_NOTIFICATION_ID;
                 break;
@@ -488,7 +488,7 @@ public class CasioGB6900DeviceSupport extends CasioSupport {
                 icon = CasioConstants.SNS_NOTIFICATION_ID;
                 break;
         }
-        showNotification(icon, notificationTitle, notificationSpec.body);
+        showNotification(icon, notificationTitle, notificationSpec.getBody());
     }
 
     @Override
@@ -520,9 +520,9 @@ public class CasioGB6900DeviceSupport extends CasioSupport {
 
     @Override
     public void onSetCallState(CallSpec callSpec) {
-        switch (callSpec.command) {
+        switch (callSpec.getCommand()) {
             case CallSpec.CALL_INCOMING:
-                showNotification(CasioConstants.CALL_NOTIFICATION_ID, callSpec.name, callSpec.number);
+                showNotification(CasioConstants.CALL_NOTIFICATION_ID, callSpec.getName(), callSpec.getNumber());
                 break;
             default:
                 LOG.info("not sending CallSpec since only CALL_INCOMING is handled");
@@ -547,14 +547,14 @@ public class CasioGB6900DeviceSupport extends CasioSupport {
         try {
             TransactionBuilder builder = performInitialized("sendMusicInfo");
             String info = "";
-            if (mBufferMusicSpec.track != null && mBufferMusicSpec.track.length() > 0) {
-                info += mBufferMusicSpec.track;
+            if (mBufferMusicSpec.getTrack() != null && mBufferMusicSpec.getTrack().length() > 0) {
+                info += mBufferMusicSpec.getTrack();
             }
-            if (mBufferMusicSpec.album != null && mBufferMusicSpec.album.length() > 0) {
-                info += mBufferMusicSpec.album;
+            if (mBufferMusicSpec.getAlbum() != null && mBufferMusicSpec.getAlbum().length() > 0) {
+                info += mBufferMusicSpec.getAlbum();
             }
-            if (mBufferMusicSpec.artist != null && mBufferMusicSpec.artist.length() > 0) {
-                info += mBufferMusicSpec.artist;
+            if (mBufferMusicSpec.getArtist() != null && mBufferMusicSpec.getArtist().length() > 0) {
+                info += mBufferMusicSpec.getArtist();
             }
             byte[] bInfo = info.getBytes(StandardCharsets.US_ASCII);
             int len = bInfo.length > 17 ? 17 : bInfo.length;

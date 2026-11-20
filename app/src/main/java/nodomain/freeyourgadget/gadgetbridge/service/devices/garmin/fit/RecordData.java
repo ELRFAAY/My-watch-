@@ -1,6 +1,7 @@
 package nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import java.lang.reflect.Array;
 import java.nio.ByteBuffer;
@@ -121,6 +122,13 @@ public class RecordData {
         writer.writeBytes(valueHolder.array());
     }
 
+    /**
+     * Size in bytes this record will take up once encoded, i.e. the record header byte plus its field values.
+     */
+    public int getEncodedSize() {
+        return 1 + valueHolder.capacity();
+    }
+
     public void setFieldByNumber(int number, Object... value) {
         boolean found = false;
         for (FieldData fieldData :
@@ -187,6 +195,23 @@ public class RecordData {
         return null;
     }
 
+    /**
+     * Returns the value of a native field, as its base type.
+     * An enum field returns its number, even if there's no enum constant for it.
+     */
+    @Nullable
+    public Object getRawFieldByNumber(final int number) {
+        final int regularFieldCount = recordDefinition.getFieldDefinitions() != null ?
+                recordDefinition.getFieldDefinitions().size() : 0;
+        for (int i = 0; i < regularFieldCount; i++) {
+            final FieldData fieldData = fieldDataList.get(i);
+            if (fieldData.getNumber() == number && fieldData.size == fieldData.baseSize) {
+                return fieldData.decodeRaw();
+            }
+        }
+        return null;
+    }
+
     public <T> T getFieldByNumber(int number, final Class<T> clazz) {
         Object object = getFieldByNumber(number);
         if (object == null)
@@ -242,10 +267,13 @@ public class RecordData {
             // some older Garmin devices encoded e.g.
             // [distance] and [enhanced_speed] as float instead of double
             // [cadence] as float instead of integer
-            if(clazz.equals(Double.class)){
+            if (clazz.equals(Double.class)) {
                 return clazz.cast(number.doubleValue());
             }
-            if(clazz.equals(Integer.class)){
+            if (clazz.equals(Float.class)) {
+                return clazz.cast(number.floatValue());
+            }
+            if (clazz.equals(Integer.class)) {
                 return clazz.cast(number.intValue());
             }
 
@@ -411,6 +439,11 @@ public class RecordData {
                 return arr;
             }
             return fieldDefinition.decode(valueHolder);
+        }
+
+        private Object decodeRaw() {
+            goToPosition();
+            return fieldDefinition.decodeRaw(valueHolder);
         }
 
         @NonNull

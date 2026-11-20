@@ -45,8 +45,8 @@ public class ID115Support extends AbstractBTLESingleDeviceSupport {
 
     public ID115Support() {
         super(LOG);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ACCESS);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ATTRIBUTE);
+        addSupportedService(GattService.SERVICE_GAP.uuid);
+        addSupportedService(GattService.SERVICE_GATT.uuid);
         addSupportedService(ID115Constants.UUID_SERVICE_ID115);
     }
 
@@ -96,7 +96,7 @@ public class ID115Support extends AbstractBTLESingleDeviceSupport {
 
     @Override
     public void onSetCallState(CallSpec callSpec) {
-        if (callSpec.command == CallSpec.CALL_INCOMING) {
+        if (callSpec.getCommand() == CallSpec.CALL_INCOMING) {
             try {
                 new SendNotificationOperation(this, callSpec).perform();
             } catch (IOException ex) {

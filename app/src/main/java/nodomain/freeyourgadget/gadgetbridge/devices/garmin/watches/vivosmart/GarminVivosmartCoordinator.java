@@ -93,4 +93,14 @@ public class GarminVivosmartCoordinator extends GarminWatchCoordinator {
     public boolean supportsPai(@NonNull final GBDevice device) {
         return false;
     }
+
+    @Override
+    public boolean supportsRacePrediction(@NonNull final GBDevice device) {
+        return false;
+    }
+
+    @Override
+    public boolean supportsTrainingStatus(@NonNull final GBDevice device) {
+        return false;
+    }
 }

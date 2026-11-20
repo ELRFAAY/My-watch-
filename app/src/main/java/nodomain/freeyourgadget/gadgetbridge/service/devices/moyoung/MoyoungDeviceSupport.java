@@ -118,10 +118,10 @@ import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.WorldClock;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLETypeConversions;
+import nodomain.freeyourgadget.gadgetbridge.service.btle.GattCharacteristic;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.GattService;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.IntentListener;
-import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.battery.BatteryInfo;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.battery.BatteryInfoProfile;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.DeviceInfo;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.DeviceInfoProfile;
@@ -165,20 +165,17 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         super(LOG);
         batteryCmd.level = ActivitySample.NOT_MEASURED;
 
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ACCESS);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ATTRIBUTE);
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION);
-        addSupportedService(GattService.UUID_SERVICE_BATTERY_SERVICE);
-        addSupportedService(GattService.UUID_SERVICE_HEART_RATE);
+        addSupportedService(GattService.SERVICE_GAP.uuid);
+        addSupportedService(GattService.SERVICE_GATT.uuid);
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid);
+        addSupportedService(GattService.SERVICE_BATTERY.uuid);
+        addSupportedService(GattService.SERVICE_HEART_RATE.uuid);
         addSupportedService(MoyoungConstants.UUID_SERVICE_MOYOUNG);
 
         IntentListener mListener = intent -> {
             String s = intent.getAction();
             if (Objects.equals(s, DeviceInfoProfile.ACTION_DEVICE_INFO)) {
                 handleDeviceInfo(intent.getParcelableExtra(DeviceInfoProfile.EXTRA_DEVICE_INFO));
-            }
-            if (Objects.equals(s, BatteryInfoProfile.ACTION_BATTERY_INFO)) {
-                handleBatteryInfo(intent.getParcelableExtra(BatteryInfoProfile.EXTRA_BATTERY_INFO));
             }
             if (Objects.equals(s, HeartRateProfile.ACTION_HEART_RATE)) {
                 handleRealtimeHeartRate(intent.getParcelableExtra(HeartRateProfile.EXTRA_HEART_RATE));
@@ -197,7 +194,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     @Override
     protected TransactionBuilder initializeDevice(TransactionBuilder builder) {
-        final AbstractMoyoungDeviceCoordinator coordinator = (AbstractMoyoungDeviceCoordinator) getDevice().getDeviceCoordinator();
+        final AbstractMoyoungDeviceCoordinator coordinator = getDeviceCoordinator();
         final int mtu = coordinator.getMtu();
         builder.requestMtu(mtu + 3);  // Add 3 bytes for the BLE overhead
 
@@ -220,6 +217,10 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         sendPacket(builder, MoyoungPacketOut.buildPacket(mtu, MoyoungConstants.CMD_QUERY_ALARM_CLOCK, new byte[0]));
 
         return builder;
+    }
+
+    private AbstractMoyoungDeviceCoordinator getDeviceCoordinator() {
+        return (AbstractMoyoungDeviceCoordinator) getDevice().getDeviceCoordinator();
     }
 
     @Override
@@ -251,6 +252,10 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     @Override
     public boolean onCharacteristicChanged(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, byte[] value) {
         UUID charUuid = characteristic.getUuid();
+        if (charUuid.equals(GattCharacteristic.CHARACTERISTIC_BATTERY_LEVEL.uuid)) {
+            handleBatteryLevel(value);
+            return true;
+        }
         if (charUuid.equals(MoyoungConstants.UUID_CHARACTERISTIC_STEPS)) {
             LOG.info("Update step count: {}", Logging.formatBytes(value));
             handleStepsHistory(0, value, true);
@@ -338,13 +343,28 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 LOG.error("Error acquiring database for recording SpO2 samples", e);
             }
 
+            // show it on the device card until the device disconnects
+            getDevice().setExtraInfo(AbstractMoyoungDeviceCoordinator.EXTRA_SPO2, String.valueOf(percent));
+            getDevice().sendDeviceUpdateIntent(getContext());
+
+            broadcastSpo2Sample(percent);
+            // and let the dashboard and charts know there is a new value to show
+            GB.signalActivityDataFinish(getDevice());
+
             return true;
         }
         if (packetType == MoyoungConstants.CMD_TRIGGER_MEASURE_BLOOD_PRESSURE) {
             int dataUnknown = payload[0] & 0xff;
-            int data1 = payload[1] & 0xff;
-            int data2 = payload[2] & 0xff;
-            LOG.info("Measure blood pressure finished: {}/{} ({})", data1, data2, dataUnknown);
+            int systolic = payload[1] & 0xff;
+            int diastolic = payload[2] & 0xff;
+
+            final boolean invalid = systolic == 255 && diastolic == 255;
+            if (invalid) {
+                LOG.warn("Ignoring invalid blood pressure: {}/{} ({})", systolic, diastolic, dataUnknown);
+                return true;
+            }
+
+            LOG.info("Measure blood pressure finished: {}/{} ({})", systolic, diastolic, dataUnknown);
 
             try (DBHandler dbHandler = GBApplication.acquireDB()) {
                 MoyoungBloodPressureSampleProvider sampleProvider = new MoyoungBloodPressureSampleProvider(getDevice(), dbHandler.getDaoSession());
@@ -353,8 +373,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
                 MoyoungBloodPressureSample sample = new MoyoungBloodPressureSample();
                 sample.setTimestamp(System.currentTimeMillis());
-                sample.setBpSystolic(data1);
-                sample.setBpDiastolic(data2);
+                sample.setBpSystolic(systolic);
+                sample.setBpDiastolic(diastolic);
                 sample.setDeviceId(deviceId);
                 sample.setUserId(userId);
 
@@ -543,6 +563,17 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         return false;
     }
 
+    private void broadcastSpo2Sample(int percent) {
+        MoyoungSpo2Sample sample = new MoyoungSpo2Sample();
+        sample.setTimestamp(System.currentTimeMillis());
+        sample.setSpo2(percent);
+        Intent intent = new Intent(DeviceService.ACTION_REALTIME_SAMPLES)
+                .putExtra(GBDevice.EXTRA_DEVICE, getDevice())
+                .putExtra(DeviceService.EXTRA_REALTIME_SAMPLE, sample)
+                .putExtra(DeviceService.EXTRA_TIMESTAMP, sample.getTimestamp());
+        LocalBroadcastManager.getInstance(getContext()).sendBroadcast(intent);
+    }
+
     private void broadcastSample(MoyoungActivitySample sample) {
         Intent intent = new Intent(DeviceService.ACTION_REALTIME_SAMPLES)
                 .putExtra(GBDevice.EXTRA_DEVICE, getDevice())
@@ -610,11 +641,30 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         handleGBDeviceEvent(versionCmd);
     }
 
-    private void handleBatteryInfo(BatteryInfo info) {
-        LOG.warn("Battery info: {}", info);
-        batteryCmd.level = (short) info.getPercentCharged();
-        if (batteryCmd.state == BatteryState.UNKNOWN)
+    @Override
+    public boolean onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, byte[] value, int status) {
+        if (status == BluetoothGatt.GATT_SUCCESS && characteristic.getUuid().equals(GattCharacteristic.CHARACTERISTIC_BATTERY_LEVEL.uuid)) {
+            handleBatteryLevel(value);
+            return true;
+        }
+        return super.onCharacteristicRead(gatt, characteristic, value, status);
+    }
+
+    /**
+     * Some Moyoung watches add 100 to the reported battery level while charging (values > 100).
+     * The generic battery profile clamps the value to 100 before handing it on, which hides the
+     * charging state, so the raw byte is decoded here instead.
+     */
+    private void handleBatteryLevel(final byte[] value) {
+        int level = BLETypeConversions.toUnsigned(value, 0);
+        if (level > 100) {
+            level -= 100;
+            batteryCmd.state = BatteryState.BATTERY_CHARGING;
+        } else {
             batteryCmd.state = BatteryState.BATTERY_NORMAL;
+        }
+        LOG.debug("Battery level: {} ({})", level, batteryCmd.state);
+        batteryCmd.level = (short) level;
         handleGBDeviceEvent(batteryCmd);
     }
 
@@ -649,18 +699,18 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     @Override
     public void onNotification(NotificationSpec notificationSpec) {
-        final String senderOrTitle = StringUtils.getFirstOf(notificationSpec.sender, notificationSpec.title);
+        final String senderOrTitle = StringUtils.getFirstOf(notificationSpec.getSender(), notificationSpec.getTitle());
 
         // Notifications are sent with both sender/title and message in 1 packet, separated by a ':',
         // so we have to make sure there is no ':' in the sender/title part
         String message = StringUtils.truncate(senderOrTitle, 32).replace(":", ";") + ":";
-        if (notificationSpec.subject != null) {
-            message += StringUtils.truncate(notificationSpec.subject, 128) + "\n\n";
+        if (notificationSpec.getSubject() != null) {
+            message += StringUtils.truncate(notificationSpec.getSubject(), 128) + "\n\n";
         }
-        if (notificationSpec.body != null) {
-            message += StringUtils.truncate(notificationSpec.body, 512);
+        if (notificationSpec.getBody() != null) {
+            message += StringUtils.truncate(notificationSpec.getBody(), 512);
         }
-        if (notificationSpec.body == null && notificationSpec.subject == null) {
+        if (notificationSpec.getBody() == null && notificationSpec.getSubject() == null) {
             message += " ";
         }
 
@@ -833,7 +883,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             saveAlarmFromPayload(alarm);
         }
 
-        AbstractMoyoungDeviceCoordinator coordinator = (AbstractMoyoungDeviceCoordinator) getDevice().getDeviceCoordinator();
+        AbstractMoyoungDeviceCoordinator coordinator = getDeviceCoordinator();
         for (int i = alarmsInPacket; i <= coordinator.getAlarmSlotCount(getDevice()); i++) {
             nodomain.freeyourgadget.gadgetbridge.entities.Alarm alarm = new nodomain.freeyourgadget.gadgetbridge.entities.Alarm();
             alarm.setUnused(true);
@@ -874,7 +924,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     @Override
     public void onSetAlarms(ArrayList<? extends Alarm> alarms) {
         LOG.info("Setting {} alarms on device", alarms.size());
-        AbstractMoyoungDeviceCoordinator coordinator = (AbstractMoyoungDeviceCoordinator) getDevice().getDeviceCoordinator();
+        AbstractMoyoungDeviceCoordinator coordinator = getDeviceCoordinator();
         try {
             TransactionBuilder builder = performInitialized("onSetAlarms");
             for (int i = 0; i < coordinator.getAlarmSlotCount(getDevice()); i++) {
@@ -925,7 +975,10 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 }
                 buffer.put(repetition);
                 // Older packet type
-                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_ALARM_CLOCK, buffer.array()));
+                if (!coordinator.newAlarmProtocol()) {
+                    // #6763 - some devices only support the new alarm protocol, and will reset all alarms on the watch otherwise
+                    sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_ALARM_CLOCK, buffer.array()));
+                }
                 // Newer packet type
                 ByteBuffer bufferNewProtocol = ByteBuffer.allocate(10);
                 bufferNewProtocol.order(ByteOrder.LITTLE_ENDIAN);
@@ -964,7 +1017,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     public void onSetMusicState(MusicStateSpec stateSpec) {
         try {
             TransactionBuilder builder = performInitialized("sendMusicState");
-            byte[] payload = new byte[]{(byte) (stateSpec.state == MusicStateSpec.STATE_PLAYING ? 0x01 : 0x00)};
+            byte[] payload = new byte[]{(byte) (stateSpec.getState() == MusicStateSpec.STATE_PLAYING ? 0x01 : 0x00)};
             sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_MUSIC_STATE, payload));
             builder.queue();
         } catch (IOException e) {
@@ -977,12 +1030,12 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         try {
             TransactionBuilder builder = performInitialized("sendMusicInfo");
 
-            byte[] artistBytes = musicSpec.artist.getBytes();
+            byte[] artistBytes = musicSpec.getArtist().getBytes();
             byte[] artistPayload = new byte[artistBytes.length + 1];
             artistPayload[0] = 1;
             System.arraycopy(artistBytes, 0, artistPayload, 1, artistBytes.length);
             sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_MUSIC_INFO, artistPayload));
-            byte[] trackBytes = musicSpec.track.getBytes();
+            byte[] trackBytes = musicSpec.getTrack().getBytes();
             byte[] trackPayload = new byte[trackBytes.length + 1];
             trackPayload[0] = 0;
             System.arraycopy(trackBytes, 0, trackPayload, 1, trackBytes.length);
@@ -1247,16 +1300,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }
         try (DBHandler dbHandler = GBApplication.acquireDB()) {
             MoyoungHeartRateSampleProvider sampleProvider = new MoyoungHeartRateSampleProvider(getDevice(), dbHandler.getDaoSession());
-            Long userId = DBHelper.getUser(dbHandler.getDaoSession()).getId();
-            Long deviceId = DBHelper.getDevice(getDevice(), dbHandler.getDaoSession()).getId();
 
-            for (MoyoungHeartRateSample sample : hrSamples) {
-                sample.setDeviceId(deviceId);
-                sample.setUserId(userId);
-            }
-
-            LOG.debug("Will persist {} HR samples", hrSamples.size());
-            sampleProvider.addSamples(hrSamples);
+            sampleProvider.persistSamples(hrSamples, getContext());
         } catch (Exception e) {
             LOG.error("Error acquiring database for recording heart rate samples", e);
         }
@@ -1596,6 +1641,16 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         triggerHeartRateTest(true);
     }
 
+    private void triggerSpo2Test(boolean start) {
+        try {
+            TransactionBuilder builder = performInitialized("spo2Test");
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_TRIGGER_MEASURE_BLOOD_OXYGEN, new byte[]{start ? (byte) 0 : (byte) -1}));
+            builder.queue();
+        } catch (IOException e) {
+            LOG.error("Error sending blood oxygen test command: ", e);
+        }
+    }
+
     public void onAbortHeartRateTest() {
         triggerHeartRateTest(false);
     }
@@ -1652,7 +1707,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     @SuppressWarnings("unchecked")
     private <T extends MoyoungSetting<?>> T getSetting(String id) {
-        AbstractMoyoungDeviceCoordinator coordinator = (AbstractMoyoungDeviceCoordinator) getDevice().getDeviceCoordinator();
+        AbstractMoyoungDeviceCoordinator coordinator = getDeviceCoordinator();
         for (MoyoungSetting<?> setting : coordinator.getSupportedSettings()) {
             if (setting.name.equals(id))
                 return (T) setting;
@@ -1709,6 +1764,10 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
         Prefs prefs = getDevicePrefs();
         switch (config) {
+            case AbstractMoyoungDeviceCoordinator.CONFIG_SPO2_MEASURE:
+                triggerSpo2Test(true);
+                break;
+
             case ActivityUser.PREF_USER_HEIGHT_CM:
             case ActivityUser.PREF_USER_WEIGHT_KG:
             case ActivityUser.PREF_USER_DATE_OF_BIRTH:
@@ -2158,8 +2217,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             // Weather forecast packet
             ByteBuffer packetWeatherForecast = ByteBuffer.allocate(8 * 3);
             packetWeatherForecast.put(weatherToday.conditionId);
-            packetWeatherForecast.put(weatherToday.currentTemp);
-            packetWeatherForecast.put(weatherToday.currentTemp);
+            packetWeatherForecast.put(weatherToday.maxTemp);
+            packetWeatherForecast.put(weatherToday.minTemp);
             for (int i = 0; i < 7; i++) {
                 MoyoungWeatherForecast forecast;
                 if (weatherSpec.getForecasts().size() > i)

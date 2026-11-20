@@ -17,10 +17,17 @@
                 app:showAsAction="never" />
 
             <item
+                android:id="@+id/activity_summary_detail_action_edit_type"
+                android:icon="@drawable/ic_filter_list"
+                android:title="@string/activity_summary_edit_type_title"
+                app:showAsAction="never" />
+
+            <item
                 android:id="@+id/activity_summary_detail_action_add_photo"
                 android:icon="@drawable/ic_camera_remote"
                 android:title="@string/activity_summary_set_header_photo_title"
                 app:showAsAction="never" />
+
             <item
                 android:id="@+id/activity_summary_detail_action_remove_photo"
                 android:icon="@drawable/ic_camera_remote"
@@ -31,6 +38,12 @@
                 android:id="@+id/activity_summary_detail_action_edit_gps"
                 android:icon="@drawable/ic_gps_edit"
                 android:title="@string/activity_summary_detail_select_gpx_track"
+                app:showAsAction="never" />
+
+            <item
+                android:id="@+id/activity_action_delete"
+                android:icon="@drawable/ic_delete_forever"
+                android:title="@string/delete"
                 app:showAsAction="never" />
         </menu>
     </item>
@@ -74,6 +87,12 @@
                 app:showAsAction="never" />
 
             <item
+                android:id="@+id/activity_action_upload_status"
+                android:icon="@drawable/ic_info"
+                android:title="@string/workout_upload_status_title"
+                app:showAsAction="never" />
+
+            <item
                 android:id="@+id/activity_action_share_fit"
                 android:icon="@drawable/ic_share"
                 android:title="@string/activity_detail_export_fit"
@@ -98,6 +117,11 @@
                     <item
                         android:id="@+id/activity_action_dev_share_raw_details"
                         android:title="@string/activity_detail_share_raw_details"
+                        app:showAsAction="never" />
+
+                    <item
+                        android:id="@+id/activity_action_dev_share_raw_gps"
+                        android:title="@string/activity_detail_share_raw_gps"
                         app:showAsAction="never" />
 
                     <item

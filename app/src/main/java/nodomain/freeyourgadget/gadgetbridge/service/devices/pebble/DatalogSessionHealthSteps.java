@@ -23,19 +23,26 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.pebble.PebbleHealthSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.entities.GenericSpo2Sample;
 import nodomain.freeyourgadget.gadgetbridge.entities.PebbleHealthActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 class DatalogSessionHealthSteps extends DatalogSessionPebbleHealth {
+    private static final Set<Integer> knownVersions=
+        Set.of(5, 6, 7, 12, 13, 14);
 
     private static final Logger LOG = LoggerFactory.getLogger(DatalogSessionHealthSteps.class);
 
@@ -46,7 +53,7 @@ class DatalogSessionHealthSteps extends DatalogSessionPebbleHealth {
 
     @Override
     public GBDeviceEvent[] handleMessage(ByteBuffer datalogMessage, int length) {
-        LOG.info("DATALOG " + taginfo + GB.hexdump(datalogMessage.array(), datalogMessage.position(), length));
+        LOG.info("DATALOG {}{}", taginfo, GB.hexdump(datalogMessage.array(), datalogMessage.position(), length));
 
         if (!isPebbleHealthEnabled()) {
             return null;
@@ -54,7 +61,7 @@ class DatalogSessionHealthSteps extends DatalogSessionPebbleHealth {
 
         int timestamp;
         byte recordLength, recordNum;
-        short recordVersion; //probably
+        int recordVersion;
         int beginOfPacketPosition, beginOfRecordPosition;
 
         int initialPosition = datalogMessage.position();
@@ -69,7 +76,7 @@ class DatalogSessionHealthSteps extends DatalogSessionPebbleHealth {
 
             recordVersion = datalogMessage.getShort();
 
-            if ((recordVersion != 5) && (recordVersion != 6) && (recordVersion != 7) && (recordVersion != 12) && (recordVersion != 13))
+            if (!knownVersions.contains(recordVersion))
                 return null; //we don't know how to deal with the data TODO: this is not ideal because we will get the same message again and again since we NACK it
 
             timestamp = datalogMessage.getInt();
@@ -100,6 +107,7 @@ class DatalogSessionHealthSteps extends DatalogSessionPebbleHealth {
         try (DBHandler dbHandler = GBApplication.acquireDB()) {
             PebbleHealthSampleProvider sampleProvider = new PebbleHealthSampleProvider(getDevice(), dbHandler.getDaoSession());
             PebbleHealthActivitySample[] samples = new PebbleHealthActivitySample[stepsRecords.length];
+            List<GenericSpo2Sample> spo2Samples = new ArrayList<>();
             // TODO: user and device
             Long userId = DBHelper.getUser(dbHandler.getDaoSession()).getId();
             Long deviceId = DBHelper.getDevice(getDevice(), dbHandler.getDaoSession()).getId();
@@ -114,45 +122,78 @@ class DatalogSessionHealthSteps extends DatalogSessionPebbleHealth {
                         stepsRecord.heart_rate
                 );
                 samples[j].setProvider(sampleProvider);
+
+                if (stepsRecord.spo2_percent > 0) {
+                    spo2Samples.add(new GenericSpo2Sample(
+                            stepsRecord.timestamp * 1000L,
+                            deviceId,
+                            userId,
+                            stepsRecord.spo2_percent
+                    ));
+                }
             }
 
             sampleProvider.addGBActivitySamples(Arrays.asList(samples));
+            if (!spo2Samples.isEmpty()) {
+                new GenericSpo2SampleProvider(getDevice(), dbHandler.getDaoSession()).addSamples(spo2Samples);
+            }
         } catch (Exception ex) {
             LOG.debug(ex.getMessage());
         }
     }
 
     private class StepsRecord {
-        byte[] knownVersions = {5, 6, 7, 12, 13};
-        short version;
+        int version;
         int timestamp;
         int steps;
         int orientation;
         int intensity;
         int light_intensity;
+        int flags;
+        int resting_calories;
+        int active_calories;
+        int distance_cm;
         int heart_rate;
+        int heart_rate_total_weight;
+        int heart_rate_zone;
+        int spo2_percent;
+        int spo2_quality;
 
         byte[] rawData;
 
-        StepsRecord(int timestamp, short version, byte[] rawData) {
+        StepsRecord(int timestamp, int version, byte[] rawData) {
             this.timestamp = timestamp;
             this.rawData = rawData;
             ByteBuffer record = ByteBuffer.wrap(rawData);
             record.order(ByteOrder.LITTLE_ENDIAN);
 
             this.version = version;
-            //TODO: check supported versions?
 
             this.steps = record.get() & 0xff;
             this.orientation = record.get() & 0xff;
             this.intensity = record.getShort() & 0xffff;
             this.light_intensity = record.get() & 0xff;
+
+            if (version >= 5) {
+                this.flags = record.get() & 0xff;
+            }
+            if (version >= 6) {
+                this.resting_calories = record.getShort() & 0xffff;
+                this.active_calories = record.getShort() & 0xffff;
+                this.distance_cm = record.getShort() & 0xffff;
+            }
             if (version >= 7) {
-                // skip 7 bytes
-                record.getInt();
-                record.getShort();
-                record.get();
                 this.heart_rate = record.get() & 0xff;
+            }
+            if (version >=12) {
+                this.heart_rate_total_weight = record.getShort() & 0xffff;
+            }
+            if (version >=13) {
+                this.heart_rate_zone = record.get() & 0xff;
+            }
+            if (version >=14) {
+                this.spo2_percent = record.get() & 0xff;
+                this.spo2_quality = record.get() & 0xff;
             }
         }
 

@@ -32,6 +32,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.Locale;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
@@ -54,6 +55,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.util.AlarmUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
+import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 
 public class WaspOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static final Logger LOG = LoggerFactory.getLogger(WaspOSDeviceSupport.class);
@@ -167,18 +169,18 @@ public class WaspOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
             } break;
             case "music": {
                 GBDeviceEventMusicControl deviceEventMusicControl = new GBDeviceEventMusicControl();
-                deviceEventMusicControl.event = GBDeviceEventMusicControl.Event.valueOf(json.getString("n").toUpperCase());
+                deviceEventMusicControl.event = GBDeviceEventMusicControl.Event.valueOf(json.getString("n").toUpperCase(Locale.ROOT));
                 evaluateGBDeviceEvent(deviceEventMusicControl);
             } break;
             case "call": {
                 GBDeviceEventCallControl deviceEventCallControl = new GBDeviceEventCallControl();
-                deviceEventCallControl.event = GBDeviceEventCallControl.Event.valueOf(json.getString("n").toUpperCase());
+                deviceEventCallControl.event = GBDeviceEventCallControl.Event.valueOf(json.getString("n").toUpperCase(Locale.ROOT));
                 evaluateGBDeviceEvent(deviceEventCallControl);
             } break;
             case "notify" : {
                 GBDeviceEventNotificationControl deviceEvtNotificationControl = new GBDeviceEventNotificationControl();
                 // .title appears unused
-                deviceEvtNotificationControl.event = GBDeviceEventNotificationControl.Event.valueOf(json.getString("n").toUpperCase());
+                deviceEvtNotificationControl.event = GBDeviceEventNotificationControl.Event.valueOf(json.getString("n").toUpperCase(Locale.ROOT));
                 if (json.has("id"))
                     deviceEvtNotificationControl.handle = json.getInt("id");
                 if (json.has("tel"))
@@ -244,12 +246,12 @@ public class WaspOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
             JSONObject o = new JSONObject();
             o.put("t", "notify");
             o.put("id", notificationSpec.getId());
-            o.put("src", notificationSpec.sourceName);
-            o.put("title", notificationSpec.title);
-            o.put("subject", notificationSpec.subject);
-            o.put("body", notificationSpec.body);
-            o.put("sender", notificationSpec.sender);
-            o.put("tel", notificationSpec.phoneNumber);
+            o.put("src", notificationSpec.getSourceName());
+            o.put("title", StringUtils.ensureNotNull(notificationSpec.getTitle()));
+            o.put("subject", notificationSpec.getSubject());
+            o.put("body", StringUtils.ensureNotNull(notificationSpec.getBody()));
+            o.put("sender", notificationSpec.getSender());
+            o.put("tel", notificationSpec.getPhoneNumber());
             uartTxJSON("onNotification", o);
         } catch (JSONException e) {
             LOG.info("JSONException: " + e.getLocalizedMessage());
@@ -309,9 +311,9 @@ public class WaspOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
             JSONObject o = new JSONObject();
             o.put("t", "call");
             String[] cmdString = {"", "undefined", "accept", "incoming", "outgoing", "reject", "start", "end"};
-            o.put("cmd", cmdString[callSpec.command]);
-            o.put("name", callSpec.name);
-            o.put("number", callSpec.number);
+            o.put("cmd", cmdString[callSpec.getCommand()]);
+            o.put("name", callSpec.getName());
+            o.put("number", callSpec.getNumber());
             uartTxJSON("onSetCallState", o);
         } catch (JSONException e) {
             LOG.info("JSONException: " + e.getLocalizedMessage());
@@ -324,10 +326,10 @@ public class WaspOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
             JSONObject o = new JSONObject();
             o.put("t", "musicstate");
             String[] musicStates = {"play", "pause", "stop", ""};
-            o.put("state", musicStates[stateSpec.state]);
-            o.put("position", stateSpec.position);
-            o.put("shuffle", stateSpec.shuffle);
-            o.put("repeat", stateSpec.repeat);
+            o.put("state", musicStates[stateSpec.getState()]);
+            o.put("position", stateSpec.getPosition());
+            o.put("shuffle", stateSpec.getShuffle());
+            o.put("repeat", stateSpec.getRepeat());
             uartTxJSON("onSetMusicState", o);
         } catch (JSONException e) {
             LOG.info("JSONException: " + e.getLocalizedMessage());
@@ -339,12 +341,12 @@ public class WaspOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
         try {
             JSONObject o = new JSONObject();
             o.put("t", "musicinfo");
-            o.put("artist", musicSpec.artist);
-            o.put("album", musicSpec.album);
-            o.put("track", musicSpec.track);
-            o.put("dur", musicSpec.duration);
-            o.put("c", musicSpec.trackCount);
-            o.put("n", musicSpec.trackNr);
+            o.put("artist", musicSpec.getArtist());
+            o.put("album", musicSpec.getAlbum());
+            o.put("track", musicSpec.getTrack());
+            o.put("dur", musicSpec.getDuration());
+            o.put("c", musicSpec.getTrackCount());
+            o.put("n", musicSpec.getTrackNr());
             uartTxJSON("onSetMusicInfo", o);
         } catch (JSONException e) {
             LOG.info("JSONException: " + e.getLocalizedMessage());

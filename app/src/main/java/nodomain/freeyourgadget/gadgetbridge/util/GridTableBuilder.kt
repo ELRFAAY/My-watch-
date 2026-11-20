@@ -23,11 +23,14 @@ import android.widget.LinearLayout
 import androidx.core.content.ContextCompat
 import androidx.core.view.isNotEmpty
 import androidx.gridlayout.widget.GridLayout
-import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import com.google.android.material.color.MaterialColors
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutValueFormatter
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummaryEntry
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummaryProgressEntry
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummarySimpleEntry
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummaryTableRowEntry
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.TableSpec
 
 class GridTableBuilder @JvmOverloads constructor(
     private val context: Context,
@@ -35,6 +38,16 @@ class GridTableBuilder @JvmOverloads constructor(
 ) {
     private var cellNumber = 0
     private val columnSpans = mutableListOf<Int>()
+
+    // Parallel to the grid's children: table rows draw their own rules, so they get no gray gaps.
+    private val tableRowFlags = mutableListOf<Boolean>()
+
+    // Rows of the table being collected. They are drawn together once it is complete, because
+    // the column layout depends on all of its rows.
+    private val pendingTable = mutableListOf<PendingTableRow>()
+
+    private class PendingTableRow(val entry: ActivitySummaryTableRowEntry, val layout: LinearLayout)
+
     private val gridLayout = GridLayout(context).apply {
         setBackgroundColor(ContextCompat.getColor(context, R.color.gauge_line_color))
         columnCount = 2
@@ -47,25 +60,51 @@ class GridTableBuilder @JvmOverloads constructor(
     fun addEntry(key: String, entry: ActivitySummaryEntry?) {
         val entry = entry ?: ActivitySummarySimpleEntry.EMPTY
 
+        // Anything but a table row ends the current table, and a header starts a new one.
+        val tableRow = entry as? ActivitySummaryTableRowEntry
+        if (tableRow == null || tableRow.isHeader) {
+            flushTable()
+        }
+
         val columnSpan = entry.columnSpan
         if (columnSpan == 2 && cellNumber % 2 != 0) {
             cellNumber++
         }
 
-        val linearLayout = generateLinearLayout(cellNumber, columnSpan)
-        entry.populate(key, linearLayout, workoutValueFormatter)
+        val compact = entry is ActivitySummaryTableRowEntry || entry is ActivitySummaryProgressEntry
+        val linearLayout = generateLinearLayout(cellNumber, columnSpan, compact, tableRow != null)
+        if (tableRow != null) {
+            pendingTable.add(PendingTableRow(tableRow, linearLayout))
+        } else {
+            entry.populate(key, linearLayout, workoutValueFormatter)
+        }
         gridLayout.addView(linearLayout)
         columnSpans.add(columnSpan)
+        tableRowFlags.add(tableRow != null)
         cellNumber += columnSpan
     }
 
+    private fun flushTable() {
+        if (pendingTable.isEmpty()) {
+            return
+        }
+        val spec = TableSpec.from(pendingTable.map { it.entry }, workoutValueFormatter)
+        pendingTable.forEachIndexed { index, row ->
+            row.entry.populate(row.layout, workoutValueFormatter, spec, index == pendingTable.lastIndex)
+        }
+        pendingTable.clear()
+    }
+
     fun build(): GridLayout {
+        flushTable()
+
         if (gridLayout.isNotEmpty() && cellNumber % 2 != 0) {
             // When in an odd number of cells, add an empty one to prevent a gray hole from showing up
             val emptyLayout = generateLinearLayout(cellNumber, 1)
             ActivitySummarySimpleEntry("", "string").populate("", emptyLayout, workoutValueFormatter)
             gridLayout.addView(emptyLayout)
             columnSpans.add(1)
+            tableRowFlags.add(false)
         }
 
         // Then, adjust the bottom margin for the last row
@@ -74,7 +113,10 @@ class GridTableBuilder @JvmOverloads constructor(
             for (i in gridLayout.childCount - 1 downTo 0) {
                 val layoutParams = gridLayout.getChildAt(i).layoutParams
                 if (layoutParams is GridLayout.LayoutParams) {
-                    layoutParams.bottomMargin = dpToPx(2)
+                    // A table's last row has no gray strip under it, it ends on its own rules.
+                    if (!tableRowFlags[i]) {
+                        layoutParams.bottomMargin = dpToPx(2)
+                    }
                     adjustedColumns += columnSpans[i]
 
                     if (adjustedColumns >= gridLayout.columnCount) {
@@ -87,7 +129,7 @@ class GridTableBuilder @JvmOverloads constructor(
         return gridLayout
     }
 
-    private fun generateLinearLayout(i: Int, columnSize: Int): LinearLayout {
+    private fun generateLinearLayout(i: Int, columnSize: Int, compact: Boolean = false, tableRow: Boolean = false): LinearLayout {
         return LinearLayout(context).apply {
             val layoutParams = GridLayout.LayoutParams(
                 GridLayout.spec(GridLayout.UNDEFINED, GridLayout.FILL, 1f),
@@ -97,15 +139,28 @@ class GridTableBuilder @JvmOverloads constructor(
             this.layoutParams = layoutParams
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setPadding(dpToPx(15), dpToPx(15), dpToPx(15), dpToPx(15))
-            setBackgroundColor(GBApplication.getWindowBackgroundColor(context))
+            // Table rows (laps, intervals, sets) and zone progress bars pack many rows on
+            // screen, so give them less room than a regular key/value summary cell.
+            val verticalPadding = if (compact) 8 else 15
+            // Table rows do their own padding and draw their own rules, inset from the edges.
+            if (tableRow) {
+                setPadding(0, 0, 0, 0)
+            } else {
+                setPadding(dpToPx(15), dpToPx(verticalPadding), dpToPx(15), dpToPx(verticalPadding))
+            }
+            setBackgroundColor(MaterialColors.getColor(this, android.R.attr.colorBackground))
 
-            val marginLeft = if (i % 2 == 0) 0 else 1
-            val marginRight = if (i % 2 == 0) 1 else 0
+            // A full-width (2-column-span) cell has no adjacent column, so it gets no side border.
+            val marginLeft = if (columnSize == 2 || i % 2 == 0) 0 else 1
+            val marginRight = if (columnSize == 2) 0 else if (i % 2 == 0) 1 else 0
             val marginTop = 2
             val marginBottom = 0 // will be changed to 2 for the last row
 
-            layoutParams.setMargins(dpToPx(marginLeft), dpToPx(marginTop), dpToPx(marginRight), dpToPx(marginBottom))
+            if (tableRow) {
+                layoutParams.setMargins(0, 0, 0, 0)
+            } else {
+                layoutParams.setMargins(dpToPx(marginLeft), dpToPx(marginTop), dpToPx(marginRight), dpToPx(marginBottom))
+            }
         }
     }
 

@@ -64,7 +64,7 @@ public class AsteroidOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
         super(LOG);
         addSupportedService(AsteroidOSConstants.SERVICE_UUID);
         addSupportedService(AsteroidOSConstants.TIME_SERVICE_UUID);
-        addSupportedService(GattService.UUID_SERVICE_BATTERY_SERVICE);
+        addSupportedService(GattService.SERVICE_BATTERY.uuid);
         addSupportedService(AsteroidOSConstants.WEATHER_SERVICE_UUID);
         addSupportedService(AsteroidOSConstants.NOTIFICATION_SERVICE_UUID);
         addSupportedService(AsteroidOSConstants.MEDIA_SERVICE_UUID);
@@ -175,7 +175,7 @@ public class AsteroidOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
     @Override
     public void onSetMusicState(MusicStateSpec stateSpec) {
         TransactionBuilder builder = createTransactionBuilder("set music state");
-        if (stateSpec.state == MusicStateSpec.STATE_PLAYING) {
+        if (stateSpec.getState() == MusicStateSpec.STATE_PLAYING) {
             safeWriteToCharacteristic(builder, AsteroidOSConstants.MEDIA_PLAYING_CHAR, new byte[]{1});
         } else {
             safeWriteToCharacteristic(builder, AsteroidOSConstants.MEDIA_PLAYING_CHAR, new byte[]{0});
@@ -189,8 +189,8 @@ public class AsteroidOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
         // Send title
         {
             byte[] track_bytes;
-            if (musicSpec.track != null)
-                track_bytes = musicSpec.track.getBytes(StandardCharsets.UTF_8);
+            if (musicSpec.getTrack() != null)
+                track_bytes = musicSpec.getTrack().getBytes(StandardCharsets.UTF_8);
             else
                 track_bytes = "\"\"".getBytes(StandardCharsets.UTF_8);
             safeWriteToCharacteristic(builder, AsteroidOSConstants.MEDIA_TITLE_CHAR, track_bytes);
@@ -198,8 +198,8 @@ public class AsteroidOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
         // Send album
         {
             byte[] album_bytes;
-            if (musicSpec.album != null)
-                album_bytes = musicSpec.album.getBytes(StandardCharsets.UTF_8);
+            if (musicSpec.getAlbum() != null)
+                album_bytes = musicSpec.getAlbum().getBytes(StandardCharsets.UTF_8);
             else
                 album_bytes = "\"\"".getBytes(StandardCharsets.UTF_8);
             safeWriteToCharacteristic(builder, AsteroidOSConstants.MEDIA_ALBUM_CHAR, album_bytes);
@@ -207,8 +207,8 @@ public class AsteroidOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
         // Send artist
         {
             byte[] artist_bytes;
-            if (musicSpec.artist != null)
-                artist_bytes = musicSpec.artist.getBytes(StandardCharsets.UTF_8);
+            if (musicSpec.getArtist() != null)
+                artist_bytes = musicSpec.getArtist().getBytes(StandardCharsets.UTF_8);
             else
                 artist_bytes = "\"\"".getBytes(StandardCharsets.UTF_8);
             safeWriteToCharacteristic(builder, AsteroidOSConstants.MEDIA_ARTIST_CHAR, artist_bytes);
@@ -227,8 +227,8 @@ public class AsteroidOSDeviceSupport extends AbstractBTLESingleDeviceSupport {
     @Override
     public void onFindDevice(boolean start) {
         final CallSpec callSpec = new CallSpec();
-        callSpec.command = start ? CallSpec.CALL_INCOMING : CallSpec.CALL_END;
-        callSpec.name = "Gadgetbridge";
+        callSpec.setCommand(start ? CallSpec.CALL_INCOMING : CallSpec.CALL_END);
+        callSpec.setName("Gadgetbridge");
         onSetCallState(callSpec);
     }
 

@@ -16,14 +16,13 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.huawei;
 
+import static nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutValueFormatter.getUnitString;
+
 import android.content.Context;
 import android.widget.Toast;
 
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
-
-import com.github.mikephil.charting.data.Entry;
-import com.github.mikephil.charting.data.LineData;
-import com.github.mikephil.charting.data.LineDataSet;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -38,6 +37,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 import de.greenrobot.dao.query.CloseableListIterator;
@@ -45,6 +45,7 @@ import de.greenrobot.dao.query.QueryBuilder;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.TimestampTranslation;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartPoint;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.charts.DefaultWorkoutCharts;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummaryProgressEntry;
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummaryTableRowEntry;
@@ -73,10 +74,10 @@ import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser;
+import nodomain.freeyourgadget.gadgetbridge.model.DistanceUnit;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZones;
 import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.workout.WorkoutChart;
-import nodomain.freeyourgadget.gadgetbridge.model.DistanceUnit;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 
@@ -189,48 +190,45 @@ public class HuaweiWorkoutGbParser implements ActivitySummaryParser {
     @Override
     public BaseActivitySummary parseBinaryData(final BaseActivitySummary summary, final boolean forDetails) {
         // FIXME Do not use this
-        return parseWorkout(summary, forDetails).getSummary();
+        return parseWorkout(summary, forDetails, forDetails).getSummary();
     }
 
     private static WorkoutChart createSwolfChart(final Context context,
-                                                 final List<Entry> swolfDataPoints) {
-        final String label = String.format("%s", context.getString(R.string.swolfIndex));
-        final LineDataSet dataset = DefaultWorkoutCharts.createLineDataSet(context, swolfDataPoints, label, ContextCompat.getColor(context, R.color.chart_line_swolf));
+                                                 final List<ChartPoint> swolfDataPoints) {
+        final WorkoutChart.Series dataset = new WorkoutChart.Series(swolfDataPoints, ContextCompat.getColor(context, R.color.chart_line_swolf));
         return new WorkoutChart(
                 "swolf",
                 context.getString(R.string.swolfIndex),
                 ActivitySummaryEntries.GROUP_SWIMMING,
-                new LineData(dataset),
+                dataset,
                 null,
-                DefaultWorkoutCharts.getUnitString(context, ActivitySummaryEntries.UNIT_NONE)
+                getUnitString(context, ActivitySummaryEntries.UNIT_NONE)
         );
     }
 
     private static WorkoutChart createStrokeRateChart(final Context context,
-                                                      final List<Entry> strokesDataPoints) {
-        final String label = String.format("%s (%s)", context.getString(R.string.stroke_rate), DefaultWorkoutCharts.getUnitString(context, ActivitySummaryEntries.UNIT_STROKES_PER_MINUTE));
-        final LineDataSet dataset = DefaultWorkoutCharts.createLineDataSet(context, strokesDataPoints, label, ContextCompat.getColor(context, R.color.chart_line_stroke_rate));
+                                                      final List<ChartPoint> strokesDataPoints) {
+        final WorkoutChart.Series dataset = new WorkoutChart.Series(strokesDataPoints, ContextCompat.getColor(context, R.color.chart_line_stroke_rate));
         return new WorkoutChart(
                 "strokesRate",
                 context.getString(R.string.stroke_rate),
                 ActivitySummaryEntries.GROUP_STROKES,
-                new LineData(dataset),
+                dataset,
                 null,
-                DefaultWorkoutCharts.getUnitString(context, ActivitySummaryEntries.UNIT_STROKES_PER_MINUTE)
+                getUnitString(context, ActivitySummaryEntries.UNIT_STROKES_PER_MINUTE)
         );
     }
 
     private static WorkoutChart createFrequencyChart(final Context context,
-                                                     final List<Entry> frequencyDataPoints) {
-        final String label = String.format("%s (%s)", context.getString(R.string.Speed), DefaultWorkoutCharts.getUnitString(context, ActivitySummaryEntries.UNIT_JUMPS_PER_MINUTE));
-        final LineDataSet dataset = DefaultWorkoutCharts.createLineDataSet(context, frequencyDataPoints, label, ContextCompat.getColor(context, R.color.chart_line_speed));
+                                                     final List<ChartPoint> frequencyDataPoints) {
+        final WorkoutChart.Series dataset = new WorkoutChart.Series(frequencyDataPoints, ContextCompat.getColor(context, R.color.chart_line_speed));
         return new WorkoutChart(
                 "frequency",
                 context.getString(R.string.Speed),
                 ActivitySummaryEntries.GROUP_JUMPS,
-                new LineData(dataset),
+                dataset,
                 null,
-                DefaultWorkoutCharts.getUnitString(context, ActivitySummaryEntries.UNIT_JUMPS_PER_MINUTE)
+                getUnitString(context, ActivitySummaryEntries.UNIT_JUMPS_PER_MINUTE)
         );
     }
 
@@ -239,21 +237,21 @@ public class HuaweiWorkoutGbParser implements ActivitySummaryParser {
 
         final List<WorkoutChart> charts = new LinkedList<>();
         final TimestampTranslation tsTranslation = new TimestampTranslation();
-        final List<Entry> swolfDataPoints = new ArrayList<>();
-        final List<Entry> strokeRateDataPoints = new ArrayList<>();
-        final List<Entry> frequencyDataPoints = new ArrayList<>();
+        final List<ChartPoint> swolfDataPoints = new ArrayList<>();
+        final List<ChartPoint> strokeRateDataPoints = new ArrayList<>();
+        final List<ChartPoint> frequencyDataPoints = new ArrayList<>();
 
         for (int i = 0; i <= activityPoints.size() - 1; i++) {
             final HuaweiActivityPoint point = activityPoints.get(i);
             final long tsShorten = tsTranslation.shorten((int) point.getTime().getTime());
             if (point.getSwolf() >= 0) {
-                swolfDataPoints.add(new Entry(tsShorten, point.getSwolf()));
+                swolfDataPoints.add(new ChartPoint(tsShorten / 1000.0, point.getSwolf(), null));
             }
             if (point.getStrokeRate() >= 0) {
-                strokeRateDataPoints.add(new Entry(tsShorten, point.getStrokeRate()));
+                strokeRateDataPoints.add(new ChartPoint(tsShorten / 1000.0, point.getStrokeRate(), null));
             }
             if (point.getFrequency() >= 0) {
-                frequencyDataPoints.add(new Entry(tsShorten, point.getFrequency()));
+                frequencyDataPoints.add(new ChartPoint(tsShorten / 1000.0, point.getFrequency(), null));
             }
         }
         if (!swolfDataPoints.isEmpty()) {
@@ -269,7 +267,9 @@ public class HuaweiWorkoutGbParser implements ActivitySummaryParser {
     }
 
     @Override
-    public nodomain.freeyourgadget.gadgetbridge.model.workout.Workout parseWorkout(BaseActivitySummary summary, final boolean forDetails) {
+    public nodomain.freeyourgadget.gadgetbridge.model.workout.Workout parseWorkout(BaseActivitySummary summary,
+                                                                                   final boolean forDetails,
+                                                                                   final boolean includeCharts) {
         if (!forDetails) {
             final ActivitySummaryData activitySummaryData = ActivitySummaryData.fromJson(summary.getSummaryData());
             if (summary.getGpxTrack() == null) {
@@ -307,26 +307,28 @@ public class HuaweiWorkoutGbParser implements ActivitySummaryParser {
             qb.where(HuaweiWorkoutSummarySampleDao.Properties.UserId.eq(user.getId()));
             final List<HuaweiWorkoutSummarySample> huaweiSummaries = qb.build().list();
             if (huaweiSummaries.isEmpty()) {
-                LOG.warn("Failed to find huawei summary for {}", summary.getStartTime());
+                LOG.warn("Failed to find Huawei summary for {}", summary.getStartTime());
                 return new nodomain.freeyourgadget.gadgetbridge.model.workout.Workout(summary, ActivitySummaryData.fromJson(summary.getSummaryData()));
             }
             final List<HuaweiActivityPoint> activityPoints = new ArrayList<>();
             final ActivitySummaryData activitySummaryData = updateBaseSummary(session, huaweiSummaries.get(0), summary, activityPoints);
             final ActivityKind activityKind = ActivityKind.fromCode(summary.getActivityKind());
             final List<WorkoutChart> charts = new LinkedList<>();
-            if (!activityPoints.isEmpty()) {
-                charts.addAll(DefaultWorkoutCharts.buildDefaultCharts(context, activityPoints, activityKind));
-                charts.addAll(buildHuaweiCharts(context, activityPoints));
-            }
-            byte[] recoveryHR = huaweiSummaries.get(0).getRecoveryHeartRates();
-            if (recoveryHR != null && recoveryHR.length > 0) {
-                // starts from workoutEndTime - 5000
-                byte[] recHR = StringUtils.hexToBytes(new String(recoveryHR));
-                final List<Entry> heartRateDataPoints = new ArrayList<>();
-                for (int i = 0; i < recHR.length; i++) {
-                    heartRateDataPoints.add(new Entry(i * 5000, recHR[i] & 0xFF));
+            if (includeCharts) {
+                if (!activityPoints.isEmpty()) {
+                    charts.addAll(DefaultWorkoutCharts.buildDefaultCharts(context, activityPoints, activityKind, activitySummaryData));
+                    charts.addAll(buildHuaweiCharts(context, activityPoints));
                 }
-                charts.add(createRecoveryHeartRateChart(context, heartRateDataPoints));
+                byte[] recoveryHR = huaweiSummaries.get(0).getRecoveryHeartRates();
+                if (recoveryHR != null && recoveryHR.length > 0) {
+                    // starts from workoutEndTime - 5000
+                    byte[] recHR = StringUtils.hexToBytes(new String(recoveryHR));
+                    final List<ChartPoint> heartRateDataPoints = new ArrayList<>();
+                    for (int i = 0; i < recHR.length; i++) {
+                        heartRateDataPoints.add(new ChartPoint(i * 5.0, recHR[i] & 0xFF, null));
+                    }
+                    charts.add(createRecoveryHeartRateChart(context, heartRateDataPoints));
+                }
             }
             return new nodomain.freeyourgadget.gadgetbridge.model.workout.Workout(
                     summary,
@@ -573,31 +575,34 @@ public class HuaweiWorkoutGbParser implements ActivitySummaryParser {
         };
     }
 
-    public void parseWorkout(Long workoutId) {
+    @Nullable
+    public BaseActivitySummary parseWorkout(final Long workoutId) {
         LOG.debug("Parsing workout ID {}", workoutId);
         if (workoutId == null)
-            return;
+            return null;
 
         try (DBHandler db = GBApplication.acquireDB()) {
             final DaoSession session = db.getDaoSession();
             final Device device = DBHelper.getDevice(gbDevice, session);
-            parseWorkout(session, workoutId, device.getId());
+            return parseWorkout(session, workoutId, Objects.requireNonNull(device.getId()));
         } catch (Exception e) {
             GB.toast("Exception parsing workout data", Toast.LENGTH_SHORT, GB.ERROR, e);
             LOG.error("Exception parsing workout data", e);
         }
+
+        return null;
     }
 
-    public void parseWorkout(final DaoSession session, final Long workoutId, final long deviceId) {
+    public BaseActivitySummary parseWorkout(final DaoSession session, final Long workoutId, final long deviceId) {
         if (workoutId == null)
-            return;
+            return null;
 
         QueryBuilder<HuaweiWorkoutSummarySample> qbSummary = session.getHuaweiWorkoutSummarySampleDao().queryBuilder().where(
                 HuaweiWorkoutSummarySampleDao.Properties.WorkoutId.eq(workoutId)
         );
         List<HuaweiWorkoutSummarySample> summarySamples = qbSummary.build().list();
         if (summarySamples.size() != 1)
-            return;
+            return null;
         HuaweiWorkoutSummarySample summary = summarySamples.get(0);
 
         final BaseActivitySummary baseSummary = ActivitySummaryParser.findOrCreateBaseActivitySummary(
@@ -610,6 +615,8 @@ public class HuaweiWorkoutGbParser implements ActivitySummaryParser {
         updateBaseSummary(session, summary, baseSummary, activityPoints);
 
         session.getBaseActivitySummaryDao().insertOrReplace(baseSummary);
+
+        return baseSummary;
     }
 
     public static Integer parseAndValidatePostureType(final String postureType) {
@@ -696,16 +703,15 @@ public class HuaweiWorkoutGbParser implements ActivitySummaryParser {
     }
 
     private static WorkoutChart createRecoveryHeartRateChart(final Context context,
-                                                             final List<Entry> heartRateDataPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.recovery_heart_rate), DefaultWorkoutCharts.getUnitString(context, ActivitySummaryEntries.UNIT_BPM));
-        final LineDataSet dataset = DefaultWorkoutCharts.createLineDataSet(context, heartRateDataPoints, label, ContextCompat.getColor(context, R.color.chart_line_heart_rate));
+                                                             final List<ChartPoint> heartRateDataPoints) {
+        final WorkoutChart.Series dataset = new WorkoutChart.Series(heartRateDataPoints, ContextCompat.getColor(context, R.color.chart_line_heart_rate));
         return new WorkoutChart(
                 "recovery_heart_rate",
                 context.getString(R.string.recovery_heart_rate),
                 ActivitySummaryEntries.GROUP_RECOVERY_HEART_RATE,
-                new LineData(dataset),
+                dataset,
                 null,
-                DefaultWorkoutCharts.getUnitString(context, ActivitySummaryEntries.UNIT_BPM)
+                getUnitString(context, ActivitySummaryEntries.UNIT_BPM)
         );
     }
 

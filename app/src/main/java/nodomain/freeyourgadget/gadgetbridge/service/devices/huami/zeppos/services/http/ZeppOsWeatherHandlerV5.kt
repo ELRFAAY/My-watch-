@@ -27,7 +27,7 @@ import kotlin.math.roundToInt
 object ZeppOsWeatherHandlerV5 {
     private val LOG: Logger = LoggerFactory.getLogger(ZeppOsWeatherHandlerV5::class.java)
 
-    private val GSON: Gson = GsonBuilder()
+    internal val GSON: Gson = GsonBuilder()
         .serializeNulls()
         .registerTypeAdapter(OffsetDateTime::class.java, OffsetDateTimeAdapter())
         .registerTypeAdapter(Float::class.java, FloatAdapter)
@@ -86,13 +86,13 @@ object ZeppOsWeatherHandlerV5 {
         return GSON.toJson(response)
     }
 
-    private fun createMetadata(weatherSpec: WeatherSpec) = Metadata(
+    internal fun createMetadata(weatherSpec: WeatherSpec) = Metadata(
         reportedTime = toOffsetDateTime(Date(weatherSpec.timestamp * 1000L)),
         units = "m",
         version = 1,
     )
 
-    private fun createPlace(weatherSpec: WeatherSpec): Place {
+    internal fun createPlace(weatherSpec: WeatherSpec): Place {
         val (lat, lon) = resolveCoordinates(weatherSpec)
         // While the location ID should be stable so that the watch can dedupe responses, this
         // is also preventing it from reloading the most updated data from the phone. Until we
@@ -121,17 +121,42 @@ object ZeppOsWeatherHandlerV5 {
     }
 
     private fun createHourlyWeather(weatherSpec: WeatherSpec): HourlyWeather {
-        return HourlyWeather(
-            metadata = createMetadata(weatherSpec),
-            hours = weatherSpec.hourly
-                .filter { it.timestamp != 0 && it.timestamp >= weatherSpec.timestamp}
-                .take(72)
-                .map {
+        // Round down to the hour, so that the entry covering the current hour is kept
+        val cutoff = weatherSpec.timestamp - Math.floorMod(weatherSpec.timestamp, 3600)
+
+        val filteredHourly = weatherSpec.hourly.filter { it.timestamp != 0 && it.timestamp >= cutoff }
+
+        // weatherSpec.hourly may not have an entry for the current hour, e.g. if its first
+        // entry is later than cutoff. If so, add the current hour from weatherSpec itself,
+        // so that the current hour is never missing. Devices misbehave otherwise, and only
+        // start displaying weather once a known hour starts (#6663). Some weather providers
+        // such as TinyWeatherForecast have a gap in the first hour.
+        val currentHourMissing = filteredHourly.firstOrNull()?.timestamp != cutoff
+
+        val hours = buildList {
+            if (currentHourMissing) {
+                add(
+                    HourlyWeatherHour(
+                        forecastStart = toOffsetDateTime(Date(cutoff * 1000L)),
+                        conditionCode = ZeppOsWeatherHandler.mapToZeppOsWeatherCode(weatherSpec.currentConditionCode).toString(),
+                        humidity = weatherSpec.currentHumidity / 100.0f,
+                        pressure = weatherSpec.pressure,
+                        temperature = weatherSpec.currentTemp - 273f,
+                        uvIndex = weatherSpec.uvIndex.roundToInt(),
+                        visibility = weatherSpec.visibility,
+                        windDirection = weatherSpec.windDirection,
+                        windSpeed = weatherSpec.windSpeed,
+                        windScale = weatherSpec.windSpeedAsBeaufort(),
+                    )
+                )
+            }
+            filteredHourly.forEach {
+                add(
                     HourlyWeatherHour(
                         forecastStart = toOffsetDateTime(Date(it.timestamp * 1000L)),
                         conditionCode = ZeppOsWeatherHandler.mapToZeppOsWeatherCode(it.conditionCode).toString(),
                         humidity = it.humidity / 100.0f,
-                        pressure = weatherSpec.pressure, // TODO WeatherSpec does not support hourly pressure
+                        pressure = if (it.pressure > 0) it.pressure else weatherSpec.pressure,
                         temperature = it.temp - 273f,
                         uvIndex = it.uvIndex.roundToInt(),
                         visibility = weatherSpec.visibility, // TODO WeatherSpec does not support hourly visibility
@@ -139,7 +164,13 @@ object ZeppOsWeatherHandlerV5 {
                         windSpeed = it.windSpeed,
                         windScale = it.windSpeedAsBeaufort(),
                     )
-                }.toList()
+                )
+            }
+        }.take(72)
+
+        return HourlyWeather(
+            metadata = createMetadata(weatherSpec),
+            hours = hours
         )
     }
 
@@ -153,7 +184,7 @@ object ZeppOsWeatherHandlerV5 {
         )
     }
 
-    private fun createDailyIndices(weatherSpec: WeatherSpec): DailyIndices {
+    internal fun createDailyIndices(weatherSpec: WeatherSpec): DailyIndices {
         return DailyIndices(
             metadata = createMetadata(weatherSpec),
             days = (listOf(weatherSpec.todayAsDaily()) + weatherSpec.forecasts).mapIndexed { i, day ->
@@ -238,7 +269,7 @@ object ZeppOsWeatherHandlerV5 {
         )
     }
 
-    private fun toOffsetDateTime(date: Date): OffsetDateTime {
+    internal fun toOffsetDateTime(date: Date): OffsetDateTime {
         return OffsetDateTime.ofInstant(
             Instant.ofEpochMilli(date.time),
             ZoneId.systemDefault()

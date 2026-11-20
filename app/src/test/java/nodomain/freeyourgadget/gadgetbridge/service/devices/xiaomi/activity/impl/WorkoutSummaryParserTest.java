@@ -19,15 +19,23 @@ package nodomain.freeyourgadget.gadgetbridge.service.devices.xiaomi.activity.imp
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
+
+import android.content.Context;
 
 import org.junit.Test;
 
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.Base64;
 
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries;
+import nodomain.freeyourgadget.gadgetbridge.util.CheckSums;
 
 /**
  * Tests for {@link WorkoutSummaryParser} using captured device data. Each base64 blob
@@ -76,11 +84,26 @@ public class WorkoutSummaryParserTest {
                     + "FBwAAtAMAANUAAADoAVMRAABmZiZAACcDAAAAAAAAAACIAAMAAAAAAAAAAAAAAAAAAAAA"
                     + "aQBdAAcAAEblwNo=";
 
+    /** Outdoor walking v9, 4 Jan 2026, workout load 28, vitality +10. */
+    private static final String OUTDOOR_WALKING_V9_04JAN =
+            "glJaaQQJ2QD3///4P4AAf/AAAAAfAgCDUlppIVhaaZ0FAACdBQAACAoAAM8ArwAjAgAA1gEAAFYDAABv3s1ANA31"
+                    + "QKYLAABVAH8AhwCHo2MAAAAAAAAAAAAAAAAAAAAAAAAAAGZmJkAAAAAAAAAAAAAAAAAAABAAAAAAAADVAAAA"
+                    + "bQIAAO8BAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAQAA"
+                    + "AAAAAAAAAAAAAAAACgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    + "AAAAAAAAAAAAAAAAAAAAAAAAAAALE479";
+
+    @Test
+    public void outdoorWalkingV9_readsLoadAndVitality() {
+        final ActivitySummaryData data = parse(OUTDOOR_WALKING_V9_04JAN);
+        assertEquals(28d, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(10d, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+    }
+
     private static ActivitySummaryData parse(final String base64) {
         final byte[] bytes = Base64.getDecoder().decode(base64);
         final BaseActivitySummary summary = new BaseActivitySummary();
         summary.setRawSummaryData(bytes);
-        new WorkoutSummaryParser().parseBinaryData(summary, true);
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
         final String json = summary.getSummaryData();
         assertNotNull("parser should populate summaryData", json);
         return ActivitySummaryData.fromJson(json);
@@ -202,5 +225,262 @@ public class WorkoutSummaryParserTest {
                 + num(data, ActivitySummaryEntries.HR_ZONE_WARM_UP);
         assertEquals("heart rate zones should add up to the active seconds",
                 num(data, ActivitySummaryEntries.ACTIVE_SECONDS), zones, 0.001);
+
+        assertEquals(2, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+    }
+
+    /** Outdoor cycling v8 (Smart Band 10 Pro), 23 Sep 2026, 5.28 km ride, no route. */
+    private static final String OUTDOOR_CYCLING_V8_23SEP =
+            "doGzaggI3QD3/n/X/4chPwYAdoGzaqGHs2orBgAAKwYAAKIUAACmAH8ATAAAAAwEAABRrkBBnbQ7QoWo"
+                    + "UAAAAAAAAAAAAAAAAAAAAAAAAAAAMzMTQADNzEw/AAAAAAAAAAAADQAAAAAAAF8AAAAuAwAAVAEA"
+                    + "ABsBAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAAAAAAAAAQAAAAAAAAAABwAAAAAAAAAAy+id1Q==";
+
+    @Test
+    public void outdoorCyclingV8_extractsStatsZonesLoadVitality() {
+        final BaseActivitySummary summary = new BaseActivitySummary();
+        summary.setRawSummaryData(Base64.getDecoder().decode(OUTDOOR_CYCLING_V8_23SEP));
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
+        assertEquals(ActivityKind.OUTDOOR_CYCLING.getCode(), summary.getActivityKind());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(1579, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(5282, num(data, ActivitySummaryEntries.DISTANCE_METERS), 0.001);
+        assertEquals(166, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
+        assertEquals(127, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(76, num(data, ActivitySummaryEntries.PACE_MAX), 0.001);
+        assertEquals(1036, num(data, ActivitySummaryEntries.PACE_MIN), 0.001);
+        // Average speed must agree with distance over time: 5282 m / 1579 s = 12.04 km/h
+        assertEquals(12.04, num(data, ActivitySummaryEntries.SPEED_AVG), 0.01);
+        assertEquals(46.93, num(data, ActivitySummaryEntries.SPEED_MAX), 0.01);
+        assertEquals(133, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(168, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(80, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(2.3, num(data, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC), 0.01);
+        assertEquals(0.8, num(data, ActivitySummaryEntries.TRAINING_EFFECT_ANAEROBIC), 0.01);
+        assertEquals(13, num(data, ActivitySummaryEntries.RECOVERY_TIME), 0.001);
+        assertEquals(95, num(data, ActivitySummaryEntries.HR_ZONE_ANAEROBIC), 0.001);
+        assertEquals(814, num(data, ActivitySummaryEntries.HR_ZONE_AEROBIC), 0.001);
+        assertEquals(340, num(data, ActivitySummaryEntries.HR_ZONE_FAT_BURN), 0.001);
+        assertEquals(283, num(data, ActivitySummaryEntries.HR_ZONE_WARM_UP), 0.001);
+        assertEquals(28, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(7, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+    }
+
+    /** Outdoor cycling v6 (Smart Band 10), 23 May 2026, 11.98 km ride, no route. */
+    private static final String OUTDOOR_CYCLING_V6_23MAY =
+            "V7kRaggG3QD3//9fw5CPBgBXuRFqJsoRas8QAADPEAAAzi4AABoCtwFoAAAApCYAACNkIEG56wlC"
+                    + "W41IAAAAAAAAAAAAAAAAAAAAAAAAAACamRk/AAAAAAAAAAAAAAAAAAAAAAAAAAAKAAAAYQAAAFYE"
+                    + "AAAAAAAAAAAAAAAAAAAAAAAFAAEAAAAAAAAAAAAAAAAAAAAAAAAAANY0wh8=";
+
+    @Test
+    public void outdoorCyclingV6_extractsCaloriesPaceAndLoad() {
+        final ActivitySummaryData data = parse(OUTDOOR_CYCLING_V6_23MAY);
+
+        assertEquals(11982, num(data, ActivitySummaryEntries.DISTANCE_METERS), 0.001);
+        assertEquals(538, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
+        assertEquals(439, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        // Fastest pace 104 s/km is 34.6 km/h, the maximum speed of the ride
+        assertEquals(104, num(data, ActivitySummaryEntries.PACE_MAX), 0.001);
+        assertEquals(34.48, num(data, ActivitySummaryEntries.SPEED_MAX), 0.01);
+        assertEquals(10, num(data, ActivitySummaryEntries.HR_ZONE_AEROBIC), 0.001);
+        assertEquals(97, num(data, ActivitySummaryEntries.HR_ZONE_FAT_BURN), 0.001);
+        assertEquals(1110, num(data, ActivitySummaryEntries.HR_ZONE_WARM_UP), 0.001);
+        assertEquals(5, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+    }
+
+    /** The route byte sits at offset 0x8D of a v8 cycling summary; a route ride carries
+     *  8 more bytes after it. */
+    @Test
+    public void outdoorCyclingV8_routeRide_keepsLoadAndVitalityAligned() {
+        final byte[] plain = Base64.getDecoder().decode(OUTDOOR_CYCLING_V8_23SEP);
+        final int routeOffset = 0x8D;
+        final byte[] route = new byte[plain.length + 8];
+        System.arraycopy(plain, 0, route, 0, routeOffset + 1);
+        route[routeOffset] = (byte) 0xFF;
+        Arrays.fill(route, routeOffset + 1, routeOffset + 9, (byte) 0x5A);
+        System.arraycopy(plain, routeOffset + 1, route, routeOffset + 9, plain.length - routeOffset - 1);
+        final ByteBuffer crc = ByteBuffer.wrap(route).order(ByteOrder.LITTLE_ENDIAN);
+        crc.putInt(route.length - 4, CheckSums.getCRC32(route, 0, route.length - 4));
+
+        final ActivitySummaryData data = parse(Base64.getEncoder().encodeToString(route));
+        assertEquals(28, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(7, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+    }
+
+    @Test
+    public void outdoorCyclingUnsupportedVersion_isStillCycling() {
+        final byte[] bytes = Base64.getDecoder().decode(OUTDOOR_CYCLING_V8_23SEP);
+        bytes[5] = 99; // fileId version byte
+        final BaseActivitySummary summary = new BaseActivitySummary();
+        summary.setRawSummaryData(bytes);
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
+        assertEquals(ActivityKind.OUTDOOR_CYCLING.getCode(), summary.getActivityKind());
+    }
+
+    /** Outdoor run v5, Mi Band 9 Active, 30 Sep 2026 (#6875). The paired DETAILS file has 1704
+     *  records whose HR spans 119-200 (mean 162), pace 395-782 s/km and cadence up to 178. */
+    private static final String OUTDOOR_RUN_V5_30SEP =
+            "wpe9avQF2QD///////8AAAABAMKXvWprnr1qqAYAAKgGAABdEAAACwHkAJYBAACLAQAADgMA"
+                    + "AJmZDUEbkhFBThAAAGQAkgCyAKLIdwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    + "AAAAAB8CAABEAQAAOQIAAAUBAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADqDW67";
+
+    @Test
+    public void outdoorRunV5_matchesDetails() {
+        final byte[] bytes = Base64.getDecoder().decode(OUTDOOR_RUN_V5_30SEP);
+        final BaseActivitySummary summary = new BaseActivitySummary();
+        summary.setRawSummaryData(bytes);
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
+        assertEquals(ActivityKind.OUTDOOR_RUNNING.getCode(), summary.getActivityKind());
+
+        final ActivitySummaryData data = parse(OUTDOOR_RUN_V5_30SEP);
+        assertEquals(1704d, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(4189d, num(data, ActivitySummaryEntries.DISTANCE_METERS), 0.001);
+        assertEquals(119d, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(200d, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(162d, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(395d, num(data, ActivitySummaryEntries.PACE_MAX), 0.001);
+        assertEquals(782d, num(data, ActivitySummaryEntries.PACE_MIN), 0.001);
+        assertEquals(178d, num(data, ActivitySummaryEntries.STEP_RATE_MAX), 0.001);
+    }
+
+    /** Walk v6, 29 May 2026. The paired DETAILS file has 1912 records whose HR spans 131-192
+     *  (mean 149.8). */
+    private static final String WALKING_V6_29MAY =
+            "lrAZaggG2QD3///4/gf/AAACAJawGWoPuBlqeAcAAHgHAABzDQAAHQHpACsCAAB7AQAAdAMA"
+                    + "AMFxz0B2phdB9g4AAE8AfQCtAJXAgwAAAAAAAAAAAAAAAAAAAAAAAAAAAABAQAAzM/M/AAAA"
+                    + "ABMAAHEAAAAYAgAAagQAAHMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPQACAAAAAAAA"
+                    + "AAAAAAAAAAAbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUDnru";
+
+    @Test
+    public void walkingV6_matchesDetails() {
+        final ActivitySummaryData data = parse(WALKING_V6_29MAY);
+        assertEquals(1912d, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(131d, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(192d, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(149d, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+    }
+
+    /** Walk v9, 4 Jan 2026. The paired DETAILS file has HR spanning 99-163
+     *  (mean 135.5). */
+    private static final String WALKING_V9_04JAN =
+            "glJaaQQJ2QD3///4P4AAf/AAAAAfAgCDUlppIVhaaZ0FAACdBQAACAoAAM8ArwAjAgAA1gEA"
+                    + "AFYDAABv3s1ANA31QKYLAABVAH8AhwCHo2MAAAAAAAAAAAAAAAAAAAAAAAAAAGZmJkAAAAAA"
+                    + "AAAAAAAAAAAAABAAAAAAAADVAAAAbQIAAO8BAABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABwAAQAAAAAAAAAAAAAAAAAACgAAAAAAAAAAAAAA"
+                    + "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    + "AAAAAAALE479";
+
+    @Test
+    public void walkingV9_matchesDetails() {
+        final ActivitySummaryData data = parse(WALKING_V9_04JAN);
+        assertEquals(99d, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(163d, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(135d, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+    }
+
+    /** Indoor cycling v9, 22 Feb 2025. The paired DETAILS file has HR spanning 94-150
+     *  (mean 135.6). */
+    private static final String INDOOR_CYCLING_V9_22FEB =
+            "UB+6ZwQJnQD/7++f/kOAf1Afume6KLpnagkAAAAAAACIAgAAAACHll6amTlAAABIAAAAAAAA"
+                    + "AAAAbQQAAMQEAAAjAAAARwNqCQAAAAAAAAAAAAgHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    + "AAAAAAAAAAAAAFUAAgAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+                    + "AAAAAAAAAAAAGaZY0A==";
+
+    @Test
+    public void indoorCyclingV9_matchesDetails() {
+        final ActivitySummaryData data = parse(INDOOR_CYCLING_V9_22FEB);
+        assertEquals(94d, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(150d, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(135d, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+    }
+
+    /** Elliptical v6, 10 Feb 2025. The paired DETAILS file has HR spanning 118-156
+     *  (mean 147.6). */
+    private static final String ELLIPTICAL_V6_10FEB =
+            "6FuqZwQGrQD/9/+P6FuqZ+tiqmcDBwAApgJoAQAADACuAJOcdgAAYEAAAEgAAAAAABUAAAC8"
+                    + "BgAAHQAAAAAAAAAGAwMHAACamZk+AAAAAAAAAAAAAABgAAIDAC12aDs=";
+
+    @Test
+    public void ellipticalV6_matchesDetails() {
+        final ActivitySummaryData data = parse(ELLIPTICAL_V6_10FEB);
+        assertEquals(118d, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(156d, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(147d, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+
+        assertEquals(774d, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
+        assertEquals(0.3d, num(data, ActivitySummaryEntries.TRAINING_EFFECT_ANAEROBIC), 0.001);
+        assertEquals(96d, num(data, ActivitySummaryEntries.WORKOUT_LOAD), 0.001);
+        assertEquals(3d, num(data, ActivitySummaryEntries.VITALITY_GAIN), 0.001);
+    }
+
+    /** Outdoor cycling v2 v3 (Mi Watch Color Sport), 4 Oct 2026, 18.09 km ride. */
+    private static final String OUTDOOR_CYCLING_V2_V3_04OCT =
+            "oTrCaggDmQD////AoTrCavBgwmpmGQAAqkYAAEoCxwAAAMwCAACLKwtCesY7nNnmQzUz4kPZ5u5DZmYYRGaml0MA"
+                    + "AEBAMhceAFUAAAAiAQAAEwYAAFQHAACnBwAA2QIAAAAAAAAAAOyp/+M=";
+
+    /** Outdoor walking v1 v3 (Mi Watch Color Sport), 3 Oct 2026, 1.48 km downhill walk. */
+    private static final String OUTDOOR_WALKING_V1_V3_03OCT =
+            "JB/BaggDiQD////wJB/Bah8nwWr4BwAAzAUAAFIALwMAAAAAAAD877RAsAgAAJYAVm1HAAAAQDAzW0KVU55DM7Ox"
+                    + "QzMzlUOamZk+MgEAAAAAAAAAAAAAAAAAAAAAAACPAQAAfwAAAAAAAAAAAOU1xJ8=";
+
+    /** The active calories match the paired DETAILS calorie sum (585). */
+    @Test
+    public void outdoorCyclingV2V3_extractsStatsAltitudeZones() {
+        final BaseActivitySummary summary = new BaseActivitySummary();
+        summary.setRawSummaryData(Base64.getDecoder().decode(OUTDOOR_CYCLING_V2_V3_04OCT));
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
+        assertEquals(ActivityKind.OUTDOOR_CYCLING.getCode(), summary.getActivityKind());
+        assertEquals(1791123696000L, summary.getEndTime().getTime());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(6502, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(18090, num(data, ActivitySummaryEntries.DISTANCE_METERS), 0.001);
+        assertEquals(586, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(199, num(data, ActivitySummaryEntries.PACE_MAX), 0.001);
+        assertEquals(716, num(data, ActivitySummaryEntries.PACE_MIN), 0.001);
+        assertEquals(34.79, num(data, ActivitySummaryEntries.SPEED_MAX), 0.01);
+        assertEquals(122, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(198, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(59, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(461.7, num(data, ActivitySummaryEntries.ELEVATION_GAIN), 0.1);
+        assertEquals(452.4, num(data, ActivitySummaryEntries.ELEVATION_LOSS), 0.1);
+        assertEquals(477.8, num(data, ActivitySummaryEntries.ALTITUDE_AVG), 0.1);
+        assertEquals(609.6, num(data, ActivitySummaryEntries.ALTITUDE_MAX), 0.1);
+        assertEquals(303.3, num(data, ActivitySummaryEntries.ALTITUDE_MIN), 0.1);
+        assertEquals(3.0, num(data, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC), 0.01);
+        assertEquals(50, num(data, ActivitySummaryEntries.MAXIMUM_OXYGEN_UPTAKE), 0.001);
+        assertEquals(30, num(data, ActivitySummaryEntries.RECOVERY_TIME), 0.001);
+        assertEquals(729, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
+        assertEquals(85, num(data, ActivitySummaryEntries.HR_ZONE_EXTREME), 0.001);
+        assertEquals(1959, num(data, ActivitySummaryEntries.HR_ZONE_WARM_UP), 0.001);
+    }
+
+    /** Steps and calories match the paired DETAILS sums (2224 steps, 82 kcal). The walk went
+     *  downhill from near the maximum altitude, so the loss outweighs the gain. */
+    @Test
+    public void outdoorWalkingV1V3_extractsStatsAltitude() {
+        final BaseActivitySummary summary = new BaseActivitySummary();
+        summary.setRawSummaryData(Base64.getDecoder().decode(OUTDOOR_WALKING_V1_V3_03OCT));
+        new WorkoutSummaryParser(mock(Context.class, RETURNS_DEEP_STUBS)).parseBinaryData(summary, true);
+        assertEquals(ActivityKind.WALKING.getCode(), summary.getActivityKind());
+
+        final ActivitySummaryData data = ActivitySummaryData.fromJson(summary.getSummaryData());
+        assertEquals(2040, num(data, ActivitySummaryEntries.ACTIVE_SECONDS), 0.001);
+        assertEquals(1484, num(data, ActivitySummaryEntries.DISTANCE_METERS), 0.001);
+        assertEquals(82, num(data, ActivitySummaryEntries.CALORIES_BURNT), 0.001);
+        assertEquals(815, num(data, ActivitySummaryEntries.PACE_MAX), 0.001);
+        assertEquals(5.65, num(data, ActivitySummaryEntries.SPEED_MAX), 0.01);
+        assertEquals(2224, num(data, ActivitySummaryEntries.STEPS), 0.001);
+        assertEquals(150, num(data, ActivitySummaryEntries.CADENCE_MAX), 0.001);
+        assertEquals(86, num(data, ActivitySummaryEntries.HR_AVG), 0.001);
+        assertEquals(109, num(data, ActivitySummaryEntries.HR_MAX), 0.001);
+        assertEquals(71, num(data, ActivitySummaryEntries.HR_MIN), 0.001);
+        assertEquals(2.0, num(data, ActivitySummaryEntries.ELEVATION_GAIN), 0.1);
+        assertEquals(54.8, num(data, ActivitySummaryEntries.ELEVATION_LOSS), 0.1);
+        assertEquals(355.4, num(data, ActivitySummaryEntries.ALTITUDE_MAX), 0.1);
+        assertEquals(298.4, num(data, ActivitySummaryEntries.ALTITUDE_MIN), 0.1);
+        assertEquals(0.3, num(data, ActivitySummaryEntries.TRAINING_EFFECT_AEROBIC), 0.01);
+        assertEquals(127, num(data, ActivitySummaryEntries.CALORIES_TOTAL), 0.001);
     }
 }

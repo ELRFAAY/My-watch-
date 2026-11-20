@@ -20,6 +20,7 @@ import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.
 
 import android.content.Context;
 
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.google.protobuf.InvalidProtocolBufferException;
@@ -42,6 +43,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiActivitySummaryPa
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack;
 import nodomain.freeyourgadget.gadgetbridge.proto.HuamiProtos;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.AbstractHuamiActivityDetailsParser;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.zeppos.ZeppOsActivityDetailsParser;
@@ -57,7 +59,8 @@ public class ZeppOsActivitySummaryParser extends HuamiActivitySummaryParser {
         return new ZeppOsActivityDetailsParser(summary);
     }
 
-    public ZeppOsActivitySummaryParser(final Context context) {
+    public ZeppOsActivitySummaryParser(final Context context, @Nullable final GBDevice gbDevice) {
+        super(gbDevice);
         this.context = context;
     }
 
@@ -158,7 +161,17 @@ public class ZeppOsActivitySummaryParser extends HuamiActivitySummaryParser {
         }
 
         if (summaryProto.hasHeartRateZones()) {
-            // TODO hr zones bpm?
+            // zoneMax[i] is the upper bpm bound of zone i (index 0 = N/A), so zoneMax[0..4] are the
+            // lower entries of zones 1..5. Surface them so the HR chart uses the watch's own zones.
+            // That index mapping only holds for the 6-entry shape, hence the exact count.
+            if (summaryProto.getHeartRateZones().getZoneMaxCount() == 6) {
+                final HuamiProtos.HeartRateZones hrZones = summaryProto.getHeartRateZones();
+                summaryData.add(HR_ZONE_BOUND_1, hrZones.getZoneMax(0), UNIT_BPM);
+                summaryData.add(HR_ZONE_BOUND_2, hrZones.getZoneMax(1), UNIT_BPM);
+                summaryData.add(HR_ZONE_BOUND_3, hrZones.getZoneMax(2), UNIT_BPM);
+                summaryData.add(HR_ZONE_BOUND_4, hrZones.getZoneMax(3), UNIT_BPM);
+                summaryData.add(HR_ZONE_BOUND_5, hrZones.getZoneMax(4), UNIT_BPM);
+            }
             if (summaryProto.getHeartRateZones().getZoneTimeCount() == 6) {
                 final double totalTime = summaryProto.getHeartRateZones().getZoneTimeList()
                         .stream()
@@ -245,8 +258,10 @@ public class ZeppOsActivitySummaryParser extends HuamiActivitySummaryParser {
     }
 
     @Override
-    protected void enrichWithDetails(final BaseActivitySummary summary, ActivityTrack activityTrack) throws IOException, GBException {
-        super.enrichWithDetails(summary, activityTrack);
+    protected void enrichWithDetails(final BaseActivitySummary summary,
+                                     final ActivityTrack activityTrack,
+                                     final boolean includeCharts) throws IOException, GBException {
+        super.enrichWithDetails(summary, activityTrack, includeCharts);
         if (!(activityTrack instanceof ZeppOsActivityTrack zeppOsActivityTrack)) {
             LOG.error("ActivityTrack not instanceof ZeppOsActivityTrack: {}", activityTrack.getClass());
             return;

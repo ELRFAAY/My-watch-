@@ -4,6 +4,47 @@
         <!-- empty array -->
     </string-array>
 
+    <string-array name="magic_touch_jj02_mode_entries">
+        <item>@string/magic_touch_jj02_mode_gentle</item>
+        <item>@string/magic_touch_jj02_mode_relax</item>
+        <item>@string/magic_touch_jj02_mode_stress_relief</item>
+        <item>@string/magic_touch_jj02_mode_custom</item>
+    </string-array>
+    <string-array name="magic_touch_jj02_mode_values">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+    </string-array>
+    <string-array name="magic_touch_jj02_heat_level_entries">
+        <item>40°C</item>
+        <item>45°C</item>
+    </string-array>
+    <string-array name="magic_touch_jj02_heat_level_values">
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+    <string-array name="magic_touch_jj02_head_init_entries">
+        <item>Reserve</item>
+        <item>Normal</item>
+        <item>More better</item>
+    </string-array>
+    <string-array name="magic_touch_jj02_head_init_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="http_methods">
+        <item>GET</item>
+        <item>POST</item>
+        <item>HEAD</item>
+        <item>PUT</item>
+        <item>PATCH</item>
+        <item>DELETE</item>
+        <item>OPTIONS</item>
+    </string-array>
+
     <string-array name="pref_theme_options">
         <item>@string/pref_theme_system</item>
         <item>@string/pref_theme_light</item>
@@ -17,24 +58,26 @@
         <item>@string/pref_theme_value_dynamic</item>
     </string-array>
 
-    <!--
-    These must match nodomain.freeyourgadget.gadgetbridge.util.maps.MapTheme
-    -->
+    <!-- these must match MapTheme, plus the custom value -->
     <string-array name="maps_themes_names">
         <item>@string/pref_default</item>
         <item>@string/map_theme_biker</item>
         <item>@string/pref_theme_dark</item>
+        <item>@string/map_theme_dark_low_contrast</item>
         <item>@string/map_theme_indigo</item>
         <item>@string/map_theme_motorider</item>
         <item>@string/map_theme_osmarender</item>
+        <item>@string/map_theme_custom</item>
     </string-array>
     <string-array name="maps_themes_values">
         <item>default</item>
         <item>biker</item>
         <item>dark</item>
+        <item>dark_low_contrast</item>
         <item>indigo</item>
         <item>motorider</item>
         <item>osmarender</item>
+        <item>custom</item>
     </string-array>
 
     <!-- https://meta.wikimedia.org/wiki/Template:List_of_language_names_ordered_by_code -->
@@ -179,6 +222,17 @@
         <item>never</item>
     </string-array>
 
+    <string-array name="pref_device_card_show_items">
+        <item>@string/always</item>
+        <item>@string/when_connected</item>
+        <item>@string/never</item>
+    </string-array>
+    <string-array name="pref_device_card_show_items_values">
+        <item>always</item>
+        <item>connected</item>
+        <item>never</item>
+    </string-array>
+
     <string-array name="notification_mode_toggle">
         <item>@string/always</item>
         <item>@string/never</item>
@@ -283,6 +337,20 @@
         <item>11</item>
         <item>12</item>
         <item>13</item>
+    </string-array>
+
+    <string-array name="fit_settings_bool_labels">
+        <item>@string/off</item>
+        <item>@string/on</item>
+        <item>@string/not_set</item>
+        <item>unchanged</item>
+    </string-array>
+
+    <string-array name="fit_settings_bool_values">
+        <item>0</item>
+        <item>1</item>
+        <item>-1</item>
+        <item>-2</item>
     </string-array>
 
     <string-array name="wifi_channels_5_ghz">
@@ -1171,6 +1239,10 @@
         <item>@string/menuitem_breathing</item>
         <item>@string/menuitem_worldclock</item>
         <item>@string/menuitem_takephoto</item>
+        <item>@string/soundcore_equalizer_preset_podcast</item>
+        <item>@string/menuitem_zepp_flow</item>
+        <item>@string/menuitem_weather</item>
+        <item>@string/menuitem_sun_moon</item>
         <!-- dummy item -->
         <item>@string/menuitem_more</item>
     </string-array>
@@ -1249,6 +1321,10 @@
         <item>breathing2</item>
         <item>worldclock2</item>
         <item>takephoto2</item>
+        <item>podcast2</item>
+        <item>zepp_flow3</item>
+        <item>weather2</item>
+        <item>sun_moon2</item>
         <!-- dummy item -->
         <item>more</item>
     </string-array>
@@ -1805,6 +1881,7 @@
     <string-array name="pref_withings_steel_activity_types">
         <item>@string/activity_type_outdoor_running</item>
         <item>@string/activity_type_hiking</item>
+        <item>@string/activity_type_bmx</item>
         <item>@string/activity_type_biking</item>
         <item>@string/activity_type_swimming</item>
         <item>@string/activity_type_surfing</item>
@@ -1819,6 +1896,7 @@
         <item>@string/activity_type_football</item>
         <item>@string/activity_type_rugby</item>
         <item>@string/activity_type_volleyball</item>
+        <item>@string/activity_type_water_polo</item>
         <item>@string/activity_type_baseball</item>
         <item>@string/activity_type_handball</item>
         <item>@string/activity_type_golf</item>
@@ -1830,6 +1908,9 @@
         <item>@string/activity_type_zumba</item>
         <item>@string/activity_type_weightlifting</item>
         <item>@string/activity_type_boxing</item>
+        <item>@string/activity_type_fencing</item>
+        <item>@string/activity_type_wrestling</item>
+        <item>@string/activity_type_martial_arts</item>
         <item>@string/activity_type_skiing</item>
         <item>@string/activity_type_snowboarding</item>
         <item>@string/activity_type_rowing_machine</item>
@@ -1837,6 +1918,55 @@
         <item>@string/activity_type_icehockey</item>
         <item>@string/activity_type_climbing</item>
         <item>@string/activity_type_iceskating</item>
+        <item>@string/activity_type_indoor_walking</item>
+        <item>@string/activity_type_indoor_running</item>
+        <item>@string/activity_type_indoor_cycling</item>
+        <item>@string/activity_type_stand_up_paddleboarding</item>
+        <item>@string/activity_type_padel</item>
+        <item>@string/activity_type_video_gaming</item>
+        <item>@string/activity_type_stair_stepper</item>
+        <item>@string/activity_type_skateboarding</item>
+        <item>@string/activity_type_parkour</item>
+        <item>@string/activity_type_kayaking</item>
+        <item>@string/activity_type_canoeing</item>
+        <item>@string/activity_type_fishing</item>
+        <item>@string/activity_type_trail_run</item>
+        <item>@string/activity_type_snowshoe</item>
+        <item>@string/activity_type_archery</item>
+        <item>@string/activity_type_biathlon</item>
+        <item>@string/activity_type_bocce</item>
+        <item>@string/activity_type_paragliding</item>
+        <item>@string/activity_type_frisbee</item>
+        <item>@string/activity_type_sky_diving</item>
+        <item>@string/activity_type_pickleball</item>
+        <item>@string/activity_type_dodgeball</item>
+        <item>@string/activity_type_ultimate_disc</item>
+        <item>@string/activity_type_push_run_speed</item>
+        <item>@string/activity_type_push_walk_speed</item>
+        <item>@string/activity_type_track_and_field</item>
+        <item>@string/activity_type_shooting</item>
+        <item>@string/activity_type_triathlon</item>
+        <item>@string/activity_type_mountain_bike</item>
+        <item>@string/activity_type_gravel_bike</item>
+        <item>@string/activity_type_e_bike</item>
+        <item>@string/activity_type_e_mountain_bike</item>
+        <item>@string/activity_type_cross_country_skiing</item>
+        <item>@string/activity_type_racquetball</item>
+        <item>@string/activity_type_muay_thai</item>
+        <item>@string/activity_type_taekwondo</item>
+        <item>@string/activity_type_judo</item>
+        <item>@string/activity_type_trampoline</item>
+        <item>@string/activity_type_breaking</item>
+        <item>@string/activity_type_crossfit</item>
+        <item>@string/activity_type_spinning</item>
+        <item>@string/activity_type_cricket</item>
+        <item>@string/activity_type_hiit</item>
+        <item>@string/activity_type_meditation</item>
+        <item>@string/activity_type_stretching</item>
+        <item>@string/activity_type_lacrosse</item>
+        <item>@string/activity_type_breathwork</item>
+        <item>@string/activity_type_bowling</item>
+        <item>@string/activity_type_laser_tag</item>
         <item>@string/activity_type_riding</item>
         <item>@string/activity_type_other</item>
     </string-array>
@@ -1844,6 +1974,7 @@
     <string-array name="pref_withings_steel_activity_types_values">
         <item>running</item>
         <item>hiking</item>
+        <item>bmx</item>
         <item>biking</item>
         <item>swimming</item>
         <item>surfing</item>
@@ -1858,6 +1989,7 @@
         <item>football</item>
         <item>rugby</item>
         <item>volleyball</item>
+        <item>water_polo</item>
         <item>baseball</item>
         <item>handball</item>
         <item>golf</item>
@@ -1869,6 +2001,9 @@
         <item>zumba</item>
         <item>weightlifting</item>
         <item>boxing</item>
+        <item>fencing</item>
+        <item>wrestling</item>
+        <item>martial_arts</item>
         <item>skiing</item>
         <item>snowboarding</item>
         <item>rowing_machine</item>
@@ -1876,6 +2011,55 @@
         <item>icehockey</item>
         <item>climbing</item>
         <item>iceskating</item>
+        <item>indoor_walking</item>
+        <item>indoor_running</item>
+        <item>indoor_cycling</item>
+        <item>paddleboarding</item>
+        <item>padel</item>
+        <item>gaming</item>
+        <item>stair_stepper</item>
+        <item>skateboarding</item>
+        <item>parkour</item>
+        <item>kayaking</item>
+        <item>canoeing</item>
+        <item>fishing</item>
+        <item>trail_running</item>
+        <item>snowshoeing</item>
+        <item>archery</item>
+        <item>biathlon</item>
+        <item>bocce</item>
+        <item>paragliding</item>
+        <item>frisbee</item>
+        <item>skydiving</item>
+        <item>pickleball</item>
+        <item>dodgeball</item>
+        <item>ultimate</item>
+        <item>pushing_wheelchair_fast</item>
+        <item>pushing_wheelchair_regular</item>
+        <item>track_and_field</item>
+        <item>sport_shooting</item>
+        <item>triathlon</item>
+        <item>mountain_biking</item>
+        <item>gravel_biking</item>
+        <item>e_biking</item>
+        <item>e_mountain_biking</item>
+        <item>nordic_skiing</item>
+        <item>racquetball</item>
+        <item>muay_thai</item>
+        <item>taekwondo</item>
+        <item>judo</item>
+        <item>trampoline</item>
+        <item>breaking</item>
+        <item>crossfit</item>
+        <item>spin_class</item>
+        <item>cricket</item>
+        <item>hiit</item>
+        <item>meditation</item>
+        <item>stretching</item>
+        <item>lacrosse</item>
+        <item>breathing_exercises</item>
+        <item>bowling</item>
+        <item>laser_tag</item>
         <item>riding</item>
         <item>other</item>
     </string-array>
@@ -1887,6 +2071,149 @@
         <item>swimming</item>
         <item>climbing</item>
         <item>other</item>
+    </string-array>
+
+    <!-- Withings ScanWatch screen list (drag-to-reorder) -->
+    <string-array name="pref_withings_scanwatch_screens">
+        <item>@string/watchface_widget_type_date</item>
+        <item>@string/menuitem_sleep</item>
+        <item>@string/pref_screen_ecg</item>
+        <item>@string/Elevation</item>
+        <item>@string/heart_rate</item>
+        <item>@string/menuitem_spo2</item>
+        <item>@string/calories</item>
+        <item>@string/menuitem_settings</item>
+        <item>@string/bottom_nav_workouts</item>
+        <item>@string/distance</item>
+        <item>@string/watchface_widget_type_steps</item>
+        <item>@string/menuitem_breathing</item>
+        <item>@string/clock</item>
+    </string-array>
+
+    <string-array name="pref_withings_scanwatch_screens_values">
+        <item>date</item>
+        <item>sleep</item>
+        <item>ecg</item>
+        <item>elevation</item>
+        <item>heart_rate</item>
+        <item>spo2</item>
+        <item>calories</item>
+        <item>settings</item>
+        <item>workouts</item>
+        <item>distance</item>
+        <item>steps</item>
+        <item>breathe</item>
+        <item>clock</item>
+    </string-array>
+
+    <!-- Default order: all 13 screens enabled in the confirmed app order -->
+    <string-array name="pref_withings_scanwatch_screens_default">
+        <item>date</item>
+        <item>sleep</item>
+        <item>ecg</item>
+        <item>elevation</item>
+        <item>heart_rate</item>
+        <item>spo2</item>
+        <item>calories</item>
+        <item>settings</item>
+        <item>workouts</item>
+        <item>distance</item>
+        <item>steps</item>
+        <item>breathe</item>
+        <item>clock</item>
+    </string-array>
+
+    <!-- Long-press crown shortcut options.
+         ECG (1) and SpO2 (2) require the user to have accepted the health terms & conditions
+         in the Withings app before they can be activated via BLE - see ShortcutAction. -->
+    <string-array name="pref_withings_scanwatch_shortcut_entries">
+        <item>@string/none</item>
+        <item>@string/withings_scanwatch_shortcut_ecg</item>
+        <item>@string/withings_scanwatch_shortcut_spo2</item>
+        <item>@string/withings_scanwatch_shortcut_workout_start</item>
+        <item>@string/withings_scanwatch_shortcut_workout_selection</item>
+        <item>@string/menuitem_breathing</item>
+        <item>@string/hr_appname_stopwatch</item>
+        <item>@string/pref_casio_mode_carousel_timer</item>
+        <item>@string/mi2_prefs_do_not_disturb</item>
+        <item>@string/withings_scanwatch_pref_quicklook_title</item>
+    </string-array>
+    <!-- Values are the string representations of the action bytes (0-9).
+         10 = FINDMYPHONE and 11 = FLASHLIGHT are intentionally omitted (unsupported). -->
+    <string-array name="pref_withings_scanwatch_shortcut_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+        <item>9</item>
+    </string-array>
+
+    <string-array name="pref_withings_scanwatch_respiratory_scan_entries">
+        <item>@string/off</item>
+        <item>@string/withings_scanwatch_pref_respiratory_scan_automatic</item>
+        <item>@string/withings_scanwatch_pref_respiratory_scan_always</item>
+    </string-array>
+    <string-array name="pref_withings_scanwatch_respiratory_scan_values">
+        <item>off</item>
+        <item>automatic</item>
+        <item>always</item>
+    </string-array>
+
+    <string-array name="pref_withings_scanwatch_spo2_mode_entries">
+        <item>@string/withings_scanwatch_pref_spo2_mode_on_demand</item>
+        <item>@string/withings_scanwatch_pref_spo2_mode_sleep</item>
+    </string-array>
+    <string-array name="pref_withings_scanwatch_spo2_mode_values">
+        <item>on_demand</item>
+        <item>sleep</item>
+    </string-array>
+
+    <string-array name="pref_withings_scanwatch_hr_alert_mode_entries">
+        <item>@string/off</item>
+        <item>@string/withings_scanwatch_pref_hr_alert_automatic</item>
+        <item>@string/withings_scanwatch_pref_hr_alert_custom</item>
+    </string-array>
+    <string-array name="pref_withings_scanwatch_hr_alert_mode_values">
+        <item>off</item>
+        <item>automatic</item>
+        <item>custom</item>
+    </string-array>
+
+    <string-array name="pref_withings_scanwatch_hr_alert_low_entries">
+        <item>@string/heartrate_bpm_35</item>
+        <item>@string/heartrate_bpm_40</item>
+        <item>@string/heartrate_bpm_45</item>
+        <item>@string/heartrate_bpm_50</item>
+        <item>@string/heartrate_bpm_55</item>
+    </string-array>
+    <string-array name="pref_withings_scanwatch_hr_alert_low_values">
+        <item>35</item>
+        <item>40</item>
+        <item>45</item>
+        <item>50</item>
+        <item>55</item>
+    </string-array>
+
+    <string-array name="pref_withings_scanwatch_hr_alert_high_entries">
+        <item>@string/heartrate_bpm_100</item>
+        <item>@string/heartrate_bpm_110</item>
+        <item>@string/heartrate_bpm_120</item>
+        <item>@string/heartrate_bpm_130</item>
+        <item>@string/heartrate_bpm_140</item>
+        <item>@string/heartrate_bpm_150</item>
+    </string-array>
+    <string-array name="pref_withings_scanwatch_hr_alert_high_values">
+        <item>100</item>
+        <item>110</item>
+        <item>120</item>
+        <item>130</item>
+        <item>140</item>
+        <item>150</item>
     </string-array>
 
     <string-array name="pref_neo_display_items">
@@ -2432,7 +2759,6 @@
         <item>@string/p_menuitem_settings</item>
     </string-array>
 
-
     <string-array name="pref_trex_pro_display_items">
         <item>@string/menuitem_status</item>
         <item>@string/menuitem_pai</item>
@@ -2760,7 +3086,6 @@
         <item>@string/p_message_privacy_mode_complete</item>
         <item>@string/p_message_privacy_mode_bodyonly</item>
     </string-array>
-
 
     <string-array name="pref_language_all">
         <item name="auto">@string/automatic</item>
@@ -3106,6 +3431,18 @@
         <item>0</item>
     </string-array>
 
+    <string-array name="prefs_spo2_monitoring_mode">
+        <item>@string/spo2_off</item>
+        <item>@string/spo2_mode_sleep</item>
+        <item>@string/spo2_mode_all_day</item>
+    </string-array>
+
+    <string-array name="prefs_spo2_monitoring_mode_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
     <string-array name="prefs_zetime_heartrate_measurement_interval">
         <item name="0">@string/off</item>
         <item name="300">@string/interval_five_minutes</item>
@@ -3178,6 +3515,102 @@
         <item>255</item>
     </string-array>
 
+    <string-array name="pref_casio_ggb100_connection_duration">
+        <item>@string/minutes_3</item>
+        <item>@string/minutes_5</item>
+        <item>@string/minutes_10</item>
+    </string-array>
+
+    <string-array name="pref_casio_ggb100_connection_duration_values">
+        <item>3</item>
+        <item>5</item>
+        <item>10</item>
+    </string-array>
+
+    <string-array name="pref_casio_altitude_interval">
+        <item>@string/seconds_5</item>
+        <item>@string/minutes_2</item>
+    </string-array>
+
+    <string-array name="pref_casio_altitude_interval_values">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+
+    <string-array name="pref_casio_altimeter_display">
+        <item>@string/pref_casio_altimeter_display_plain</item>
+        <item>@string/pref_casio_altimeter_display_100</item>
+        <item>@string/pref_casio_altimeter_display_1000</item>
+    </string-array>
+
+    <string-array name="pref_casio_altimeter_display_values">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="pref_casio_mode_carousel">
+        <item>@string/pref_casio_mode_carousel_barometer</item>
+        <item>@string/pref_casio_mode_carousel_temperature</item>
+        <item>@string/pref_casio_mode_carousel_data_recall</item>
+        <item>@string/pref_casio_mode_carousel_sunrise_sunset</item>
+        <item>@string/pref_casio_mode_carousel_stopwatch</item>
+        <item>@string/pref_casio_mode_carousel_timer</item>
+        <item>@string/pref_casio_mode_carousel_alarm</item>
+        <item>@string/pref_casio_mode_carousel_world_time</item>
+    </string-array>
+
+    <string-array name="pref_casio_mode_carousel_values">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+
+    <string-array name="pref_casio_mode_carousel_default">
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+        <item>6</item>
+        <item>7</item>
+        <item>8</item>
+    </string-array>
+
+    <string-array name="pref_casio_display_screens">
+        <item>@string/pref_casio_display_screens_day_date</item>
+        <item>@string/pref_casio_display_screens_pressure_graph_date</item>
+        <item>@string/pref_casio_display_screens_hours_min_sec</item>
+        <item>@string/pref_casio_display_screens_steps_today</item>
+        <item>@string/pref_casio_display_screens_year_date</item>
+        <item>@string/pref_casio_display_screens_pressure_graph</item>
+        <item>@string/pref_casio_display_screens_world_time</item>
+        <item>@string/pref_casio_display_screens_sunrise_sunset_today</item>
+    </string-array>
+
+    <string-array name="pref_casio_display_screens_values">
+        <item>1</item>
+        <item>3</item>
+        <item>5</item>
+        <item>7</item>
+        <item>2</item>
+        <item>4</item>
+        <item>6</item>
+        <item>8</item>
+    </string-array>
+
+    <string-array name="pref_casio_display_screens_default">
+        <item>1</item>
+        <item>3</item>
+        <item>5</item>
+        <item>7</item>
+    </string-array>
+
     <string-array name="notifications_timeout">
         <item>@string/no_limit</item>
         <item>@string/seconds_5</item>
@@ -3240,17 +3673,6 @@
         <item>@string/reminder_every_week</item>
         <item>@string/reminder_every_month</item>
         <item>@string/reminder_every_year</item>
-    </string-array>
-
-    <string-array name="notification_filter_modes_entries">
-        <item>@string/filter_mode_none</item>
-        <item>@string/filter_mode_whitelist</item>
-        <item>@string/filter_mode_blacklist</item>
-    </string-array>
-
-    <string-array name="notification_filter_submodes_entries">
-        <item>@string/filter_submode_at_least_one</item>
-        <item>@string/filter_submode_all</item>
     </string-array>
 
     <!-- Note: ZeTime preferences -->
@@ -3427,7 +3849,7 @@
     </string-array>
 
     <string-array name="activity_filter_quick_filter_period_items">
-        <item>@string/sports_activity_quick_filter_select</item>
+        <item>@string/custom</item>
         <item>@string/activity_summary_today</item>
         <item>@string/sports_activity_quick_filter_this_week</item>
         <item>@string/sports_activity_quick_filter_this_month</item>
@@ -3476,77 +3898,6 @@
         <item>50</item>
         <item>60</item>
     </string-array>
-
-    <string-array name="pref_charts_tabs_items">
-        <item>@string/activity_sleepchart_activity_and_sleep</item>
-        <item>@string/charts_activity_list</item>
-        <item>@string/sleepchart_your_sleep</item>
-        <item>@string/weekstepschart_steps_a_week_or_month</item>
-        <item>@string/pref_header_hrv_status</item>
-        <item>@string/body_energy</item>
-        <item>@string/menuitem_vo2_max</item>
-        <item>@string/pref_header_training_load</item>
-        <item>@string/generic_metrics</item>
-        <item>@string/menuitem_hr</item>
-        <item>@string/menuitem_stress</item>
-        <item>@string/menuitem_pai</item>
-        <item>@string/stats_title</item>
-        <item>@string/liveactivity_live_activity</item>
-        <item>@string/pref_header_spo2</item>
-        <item>@string/menuitem_temperature</item>
-        <item>@string/menuitem_weight</item>
-        <item>@string/watchface_widget_type_calories</item>
-        <item>@string/respiratoryrate</item>
-        <item>@string/blood_pressure</item>
-    </string-array>
-
-    <string-array name="pref_charts_tabs_values">
-        <item>@string/p_activity</item>
-        <item>@string/p_activity_list</item>
-        <item>@string/p_sleep</item>
-        <item>@string/p_steps_week</item>
-        <item>@string/p_hrv_status</item>
-        <item>@string/p_body_energy</item>
-        <item>@string/p_vo2max</item>
-        <item>@string/p_load</item>
-        <item>@string/p_generic_metrics</item>
-        <item>@string/p_heartrate</item>
-        <item>@string/p_stress</item>
-        <item>@string/p_pai</item>
-        <item>@string/p_speed_zones</item>
-        <item>@string/p_live_stats</item>
-        <item>@string/p_spo2</item>
-        <item>@string/p_temperature</item>
-        <item>@string/p_weight</item>
-        <item>@string/p_calories</item>
-        <item>@string/p_respiratory_rate</item>
-        <item>@string/p_bloodpressure</item>
-    </string-array>
-
-    <string-array name="pref_charts_tabs_items_default">
-        <item>@string/p_cycling</item>
-        <item>@string/p_activity</item>
-        <item>@string/p_activity_list</item>
-        <item>@string/p_sleep</item>
-        <item>@string/p_hrv_status</item>
-        <item>@string/p_body_energy</item>
-        <item>@string/p_vo2max</item>
-        <item>@string/p_load</item>
-        <item>@string/p_generic_metrics</item>
-        <item>@string/p_heartrate</item>
-        <item>@string/p_steps_week</item>
-        <item>@string/p_stress</item>
-        <item>@string/p_pai</item>
-        <item>@string/p_speed_zones</item>
-        <item>@string/p_live_stats</item>
-        <item>@string/p_spo2</item>
-        <item>@string/p_temperature</item>
-        <item>@string/p_weight</item>
-        <item>@string/p_calories</item>
-        <item>@string/p_respiratory_rate</item>
-        <item>@string/p_bloodpressure</item>
-    </string-array>
-
 
     <string-array name="pref_amazfitneo_sounds">
         <item>@string/prefs_operating_sounds</item>
@@ -3602,54 +3953,6 @@
         <item>1</item>
         <item>2</item>
         <item>3</item>
-    </string-array>
-
-    <string-array name="nothing_ear1_audio_mode_names">
-        <item>@string/prefs_active_noise_cancelling</item>
-        <item>@string/prefs_active_noise_cancelling_medium</item>
-        <item>@string/prefs_active_noise_cancelling_light</item>
-        <item>@string/prefs_active_noise_cancelling_adaptive</item>
-        <item>@string/prefs_active_noise_cancelling_transparency</item>
-        <item>@string/off</item>
-    </string-array>
-
-    <string-array name="nothing_ear1_audio_mode_values">
-        <item>anc</item>
-        <item>ancmedium</item>
-        <item>anclight</item>
-        <item>ancadaptive</item>
-        <item>transparency</item>
-        <item>off</item>
-    </string-array>
-
-    <string-array name="nothing_ear1_equalizer_names">
-        <item>@string/nothing_equalizer_rock</item>
-        <item>@string/nothing_equalizer_electronic</item>
-        <item>@string/nothing_equalizer_pop</item>
-        <item>@string/nothing_equalizer_enhance_vocals</item>
-        <item>@string/nothing_equalizer_classical</item>
-        <item>@string/nothing_equalizer_custom</item>
-        <item>@string/nothing_equalizer_dirac</item>
-    </string-array>
-
-    <string-array name="nothing_ear1_equalizer_values">
-        <item>ROCK</item>
-        <item>ELECTRONIC</item>
-        <item>POP</item>
-        <item>ENHANCE_VOCALS</item>
-        <item>CLASSICAL</item>
-        <item>CUSTOM</item>
-        <item>DIRAC</item>
-    </string-array>
-
-    <string-array name="notification_list_is_blacklist_names">
-        <item>@string/pref_title_notification_use_as_deny</item>
-        <item>@string/pref_title_notification_use_as_allow</item>
-    </string-array>
-
-    <string-array name="notification_list_is_blacklist_values">
-        <item>true</item>
-        <item>false</item>
     </string-array>
 
     <string-array name="galaxy_eqalizer_modes">
@@ -3721,7 +4024,6 @@
         <item>@string/prefs_active_noise_cancelling_level_low</item>
         <item>@string/prefs_active_noise_cancelling_level_high</item>
     </string-array>
-
 
     <string-array name="galaxy_pro_touch_options_left">
         <item>@string/pref_switch_noise_control</item>
@@ -3844,320 +4146,6 @@
         <item>0</item>
         <item>1</item>
         <item>2</item>
-    </string-array>
-
-    <string-array name="redmi_buds_3_pro_equalizer_presets_names">
-        <item>@string/redmi_buds_5_pro_equalizer_preset_standard</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_treble</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_bass</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_voice</item>
-    </string-array>
-
-    <string-array name="redmi_buds_3_pro_equalizer_presets_values">
-        <item>0</item>
-        <item>6</item>
-        <item>5</item>
-        <item>1</item>
-    </string-array>
-
-    <string-array name="redmi_buds_3_pro_noise_cancelling_strength_names">
-        <item>@string/redmi_buds_5_pro_anc_balanced</item>
-        <item>@string/redmi_buds_5_pro_anc_light</item>
-        <item>@string/redmi_buds_5_pro_anc_deep</item>
-        <item>@string/pref_adaptive_noise_cancelling_title</item>
-    </string-array>
-
-    <string-array name="redmi_buds_3_pro_noise_cancelling_strength_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-    </string-array>
-
-    <string-array name="redmi_buds_3_pro_transparency_strength_names">
-        <item>@string/redmi_buds_5_pro_transparency_regular</item>
-        <item>@string/redmi_buds_5_pro_transparency_voice</item>
-    </string-array>
-
-    <string-array name="redmi_buds_3_pro_transparency_strength_values">
-        <item>0</item>
-        <item>1</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_ambient_sound_control_names">
-        <item>@string/sony_ambient_sound_off</item>
-        <item>@string/sony_ambient_sound_noise_cancelling</item>
-        <item>@string/prefs_active_noise_cancelling_transparency</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_ambient_sound_control_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_noise_cancelling_strength_names">
-        <item>@string/redmi_buds_5_pro_anc_balanced</item>
-        <item>@string/redmi_buds_5_pro_anc_light</item>
-        <item>@string/redmi_buds_5_pro_anc_deep</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_noise_cancelling_strength_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_transparency_strength_names">
-        <item>@string/redmi_buds_5_pro_transparency_regular</item>
-        <item>@string/redmi_buds_5_pro_transparency_voice</item>
-        <item>@string/redmi_buds_5_pro_transparency_ambient</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_transparency_strength_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_single_button_function_names">
-        <item>@string/none</item>
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_volumedown</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_single_button_function_values">
-        <item>8</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_button_function_names">
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_volumedown</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_button_function_values">
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_long_button_mode_names">
-        <item>@string/pref_title_touch_voice_assistant</item>
-        <item>@string/pref_header_sony_ambient_sound_control</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_long_button_mode_values">
-        <item>0</item>
-        <item>6</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_long_button_settings_names">
-        <item>@string/redmi_buds_5_pro_combo_anc_off</item>
-        <item>@string/redmi_buds_5_pro_combo_transparency_off</item>
-        <item>@string/redmi_buds_5_pro_combo_anc_transparency</item>
-        <item>@string/redmi_buds_5_pro_combo_all</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_long_button_settings_values">
-        <item>3</item>
-        <item>5</item>
-        <item>6</item>
-        <item>7</item>
-    </string-array>
-
-    <!--    <string-array name="redmi_buds_5_pro_surround_sound_mode_names">-->
-    <!--        <item>Standard</item>-->
-    <!--        <item>Music</item>-->
-    <!--        <item>Video</item>-->
-    <!--    </string-array>-->
-
-    <!--    <string-array name="redmi_buds_5_pro_surround_sound_mode_values">-->
-    <!--        <item>1</item>-->
-    <!--        <item>2</item>-->
-    <!--        <item>3</item>-->
-    <!--    </string-array>-->
-
-    <string-array name="redmi_buds_5_pro_equalizer_presets_names">
-        <item>@string/redmi_buds_5_pro_equalizer_preset_standard</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_treble</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_bass</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_voice</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_custom</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_equalizer_presets_values">
-        <item>0</item>
-        <item>6</item>
-        <item>5</item>
-        <item>1</item>
-        <item>10</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_equalizer_offsets_names">
-        <item>@string/redmi_buds_5_pro_equalizer_neg6</item>
-        <item>@string/redmi_buds_5_pro_equalizer_neg5</item>
-        <item>@string/redmi_buds_5_pro_equalizer_neg4</item>
-        <item>@string/redmi_buds_5_pro_equalizer_neg3</item>
-        <item>@string/redmi_buds_5_pro_equalizer_neg2</item>
-        <item>@string/redmi_buds_5_pro_equalizer_neg1</item>
-        <item>@string/redmi_buds_5_pro_equalizer_zero</item>
-        <item>@string/redmi_buds_5_pro_equalizer_1</item>
-        <item>@string/redmi_buds_5_pro_equalizer_2</item>
-        <item>@string/redmi_buds_5_pro_equalizer_3</item>
-        <item>@string/redmi_buds_5_pro_equalizer_4</item>
-        <item>@string/redmi_buds_5_pro_equalizer_5</item>
-        <item>@string/redmi_buds_5_pro_equalizer_6</item>
-    </string-array>
-
-    <string-array name="redmi_buds_5_pro_equalizer_offsets_values">
-        <item>134</item>
-        <item>133</item>
-        <item>132</item>
-        <item>131</item>
-        <item>130</item>
-        <item>129</item>
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-        <item>6</item>
-    </string-array>
-
-    <string-array name="redmi_buds_6_active_single_button_function_names">
-        <item>@string/none</item>
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_volumedown</item>
-    </string-array>
-
-    <string-array name="redmi_buds_6_active_single_button_function_values">
-        <item>8</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
-    <string-array name="redmi_buds_6_active_button_function_names">
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_volumedown</item>
-    </string-array>
-
-    <string-array name="redmi_buds_6_active_button_function_values">
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
-    <string-array name="redmi_buds_6_active_long_button_mode_names">
-        <item>@string/none</item>
-        <item>@string/pref_title_touch_voice_assistant</item>
-    </string-array>
-
-    <string-array name="redmi_buds_6_active_long_button_mode_values">
-        <item>8</item>
-        <item>0</item>
-    </string-array>
-
-    <string-array name="redmi_buds_6_active_equalizer_presets_names">
-        <item>@string/redmi_buds_5_pro_anc_balanced</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_treble</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_bass</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_voice</item>
-        <item>@string/redmi_buds_6_active_equalizer_preset_volume</item>
-    </string-array>
-
-    <string-array name="redmi_buds_6_active_equalizer_presets_values">
-        <item>0</item>
-        <item>6</item>
-        <item>5</item>
-        <item>1</item>
-        <item>7</item>
-    </string-array>
-
-    <string-array name="redmi_buds_8_active_single_button_function_names">
-        <item>@string/none</item>
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_volumedown</item>
-    </string-array>
-
-    <string-array name="redmi_buds_8_active_single_button_function_values">
-        <item>8</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
-    <string-array name="redmi_buds_8_active_button_function_names">
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_volumedown</item>
-    </string-array>
-
-    <string-array name="redmi_buds_8_active_button_function_values">
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-    </string-array>
-
-    <string-array name="redmi_buds_8_active_long_button_mode_names">
-        <item>@string/none</item>
-        <item>@string/pref_title_touch_voice_assistant</item>
-    </string-array>
-
-    <string-array name="redmi_buds_8_active_long_button_mode_values">
-        <item>8</item>
-        <item>0</item>
-    </string-array>
-
-    <string-array name="redmi_buds_8_active_equalizer_presets_names">
-        <item>@string/redmi_buds_5_pro_anc_balanced</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_treble</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_bass</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_voice</item>
-        <item>@string/redmi_buds_6_active_equalizer_preset_volume</item>
-        <item>@string/redmi_buds_5_pro_equalizer_preset_custom</item>
-    </string-array>
-
-    <string-array name="redmi_buds_8_active_equalizer_presets_values">
-        <item>21</item>
-        <item>6</item>
-        <item>5</item>
-        <item>1</item>
-        <item>7</item>
-        <item>10</item>
     </string-array>
 
     <string-array name="earfun_ambient_sound_control_names">
@@ -4397,61 +4385,6 @@
         <item>as_off</item>
     </string-array>
 
-    <string-array name="oppo_touch_tap_names">
-        <!-- superset of values, unsupported are hidden by the coordinator -->
-        <item>@string/sony_button_mode_off</item>
-        <item>@string/moondrop_touch_action_play_pause</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_volumedown</item>
-        <item>@string/pref_title_touch_voice_assistant</item>
-        <item>@string/pref_title_touch_voice_assistant</item>
-        <item>@string/prefs_game_mode</item>
-        <item>@string/moondrop_touch_action_anc_mode</item>
-    </string-array>
-
-    <string-array name="oppo_touch_tap_values">
-        <!-- superset of values, unsupported are hidden by the coordinator -->
-        <item>off</item>
-        <item>play_pause</item>
-        <item>previous</item>
-        <item>next</item>
-        <item>volume_up</item>
-        <item>volume_down</item>
-        <item>voice_assistant</item>
-        <item>voice_assistant_realme</item>
-        <item>game_mode</item>
-        <item>noise_control</item>
-    </string-array>
-
-    <string-array name="cmf_buds_touch_tap_names">
-        <item>@string/sony_button_mode_off</item>
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_volumedown</item>
-        <item>@string/pref_title_touch_voice_assistant</item>
-        <item>@string/redmi_buds_5_pro_combo_all</item>
-        <item>@string/redmi_buds_5_pro_combo_anc_transparency</item>
-        <item>@string/redmi_buds_5_pro_combo_anc_off</item>
-        <item>@string/redmi_buds_5_pro_combo_transparency_off</item>
-    </string-array>
-    <string-array name="cmf_buds_touch_tap_values">
-        <item>off</item>
-        <item>play_pause</item>
-        <item>previous_track</item>
-        <item>next_track</item>
-        <item>volume_up</item>
-        <item>volume_down</item>
-        <item>voice_assistant</item>
-        <item>anc_mode__anc_transparency_off</item>
-        <item>anc_mode__anc_transparency</item>
-        <item>anc_mode__anc_off</item>
-        <item>anc_mode__transparency_off</item>
-    </string-array>
-
     <string-array name="soundbrenner_time_sig_entries">
         <item>4/4</item>
         <item>2/4</item>
@@ -4508,140 +4441,6 @@
         <item>outdoor</item>
     </string-array>
 
-    <string-array name="soundcore_button_function_names">
-        <item>@string/pref_media_volumedown</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_title_touch_voice_assistant</item>
-        <item>@string/sony_button_mode_ambient_sound_control</item>
-    </string-array>
-
-    <string-array name="soundcore_button_function_values">
-        <item>VOLUME_DOWN</item>
-        <item>VOLUME_UP</item>
-        <item>MEDIA_NEXT</item>
-        <item>MEDIA_PREV</item>
-        <item>PLAYPAUSE</item>
-        <item>VOICE_ASSISTANT</item>
-        <item>AMBIENT_SOUND_CONTROL</item>
-    </string-array>
-
-    <string-array name="soundcore_sport_x20_single_tap_function_names">
-        <item>@string/pref_media_volumedown</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_playpause</item>
-        <item>@string/none</item>
-    </string-array>
-
-    <string-array name="soundcore_sport_x20_single_tap_function_values">
-        <item>VOLUME_DOWN</item>
-        <item>VOLUME_UP</item>
-        <item>MEDIA_NEXT</item>
-        <item>MEDIA_PREV</item>
-        <item>PLAYPAUSE</item>
-        <item>NONE</item>
-    </string-array>
-
-    <string-array name="soundcore_sport_x20_double_tap_function_names">
-        <item>@string/pref_media_volumedown</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_title_touch_voice_assistant</item>
-        <item>@string/sony_button_mode_ambient_sound_control</item>
-        <item>@string/none</item>
-    </string-array>
-
-    <string-array name="soundcore_sport_x20_double_tap_function_values">
-        <item>VOLUME_DOWN</item>
-        <item>VOLUME_UP</item>
-        <item>MEDIA_NEXT</item>
-        <item>MEDIA_PREV</item>
-        <item>PLAYPAUSE</item>
-        <item>VOICE_ASSISTANT</item>
-        <item>AMBIENT_SOUND_CONTROL</item>
-        <item>NONE</item>
-    </string-array>
-
-    <string-array name="soundcore_sport_x20_long_press_function_names">
-        <item>@string/pref_media_volumedown</item>
-        <item>@string/pref_media_volumeup</item>
-        <item>@string/pref_media_next</item>
-        <item>@string/pref_media_previous</item>
-        <item>@string/pref_media_playpause</item>
-        <item>@string/pref_title_touch_voice_assistant</item>
-        <item>@string/sony_button_mode_ambient_sound_control</item>
-        <item>@string/none</item>
-    </string-array>
-
-    <string-array name="soundcore_sport_x20_long_press_function_values">
-        <item>VOLUME_DOWN</item>
-        <item>VOLUME_UP</item>
-        <item>MEDIA_NEXT</item>
-        <item>MEDIA_PREV</item>
-        <item>PLAYPAUSE</item>
-        <item>VOICE_ASSISTANT</item>
-        <item>AMBIENT_SOUND_CONTROL</item>
-        <item>NONE</item>
-    </string-array>
-
-    <string-array name="soundcore_sport_x20_equalizer_preset_names">
-        <item>@string/soundcore_equalizer_preset_signature</item>
-        <item>@string/soundcore_equalizer_preset_acoustic</item>
-        <item>@string/sony_equalizer_preset_bass_boost</item>
-        <item>@string/soundcore_equalizer_preset_bass_reducer</item>
-        <item>@string/nothing_equalizer_classical</item>
-        <item>@string/soundcore_equalizer_preset_podcast</item>
-        <item>@string/soundcore_equalizer_preset_dance</item>
-        <item>@string/soundcore_equalizer_preset_deep</item>
-        <item>@string/nothing_equalizer_electronic</item>
-        <item>@string/soundcore_equalizer_preset_flat</item>
-        <item>@string/soundcore_equalizer_preset_hip_hop</item>
-        <item>@string/soundcore_equalizer_preset_jazz</item>
-        <item>@string/soundcore_equalizer_preset_latin</item>
-        <item>@string/soundcore_equalizer_preset_lounge</item>
-        <item>@string/soundcore_equalizer_preset_piano</item>
-        <item>@string/nothing_equalizer_pop</item>
-        <item>@string/soundcore_equalizer_preset_rnb</item>
-        <item>@string/nothing_equalizer_rock</item>
-        <item>@string/soundcore_equalizer_preset_small_speakers</item>
-        <item>@string/soundcore_equalizer_preset_spoken_word</item>
-        <item>@string/sony_equalizer_preset_treble_boost</item>
-        <item>@string/soundcore_equalizer_preset_treble_reducer</item>
-        <item>@string/custom</item>
-    </string-array>
-
-    <string-array name="soundcore_sport_x20_equalizer_preset_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-        <item>6</item>
-        <item>7</item>
-        <item>8</item>
-        <item>9</item>
-        <item>10</item>
-        <item>11</item>
-        <item>12</item>
-        <item>13</item>
-        <item>14</item>
-        <item>15</item>
-        <item>16</item>
-        <item>17</item>
-        <item>18</item>
-        <item>19</item>
-        <item>20</item>
-        <item>21</item>
-        <item>254</item>
-    </string-array>
-
     <string-array name="haylou_s35_anc_audio_mode_names">
         <item>@string/off</item>
         <item>@string/prefs_active_noise_cancelling</item>
@@ -4670,60 +4469,6 @@
         <item>soft</item>
     </string-array>
 
-    <string-array name="soundcore_button_brightness_names">
-        <item>@string/off</item>
-        <item>@string/soundcore_button_brightness_low</item>
-        <item>@string/soundcore_button_brightness_medium</item>
-        <item>@string/soundcore_button_brightness_high</item>
-    </string-array>
-
-    <string-array name="soundcore_button_brightness_values">
-        <item>0</item>
-        <item>20</item>
-        <item>70</item>
-        <item>100</item>
-    </string-array>
-
-    <string-array name="soundcore_motion_auto_power_off_names">
-        <item>@string/pref_button_action_disabled</item>
-        <item>@string/minutes_5</item>
-        <item>@string/minutes_10</item>
-        <item>@string/minutes_20</item>
-        <item>@string/minutes_60</item>
-    </string-array>
-
-    <string-array name="soundcore_aerofit_auto_power_off_names">
-        <item>@string/pref_button_action_disabled</item>
-        <item>@string/minutes_10</item>
-        <item>@string/minutes_20</item>
-        <item>@string/minutes_30</item>
-        <item>@string/minutes_60</item>
-    </string-array>
-
-    <string-array name="soundcore_auto_power_off_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_preset_names">
-        <item>@string/soundcore_equalizer_preset_signature</item>
-        <item>@string/soundcore_equalizer_preset_xtra_bass</item>
-        <item>@string/soundcore_equalizer_preset_voice</item>
-        <item>@string/soundcore_equalizer_preset_balanced</item>
-        <item>@string/custom</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_preset_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>254</item>
-    </string-array>
-
     <string-array name="soundcore_equalizer_direction_names">
         <item>@string/soundcore_equalizer_direction_standing</item>
         <item>@string/soundcore_equalizer_direction_lying</item>
@@ -4734,134 +4479,6 @@
         <item>0</item>
         <item>1</item>
         <item>2</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band1_freq_names">
-        <item>48 Hz</item>
-        <item>51 Hz</item>
-        <item>55 Hz</item>
-        <item>59 Hz</item>
-        <item>63 Hz</item>
-        <item>68 Hz</item>
-        <item>72 Hz</item>
-        <item>80 Hz</item>
-        <item>83 Hz</item>
-        <item>89 Hz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band2_freq_names">
-        <item>95 Hz</item>
-        <item>102 Hz</item>
-        <item>109 Hz</item>
-        <item>117 Hz</item>
-        <item>125 Hz</item>
-        <item>134 Hz</item>
-        <item>144 Hz</item>
-        <item>150 Hz</item>
-        <item>165 Hz</item>
-        <item>177 Hz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band3_freq_names">
-        <item>190 Hz</item>
-        <item>203 Hz</item>
-        <item>218 Hz</item>
-        <item>233 Hz</item>
-        <item>250 Hz</item>
-        <item>268 Hz</item>
-        <item>287 Hz</item>
-        <item>300 Hz</item>
-        <item>330 Hz</item>
-        <item>353 Hz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band4_freq_names">
-        <item>379 Hz</item>
-        <item>406 Hz</item>
-        <item>435 Hz</item>
-        <item>467 Hz</item>
-        <item>500 Hz</item>
-        <item>536 Hz</item>
-        <item>574 Hz</item>
-        <item>600 Hz</item>
-        <item>659 Hz</item>
-        <item>706 Hz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band5_freq_names">
-        <item>759 Hz</item>
-        <item>813 Hz</item>
-        <item>871 Hz</item>
-        <item>933 Hz</item>
-        <item>1.0 kHz</item>
-        <item>1.07 kHz</item>
-        <item>1.1 kHz</item>
-        <item>1.2 kHz</item>
-        <item>1.3 kHz</item>
-        <item>1.4 kHz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band6_freq_names">
-        <item>1.5 kHz</item>
-        <item>1.6 kHz</item>
-        <item>1.75 kHz</item>
-        <item>1.86 kHz</item>
-        <item>2.0 kHz</item>
-        <item>2.15 kHz</item>
-        <item>2.3 kHz</item>
-        <item>2.5 kHz</item>
-        <item>2.6 kHz</item>
-        <item>2.8 kHz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band7_freq_names">
-        <item>3.0 kHz</item>
-        <item>3.2 kHz</item>
-        <item>3.5 kHz</item>
-        <item>3.7 kHz</item>
-        <item>4.0 kHz</item>
-        <item>4.3 kHz</item>
-        <item>4.6 kHz</item>
-        <item>5.0 kHz</item>
-        <item>5.3 kHz</item>
-        <item>5.6 kHz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band8_freq_names">
-        <item>6.0 kHz</item>
-        <item>6.5 kHz</item>
-        <item>7.0 kHz</item>
-        <item>7.5 kHz</item>
-        <item>8.0 kHz</item>
-        <item>8.5 kHz</item>
-        <item>9.0 kHz</item>
-        <item>9.8 kHz</item>
-        <item>10.5 kHz</item>
-        <item>11.3 kHz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_band9_freq_names">
-        <item>12.1 kHz</item>
-        <item>13.0 kHz</item>
-        <item>14.0 kHz</item>
-        <item>15.0 kHz</item>
-        <item>16.0 kHz</item>
-        <item>17.1 kHz</item>
-        <item>18.3 kHz</item>
-        <item>20.0 kHz</item>
-    </string-array>
-
-    <string-array name="soundcore_equalizer_freq_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-        <item>3</item>
-        <item>4</item>
-        <item>5</item>
-        <item>6</item>
-        <item>7</item>
-        <item>8</item>
-        <item>9</item>
     </string-array>
 
     <string-array name="moondrop_equalizer_preset_names">
@@ -4977,6 +4594,8 @@
         <item>@string/hungarian</item>
         <item>@string/armenian</item>
         <item>@string/italian</item>
+        <item>@string/khmer</item>
+        <item>@string/thai</item>
     </string-array>
 
     <string-array name="pref_transliteration_languages_values">
@@ -5006,6 +4625,8 @@
         <item>hungarian</item>
         <item>armenian</item>
         <item>italian</item>
+        <item>khmer</item>
+        <item>thai</item>
     </string-array>
 
     <string-array name="pref_transliteration_languages_default">
@@ -5180,6 +4801,30 @@
         <item>23</item>
     </string-array>
 
+    <string-array name="pref_chart_sleep_day_chart_entries">
+        <item>@string/pref_chart_sleep_day_chart_hypnogram</item>
+        <item>@string/pref_chart_sleep_day_chart_legacy</item>
+    </string-array>
+    <string-array name="pref_chart_sleep_day_chart_values">
+        <item>hypnogram</item>
+        <item>legacy</item>
+    </string-array>
+    <string-array name="pref_chart_heartrate_color_entries">
+        <item>@string/pref_chart_heartrate_color_orange</item>
+        <item>@string/pref_chart_heartrate_color_red</item>
+    </string-array>
+    <string-array name="pref_chart_heartrate_color_values">
+        <item>orange</item>
+        <item>red</item>
+    </string-array>
+    <string-array name="pref_charts_range_entries">
+        <item>@string/calendar_week</item>
+        <item>@string/calendar_month</item>
+    </string-array>
+    <string-array name="pref_charts_range_values">
+        <item>week</item>
+        <item>month</item>
+    </string-array>
     <string-array name="sleep_range_entries">
         <item>@string/pref_chart_sleep_range_rolling_24h</item>
         <item>@string/pref_chart_sleep_range_noon</item>
@@ -5353,78 +4998,6 @@
         <item>force_disabled</item>
     </string-array>
 
-    <string-array name="pref_dashboard_widgets_order">
-        <item>@string/pref_dashboard_widget_today_title</item>
-        <item>@string/pref_dashboard_widget_goals_chart_title</item>
-        <item>@string/steps</item>
-        <item>@string/distance</item>
-        <item>@string/active_time</item>
-        <item>@string/menuitem_sleep</item>
-        <item>@string/sleep_score</item>
-        <item>@string/body_energy</item>
-        <item>@string/menuitem_stress_simple</item>
-        <item>@string/menuitem_stress_segmented</item>
-        <item>@string/menuitem_stress_breakdown</item>
-        <item>@string/hrv</item>
-        <item>@string/blood_pressure</item>
-        <item>@string/menuitem_pai</item>
-        <item>@string/menuitem_vo2_max</item>
-        <item>@string/vo2max_running</item>
-        <item>@string/vo2max_cycling</item>
-        <item>@string/menuitem_calories_active_goal</item>
-        <item>@string/menuitem_calories_segmented</item>
-    </string-array>
-
-    <string-array name="pref_dashboard_widgets_order_values">
-        <item>today</item>
-        <item>goals</item>
-        <item>steps</item>
-        <item>distance</item>
-        <item>activetime</item>
-        <item>sleep</item>
-        <item>sleepscore</item>
-        <item>bodyenergy</item>
-        <item>stress_simple</item>
-        <item>stress_segmented</item>
-        <item>stress_breakdown</item>
-        <item>hrv</item>
-        <item>bloodpressure</item>
-        <item>pai</item>
-        <item>vo2max</item>
-        <item>vo2max_running</item>
-        <item>vo2max_cycling</item>
-        <item>calories_active</item>
-        <item>calories_segmented</item>
-    </string-array>
-
-    <string-array name="pref_dashboard_widgets_order_default">
-        <item>today</item>
-        <item>goals</item>
-        <item>steps</item>
-        <item>distance</item>
-        <item>activetime</item>
-        <item>sleep</item>
-        <item>bodyenergy</item>
-        <item>stress_segmented</item>
-        <item>hrv</item>
-        <item>bloodpressure</item>
-        <item>vo2max</item>
-        <item>calories_active</item>
-        <item>calories_segmented</item>
-    </string-array>
-
-    <string-array name="huawei_find_headphones_names">
-        <item>@string/off</item>
-        <item>@string/left_earbud</item>
-        <item>@string/right_earbud</item>
-    </string-array>
-
-    <string-array name="huawei_find_headphones_values">
-        <item>0</item>
-        <item>1</item>
-        <item>2</item>
-    </string-array>
-
     <string-array name="huawei_adaptive_volume_names">
         <item>@string/off</item>
         <item>@string/low</item>
@@ -5465,6 +5038,17 @@
         <item>dynamic</item>
     </string-array>
 
+    <string-array name="huawei_freebuds_open_fit_anc_mode_names">
+        <item>@string/prefs_active_noise_cancelling_level_normal</item>
+        <item>@string/prefs_active_noise_cancelling_level_comfort</item>
+        <item>@string/prefs_active_noise_cancelling_level_dynamic</item>
+    </string-array>
+
+    <string-array name="huawei_freebuds_open_fit_anc_mode_values">
+        <item>normal</item>
+        <item>comfort</item>
+        <item>dynamic</item>
+    </string-array>
 
     <string-array name="prefs_huawei_heart_rate_high_alert_names">
         <item name="0">@string/off</item>
@@ -5485,7 +5069,6 @@
         <item>140</item>
         <item>150</item>
     </string-array>
-
 
     <string-array name="prefs_huawei_heart_rate_low_alert_names">
         <item name="0">@string/off</item>
@@ -5729,4 +5312,53 @@
         <item>MUSIC_CONTROL</item>
         <item>RING_PHONE</item>
     </string-array>
+
+    <string-array name="pref_chart_weight_body_composition_entries">
+        <item>@string/body_mass_index</item>
+        <item>@string/body_composition_body_fat</item>
+        <item>@string/body_composition_body_water</item>
+        <item>@string/body_composition_muscle_mass</item>
+        <item>@string/body_composition_bone_mass</item>
+        <item>@string/body_composition_bmr</item>
+        <item>@string/body_composition_impedance</item>
+    </string-array>
+    <string-array name="pref_chart_weight_body_composition_values">
+        <item>bmi</item>
+        <item>body_fat</item>
+        <item>body_water</item>
+        <item>muscle_mass</item>
+        <item>bone_mass</item>
+        <item>bmr</item>
+        <item>impedance</item>
+    </string-array>
+    <string-array name="pref_chart_weight_body_composition_default">
+        <item>bmi</item>
+        <item>body_fat</item>
+        <item>body_water</item>
+        <item>muscle_mass</item>
+        <item>bone_mass</item>
+        <item>bmr</item>
+        <item>impedance</item>
+    </string-array>
+
+    <string-array name="pref_main_screens_items">
+        <item>@string/bottom_nav_dashboard</item>
+        <item>@string/bottom_nav_workouts</item>
+        <item>@string/bottom_nav_devices</item>
+    </string-array>
+    <string-array name="pref_main_screens_items_values">
+        <item>dashboard</item>
+        <item>workouts</item>
+        <item>devices</item>
+    </string-array>
+
+    <string-array name="prefs_pebble_app_stores">
+        <item>@string/prefs_pebble_appstore_rebble</item>
+        <item>@string/prefs_pebble_appstore_repebble</item>
+    </string-array>
+    <string-array name="prefs_pebble_app_stores_values">
+        <item>rebble</item>
+        <item>repebble</item>
+    </string-array>
+
 </resources>

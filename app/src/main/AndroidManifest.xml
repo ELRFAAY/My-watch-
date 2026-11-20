@@ -64,6 +64,8 @@
 
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission
         android:name="android.permission.MEDIA_CONTENT_CONTROL"
@@ -138,7 +140,10 @@
     <uses-permission android:name="android.permission.health.WRITE_EXERCISE_ROUTE" />
     <uses-permission android:name="android.permission.health.WRITE_RESPIRATORY_RATE" />
     <uses-permission android:name="android.permission.health.WRITE_RESTING_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.WRITE_BASAL_METABOLIC_RATE" />
     <uses-permission android:name="android.permission.health.WRITE_BLOOD_GLUCOSE" />
+    <uses-permission android:name="android.permission.health.WRITE_BLOOD_PRESSURE" />
+    <uses-permission android:name="android.permission.health.WRITE_HYDRATION" />
     <uses-permission android:name="android.permission.health.WRITE_STEPS_CADENCE" />
     <uses-permission android:name="android.permission.health.WRITE_CYCLING_PEDALING_CADENCE" />
     <uses-sdk tools:overrideLibrary="androidx.health.connect.client"/>
@@ -165,6 +170,7 @@
     <application
         android:name=".GBApplication"
         android:allowBackup="false"
+        android:enableOnBackInvokedCallback="true"
         android:supportsRtl="true"
         android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
@@ -172,9 +178,11 @@
         android:networkSecurityConfig="@xml/network_security_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:requestLegacyExternalStorage="true"
-        android:theme="@style/GadgetbridgeTheme">
+        android:theme="@style/GadgetbridgeTheme"
+        tools:targetApi="33">
         <activity
             android:name=".activities.ControlCenterv2"
+            android:configChanges="keyboard|keyboardHidden|navigation"
             android:label="@string/title_activity_controlcenter"
             android:theme="@style/SplashTheme"
             android:launchMode="singleTop"
@@ -196,6 +204,10 @@
             android:label="@string/first_start_permissions_title"
             android:parentActivityName=".activities.ControlCenterv2" />
         <activity
+            android:name=".activities.permissions.DevicePermissionsActivity"
+            android:label="@string/first_start_permissions_title"
+            android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
             android:name=".activities.SettingsActivity"
             android:label="@string/title_activity_settings"
             android:parentActivityName=".activities.ControlCenterv2" />
@@ -206,6 +218,10 @@
         <activity
             android:name=".activities.maps.MapsSettingsActivity"
             android:label="@string/maps_settings"
+            android:parentActivityName=".activities.SettingsActivity" />
+        <activity
+            android:name=".activities.elevation.ElevationSettingsActivity"
+            android:label="@string/elevation_correction"
             android:parentActivityName=".activities.SettingsActivity" />
         <activity
             android:name=".activities.automations.AutomationsSettingsActivity"
@@ -253,7 +269,7 @@
             android:label="@string/healthconnect_settings"
             android:parentActivityName=".activities.SettingsActivity" />
         <activity
-            android:name=".activities.endurain.OnlineFitnessTrackersPreferencesActivity"
+            android:name=".activities.externalservices.OnlineFitnessTrackersPreferencesActivity"
             android:label="@string/prefs_online_fitness_trackers_title"
             android:parentActivityName=".activities.SettingsActivity" />
         <activity
@@ -269,11 +285,21 @@
             android:label="@string/activity_data_management_directory_content_title"
             android:parentActivityName=".activities.DataManagementActivity" />
         <activity
+            android:name=".activities.files.FtpFileBrowserActivity"
+            android:label="@string/ftp_file_browser" />
+        <activity
+            android:name=".activities.gallery.GalleryActivity"
+            android:label="@string/photo_gallery" />
+        <activity
             android:name=".activities.fit.FitViewerActivity"
             android:exported="true"
             android:label="@string/fit_file_viewer" />
         <activity
+            android:name=".activities.files.TextFileViewerActivity"
+            android:label="@string/text_file_viewer" />
+        <activity
             android:name=".activities.BackupRestoreProgressActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
             android:label="@string/activity_db_management_backup_restore_label"
             android:parentActivityName=".activities.DataManagementActivity" />
         <activity
@@ -309,9 +335,41 @@
             android:label="@string/notifications_app_icon_upload"
             android:parentActivityName=".activities.devicesettings.DeviceSettingsActivity" />
         <activity
+            android:name=".activities.workouts.templates.WorkoutTemplateListActivity"
+            android:label="@string/pref_workout_templates_title"
+            android:parentActivityName=".activities.devicesettings.DeviceSettingsActivity" />
+        <activity
+            android:name=".activities.workouts.templates.WorkoutTemplateEditActivity"
+            android:label="@string/pref_workout_templates_title"
+            android:parentActivityName=".activities.workouts.templates.WorkoutTemplateListActivity"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
+            android:name=".activities.workouts.templates.WorkoutStepEditActivity"
+            android:label="@string/workout_template_edit_step"
+            android:parentActivityName=".activities.workouts.templates.WorkoutTemplateEditActivity"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
+            android:name=".devices.test.TestFeaturesActivity"
+            android:label="@string/pref_test_features_title"
+            android:parentActivityName=".activities.devicesettings.DeviceSettingsActivity"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
+            android:name=".activities.discovery.DeviceTypePickerActivity"
+            android:label="@string/widget_settings_select_device_title"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
+            android:name=".activities.workouts.templates.WorkoutExercisePickerActivity"
+            android:label="@string/workout_exercise_picker_title"
+            android:parentActivityName=".activities.workouts.templates.WorkoutStepEditActivity"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
             android:name=".activities.workouts.WorkoutListActivity"
             android:label="@string/activity_summaries"
             android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
+            android:name=".activities.workouts.statistics.WorkoutStatisticsActivity"
+            android:label="@string/activity_summaries_statistics"
+            android:parentActivityName=".activities.workouts.WorkoutListActivity" />
         <activity
             android:name=".activities.appmanager.AppManagerActivity"
             android:label="@string/title_activity_appmanager"
@@ -323,7 +381,7 @@
             android:launchMode="singleTop"
             android:parentActivityName=".activities.appmanager.AppManagerActivity" />
         <activity
-            android:name=".activities.appmanager.RebbleAppStoreActivity"
+            android:name=".activities.appmanager.PebbleAppStoreActivity"
             android:label="@string/activity_title_rebble_app_store"
             android:parentActivityName=".activities.appmanager.AppManagerActivity" />
         <activity
@@ -331,9 +389,30 @@
             android:label="@string/title_activity_musicmanager"
             android:parentActivityName=".activities.SettingsActivity" />
         <activity
-            android:name=".activities.AppBlacklistActivity"
-            android:label="@string/title_activity_notification_management"
-            android:parentActivityName=".activities.SettingsActivity" />
+            android:name=".activities.notifications.apps.NotificationAppListActivity"
+            android:label="@string/pref_applications_settings"
+            android:parentActivityName=".activities.NotificationManagementActivity"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
+            android:name=".activities.notifications.apps.NotificationAppSettingsActivity"
+            android:label="@string/pref_applications_settings"
+            android:parentActivityName=".activities.notifications.apps.NotificationAppListActivity"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
+            android:name=".activities.notifications.apps.NotificationAppFilterEntriesActivity"
+            android:label="@string/notification_apps_filter_entries"
+            android:parentActivityName=".activities.notifications.apps.NotificationAppSettingsActivity"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
+            android:name=".activities.notifications.apps.NotificationAppReplacementsActivity"
+            android:label="@string/notification_apps_text_replacements"
+            android:parentActivityName=".activities.notifications.apps.NotificationAppSettingsActivity"
+            android:windowSoftInputMode="stateHidden" />
+        <activity
+            android:name=".activities.notifications.apps.NotificationAppReplacementActivity"
+            android:label="@string/notification_apps_text_replacement"
+            android:parentActivityName=".activities.notifications.apps.NotificationAppReplacementsActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity
             android:name=".activities.CalendarSelectionActivity"
             android:label="@string/pref_title_calendar_sync_choose"
@@ -371,10 +450,30 @@
             android:label="@string/title_activity_gps_track_installer"
             android:parentActivityName=".activities.ControlCenterv2" />
         <activity
+            android:name=".activities.install.InstallSessionActivity"
+            android:label="@string/title_activity_fw_app_insaller"
+            android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
+            android:name=".activities.vendorimport.VendorDataImportDeviceActivity"
+            android:label="@string/vendor_data_import_title"
+            android:parentActivityName=".activities.DataManagementActivity" />
+        <activity
+            android:name=".activities.vendorimport.VendorDataImportActivity"
+            android:label="@string/vendor_data_import_title"
+            android:parentActivityName=".activities.vendorimport.VendorDataImportDeviceActivity" />
+        <activity
             android:name=".activities.install.FileInstallerActivity"
             android:label="@string/title_activity_file_installer"
             android:parentActivityName=".activities.ControlCenterv2"
             android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="*/*" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
 
@@ -703,6 +802,12 @@
         </receiver>
 
         <receiver
+            android:name=".service.wifi.WifiSessionStopReceiver"
+            android:exported="false" />
+        <receiver
+            android:name=".service.gallery.GalleryDownloadCancelReceiver"
+            android:exported="false" />
+        <receiver
             android:name=".service.receivers.GBMusicControlReceiver"
             android:exported="false">
             <intent-filter>
@@ -793,12 +898,25 @@
             android:label="@string/title_activity_discovery"
             android:parentActivityName=".activities.ControlCenterv2" />
         <activity
+            android:name=".activities.discovery.DiscoveryRequirementsActivity"
+            android:label="@string/title_activity_discovery"
+            android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
+            android:name=".activities.soundpeats.SoundpeatsEqEditorActivity"
+            android:label="@string/soundpeats_custom_eq"
+            android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
+            android:name=".activities.discovery.DeviceCandidateDetailsActivity"
+            android:label="@string/title_activity_device_candidate_details"
+            android:parentActivityName=".activities.discovery.DiscoveryActivityV2" />
+        <activity
             android:name=".activities.AuthKeyActivity"
             android:label="@string/pref_title_authkey"
             android:parentActivityName=".activities.discovery.DiscoveryActivityV2" />
         <activity
-            android:name=".activities.AndroidPairingActivity"
-            android:label="@string/title_activity_android_pairing" />
+            android:name=".activities.pairing.DevicePairingActivity"
+            android:label="@string/title_activity_android_pairing"
+            android:parentActivityName=".activities.discovery.DiscoveryActivityV2" />
         <activity
             android:name=".devices.banglejs.AppsManagementActivity"
             android:label="@string/title_activity_appmanager"
@@ -845,8 +963,11 @@
             android:label="@string/title_activity_LenovoWatch_calibration" />
         <activity
             android:name=".activities.charts.ActivityChartsActivity"
-            android:label="@string/title_activity_charts"
+            android:label="@string/charts"
             android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
+            android:name=".activities.charts.EcgDetailActivity"
+            android:label="@string/pref_screen_ecg" />
         <activity
             android:name=".activities.ConfigureAlarms"
             android:label="@string/title_activity_set_alarm"
@@ -872,12 +993,17 @@
             android:label="@string/pref_casio_interval_timer_title"
             android:parentActivityName=".activities.ControlCenterv2" />
         <activity
+            android:name=".activities.casio.CasioLocationIndicatorActivity"
+            android:label="@string/pref_casio_location_indicator_title"
+            android:parentActivityName=".activities.ControlCenterv2" />
+        <activity
             android:name=".activities.ConfigureWorldClocks"
             android:label="@string/pref_world_clocks_title"
             android:parentActivityName=".activities.ControlCenterv2" />
         <activity
             android:name=".activities.devicesettings.DeviceSettingsActivity"
             android:label="@string/title_activity_device_specific_settings"
+            android:launchMode="singleTop"
             android:parentActivityName=".activities.ControlCenterv2" />
         <activity
             android:name=".activities.AlarmDetails"
@@ -890,6 +1016,10 @@
             android:parentActivityName=".activities.ConfigureReminders"
             android:screenOrientation="portrait"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".activities.ContactPickerActivity"
+            android:label="@string/contact_select_from_contacts"
+            android:parentActivityName=".activities.ConfigureContacts" />
         <activity
             android:name=".activities.ContactDetails"
             android:label="@string/title_activity_contact_details"
@@ -912,11 +1042,6 @@
             android:name=".activities.VibrationActivity"
             android:label="@string/title_activity_vibration"
             android:parentActivityName=".activities.ControlCenterv2" />
-        <activity
-            android:name=".activities.NotificationFilterActivity"
-            android:label="@string/title_activity_notification_filter"
-            android:parentActivityName=".activities.AppBlacklistActivity"
-            android:windowSoftInputMode="stateHidden|adjustPan" />
         <activity
             android:name=".activities.FindPhoneActivity"
             android:label="@string/prefs_find_phone"
@@ -965,6 +1090,36 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_info" />
         </receiver>
+
+        <receiver
+            android:name=".widgets.launcher.LauncherWidgetProvider"
+            android:exported="false"
+            android:label="@string/bottom_nav_dashboard">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/launcher_widget_info" />
+        </receiver>
+
+        <activity
+            android:name=".activities.dashboard.LauncherWidgetConfigureActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:theme="@style/Theme.App.Translucent">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".activities.dashboard.LauncherWidgetClickActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/Theme.App.Translucent" />
 
         <activity
             android:name=".activities.WidgetAlarmsActivity"
@@ -1119,8 +1274,29 @@
             android:exported="true"/>
 
         <activity
+            android:name=".activities.hipee.XiaomiHipeeP1HistoryActivity"
+            android:exported="false" />
+        <activity
+            android:name=".activities.hipee.XiaomiHipeeP1LivePostureActivity"
+            android:exported="false" />
+        <activity
             android:name=".activities.dashboard.DashboardCalendarActivity"
             android:label="@string/menuitem_calendar"
+            android:parentActivityName=".activities.ControlCenterv2" />
+
+        <activity
+            android:name=".activities.devicesettings.DeviceCardItemsActivity"
+            android:label="@string/pref_device_card_items_title"
+            android:parentActivityName=".activities.devicesettings.DeviceSettingsActivity" />
+
+        <activity
+            android:name=".activities.dashboard.WidgetPickerActivity"
+            android:label="@string/widgets_add_widget"
+            android:parentActivityName=".activities.ControlCenterv2" />
+
+        <activity
+            android:name=".activities.dashboard.WidgetInstanceSettingsActivity"
+            android:label="@string/pref_dashboard_widget_settings"
             android:parentActivityName=".activities.ControlCenterv2" />
 
         <activity
@@ -1155,7 +1331,12 @@
         </activity>
 
         <activity
-            android:name=".activities.endurain.EndurainOAuthCallbackActivity"
+            android:name=".devices.garmin.actions.GarminWaypointMapActivity"
+            android:exported="false"
+            android:label="@string/map" />
+
+        <activity
+            android:name=".externalservices.ExternalServiceOAuthCallbackActivity"
             android:exported="true"
             android:launchMode="singleTop">
             <intent-filter>
@@ -1163,11 +1344,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
 
-                <!-- Deep link scheme for OAuth callback -->
+                <!-- Where a service's login sends the browser back; the host names the service.
+                     Must accept ExternalServiceOAuthCallbackActivity.redirectUri. -->
                 <data
-                    android:scheme="${appAuthRedirectScheme}"
-                    android:host="endurain"
-                    android:pathPrefix="/oauth/callback" />
+                    android:scheme="${oauthRedirectScheme}"
+                    android:pathPrefix="/oauth/callback"
+                    tools:ignore="AppLinkUrlError" />
             </intent-filter>
         </activity>
 
@@ -1201,8 +1383,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_1"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1212,8 +1393,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_2"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1223,8 +1403,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_3"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1234,8 +1413,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_4"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1245,8 +1423,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_5"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1256,8 +1433,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_6"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1267,8 +1443,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_7"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1278,8 +1453,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_8"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1289,8 +1463,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_9"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1300,8 +1473,7 @@
             android:exported="true"
             android:icon="@drawable/ic_devices_other"
             android:label="@string/qs_tile_label_10"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-            tools:targetApi="24">
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
@@ -1312,16 +1484,14 @@
             android:name=".activities.quicksettings.QuickSettingsTilesActivity"
             android:exported="false"
             android:label="@string/qs_tile_activity_title"
-            android:theme="@style/Theme.AppCompat.Light.Dialog"
-            tools:targetApi="24" />
+            android:theme="@style/Theme.AppCompat.Light.Dialog" />
 
         <!-- Settings screen for Quick Settings tiles and Device Controls. -->
         <activity
             android:name=".activities.quicksettings.QuickSettingsPreferencesActivity"
             android:exported="true"
             android:label="@string/pref_header_quick_settings"
-            android:parentActivityName=".activities.SettingsActivity"
-            tools:targetApi="24">
+            android:parentActivityName=".activities.SettingsActivity">
             <!-- Handle long-press on any of the QS tiles -->
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />

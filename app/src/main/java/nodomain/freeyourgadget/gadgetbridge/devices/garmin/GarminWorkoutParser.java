@@ -44,7 +44,9 @@ import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.Activity
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.entries.ActivitySummaryValue;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.GenericMetricSample;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
+import nodomain.freeyourgadget.gadgetbridge.model.FitActivityTrackProvider;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser;
@@ -56,16 +58,18 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.AntGadget
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.RecordData;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.BatteryStatus;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.DisplayMeasure;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.GarminSport;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.MeasurementSystem;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.WaterType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.exception.FitParseException;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.ExerciseCategory;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.workouts.GarminExercise;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.workouts.GarminExerciseCatalog;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitActivity;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitBattery;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitDeviceInfo;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitFileCreator;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitFileId;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitDeviceStatus;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitDiveGas;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitDiveSettings;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitDiveSummary;
@@ -80,13 +84,17 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitUserMetrics;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitUserProfile;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitWorkout;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitWorkoutStep;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
+import nodomain.freeyourgadget.gadgetbridge.util.elevation.ElevationTiles;
 
 public class GarminWorkoutParser implements ActivitySummaryParser {
     private static final Logger LOG = LoggerFactory.getLogger(GarminWorkoutParser.class);
 
     private final Context context;
+    @Nullable
+    private final GBDevice gbDevice;
 
     private final List<FitTimeInZone> timesInZone = new ArrayList<>();
     private final List<ActivityPoint> activityPoints = new ArrayList<>();
@@ -116,11 +124,12 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
     private final List<FitDiveGas> diveGases = new ArrayList<>();
     private final List<FitSet> sets = new ArrayList<>();
     private final List<FitLap> laps = new ArrayList<>();
+    private final List<FitWorkoutStep> workoutSteps = new ArrayList<>();
     private final Map<Integer, FitDeviceInfo> deviceInfos = new TreeMap<>();
     @Nullable
-    private FitDeviceStatus deviceStatusStart = null;
+    private FitBattery batteryStart = null;
     @Nullable
-    private FitDeviceStatus deviceStatusEnd = null;
+    private FitBattery batteryEnd = null;
     @Nullable
     private Number ebikeBatteryStart = null;
     @Nullable
@@ -135,7 +144,12 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
     @Nullable
     private FitActivity activity = null;
     public GarminWorkoutParser(final Context context) {
+        this(context, null);
+    }
+
+    public GarminWorkoutParser(final Context context, @Nullable final GBDevice gbDevice) {
         this.context = context;
+        this.gbDevice = gbDevice;
     }
 
     @Nullable
@@ -151,11 +165,13 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
     @Override
     public BaseActivitySummary parseBinaryData(BaseActivitySummary summary, boolean forDetails) {
         // FIXME Do not use this
-        return parseWorkout(summary, forDetails).getSummary();
+        return parseWorkout(summary, forDetails, forDetails).getSummary();
     }
 
     @Override
-    public Workout parseWorkout(final BaseActivitySummary summary, final boolean forDetails) {
+    public Workout parseWorkout(final BaseActivitySummary summary,
+                                final boolean forDetails,
+                                final boolean includeCharts) {
         if (!forDetails) {
             // Our parsing is too slow, especially without a RecyclerView
             return new Workout(summary, ActivitySummaryData.fromJson(summary.getSummaryData()));
@@ -189,16 +205,13 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         }
 
         final ActivitySummaryData activitySummaryData = updateSummary(summary);
-        final ActivityKind activityKind = ActivityKind.fromCode(summary.getActivityKind());
-        final ActivityKind.CycleUnit cycleUnit = ActivityKind.getCycleUnit(activityKind);
 
-        if (cycleUnit == ActivityKind.CycleUnit.STEPS) {
-            activityPoints.forEach(ap -> ap.setCadence(ap.getCadence() * 2));
-        }
+        final ActivityKind activityKind = ActivityKind.fromCode(summary.getActivityKind());
+        activityPoints.forEach(ap -> FitActivityTrackProvider.normalizeStepCadence(ap, activityKind));
 
         final List<WorkoutChart> charts = new LinkedList<>();
-        if (!this.activityPoints.isEmpty()) {
-            charts.addAll(DefaultWorkoutCharts.buildDefaultCharts(context, activityPoints, activityKind));
+        if (includeCharts && !this.activityPoints.isEmpty()) {
+            charts.addAll(DefaultWorkoutCharts.buildDefaultCharts(context, activityPoints, activityKind, activitySummaryData));
         }
 
         final long nanoEnd = System.nanoTime();
@@ -232,9 +245,10 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         diveTanks.clear();
         sets.clear();
         laps.clear();
+        workoutSteps.clear();
         deviceInfos.clear();
-        deviceStatusStart = null;
-        deviceStatusEnd = null;
+        batteryStart = null;
+        batteryEnd = null;
         ebikeBatteryStart = null;
         ebikeBatteryEnd = null;
         workout = null;
@@ -287,6 +301,9 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         } else if (record instanceof FitLap fitLap) {
             LOG.trace("Lap: {}", fitLap);
             laps.add(fitLap);
+        } else if (record instanceof FitWorkoutStep fitWorkoutStep) {
+            LOG.trace("Workout step: {}", fitWorkoutStep);
+            workoutSteps.add(fitWorkoutStep);
         } else if (record instanceof FitUserProfile fitUserProfile) {
             LOG.trace("User Profile: {}", fitUserProfile);
             if (userProfile != null) {
@@ -355,11 +372,11 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             if (relevant) {
                 deviceInfos.put(deviceIndex, deviceInfo);
             }
-        } else if (record instanceof FitDeviceStatus deviceStatus) {
-            if (deviceStatusStart == null) {
-                deviceStatusStart = deviceStatus;
+        } else if (record instanceof FitBattery fitBattery) {
+            if (batteryStart == null) {
+                batteryStart = fitBattery;
             } else {
-                deviceStatusEnd = deviceStatus;
+                batteryEnd = fitBattery;
             }
             // FitImporter implements the main processing for these records
             return false;
@@ -416,7 +433,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                 workoutName = activity.getName();
             }
             if (StringUtils.isNullOrEmpty(workoutName) && workout != null) {
-                workoutName = workout.getName();
+                workoutName = workout.getWktName();
             }
             if (StringUtils.isNullOrEmpty(workoutName)) {
                 workoutName = session.getSportProfileName();
@@ -438,7 +455,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
 
         final String weightUnit;
         if (userProfile != null && userProfile.getWeightSetting() != null) {
-            weightUnit = MeasurementSystem.metric.equals(userProfile.getWeightSetting()) ? UNIT_KG : UNIT_LB;
+            weightUnit = DisplayMeasure.metric.equals(userProfile.getWeightSetting()) ? UNIT_KG : UNIT_LB;
         } else {
             weightUnit = UNIT_KG;
         }
@@ -446,7 +463,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         summary.setActivityKind(activityKind.getCode());
 
         if (session.getTotalElapsedTime() != null) {
-            summary.setEndTime(new Date(summary.getStartTime().getTime() + session.getTotalElapsedTime().intValue()));
+            long elapsedMs = Math.round(session.getTotalElapsedTime() * 1000);
+            summary.setEndTime(new Date(summary.getStartTime().getTime() + elapsedMs));
         }
 
         summaryData.add(ACTIVE_SECONDS, session.getTotalTimerTime(), UNIT_SECONDS);
@@ -473,20 +491,20 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         if (session.getTotalCalories() != null) {
             summaryData.add(CALORIES_CONSUMED, session.getCaloriesConsumed(), UNIT_KCAL);
             summaryData.add(CALORIES_TOTAL, session.getTotalCalories(), UNIT_KCAL);
-            if (session.getRestingCalories() != null) {
-                summaryData.add(CALORIES_BURNT, session.getTotalCalories() - session.getRestingCalories(), UNIT_KCAL);
-                summaryData.add(CALORIES_RESTING, session.getRestingCalories(), UNIT_KCAL);
+            if (session.getMetabolicCalories() != null) {
+                summaryData.add(CALORIES_BURNT, session.getTotalCalories() - session.getMetabolicCalories(), UNIT_KCAL);
+                summaryData.add(CALORIES_RESTING, session.getMetabolicCalories(), UNIT_KCAL);
             }
         }
         summaryData.add(FLUID_CONSUMED, session.getFluidConsumed(), UNIT_ML);
         summaryData.add(ESTIMATED_SWEAT_LOSS, session.getEstimatedSweatLoss(), UNIT_ML);
         summaryData.add(HR_MIN, session.getMinHeartRate(), UNIT_BPM);
-        if (!summaryData.add(HR_AVG, session.getAverageHeartRate(), UNIT_BPM) && physiologicalMetrics != null) {
+        if (!summaryData.add(HR_AVG, session.getAvgHeartRate(), UNIT_BPM) && physiologicalMetrics != null) {
             summaryData.add(HR_AVG, physiologicalMetrics.getAverageHeartRate(), UNIT_BPM);
         }
         summaryData.add(HR_MAX, session.getMaxHeartRate(), UNIT_BPM);
-        summaryData.add(HRV_SDRR, session.getHrvSdrr(), UNIT_MILLISECONDS);
-        summaryData.add(HRV_RMSSD, session.getHrvRmssd(), UNIT_MILLISECONDS);
+        summaryData.add(HRV_SDRR, session.getSdrrHrv(), UNIT_MILLISECONDS);
+        summaryData.add(HRV_RMSSD, session.getRmssdHrv(), UNIT_MILLISECONDS);
         summaryData.add(SPO2_AVG, session.getAvgSpo2(), UNIT_PERCENTAGE);
 
         summaryData.add(RESPIRATION_MIN, UNIT_BREATHS_PER_MIN,
@@ -543,14 +561,21 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                 summaryData.add(AVERAGE_ASCENT_VELOCITY, session.getAvgVam() * 3600, UNIT_METERS_PER_HOUR);
             }
         }
-        summaryData.add(SWIM_AVG_CADENCE, session.getAvgSwimCadence(), UNIT_STROKES_PER_LENGTH);
+
+        // Altitude from imported elevation tiles replaces what the watch recorded
+        if (ElevationTiles.correct(context, gbDevice, activityKind, activityPoints)) {
+            ElevationTiles.applyToSummary(summaryData, activityPoints);
+        }
+        summaryData.add(SWIM_AVG_CADENCE, session.getAvgStrokesPerLength(), UNIT_STROKES_PER_LENGTH);
 
         Number speedAvg = session.getEnhancedAvgSpeed();
         if (speedAvg == null) {
             speedAvg = session.getAvgSpeed();
         }
         if (speedAvg != null) {
-            if (ActivityKind.isPaceActivity(activityKind)) {
+            if (ActivityKind.isSwimActivity(activityKind)) {
+                summaryData.add(PACE_AVG_SECONDS_KM, 100.0 / speedAvg.doubleValue(), UNIT_SECONDS_PER_100_METERS);
+            } else if (ActivityKind.isPaceActivity(activityKind)) {
                 summaryData.add(PACE_AVG_SECONDS_KM, 1000.0 / speedAvg.doubleValue(), UNIT_SECONDS_PER_KM);
             } else if (ActivityKind.isDiving(activityKind)) {
                 // Hide speed for diving activities
@@ -564,7 +589,9 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             speedMax = session.getMaxSpeed();
         }
         if (speedMax != null) {
-            if (ActivityKind.isPaceActivity(activityKind)) {
+            if (ActivityKind.isSwimActivity(activityKind)) {
+                summaryData.add(PACE_MAX, 100.0 / speedMax.doubleValue(), UNIT_SECONDS_PER_100_METERS);
+            } else if (ActivityKind.isPaceActivity(activityKind)) {
                 summaryData.add(PACE_MAX, 1000.0 / speedMax.doubleValue(), UNIT_SECONDS_PER_KM);
             } else if (ActivityKind.isDiving(activityKind)) {
                 // Hide speed for diving activities
@@ -584,7 +611,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         summaryData.add(NORMALIZED_POWER, session.getNormalizedPower(), UNIT_WATT);
         summaryData.add(TOTAL_WORK, session.getTotalWork(), UNIT_JOULE);
 
-        summaryData.add(STANDING_TIME, session.getStandTime(), UNIT_SECONDS);
+        summaryData.add(STANDING_TIME, session.getTimeStanding(), UNIT_SECONDS);
         summaryData.add(STANDING_COUNT, session.getStandCount(), UNIT_NONE);
         summaryData.add(AVG_LEFT_PCO, session.getAvgLeftPco(), UNIT_MM);
         summaryData.add(AVG_RIGHT_PCO, session.getAvgRightPco(), UNIT_MM);
@@ -616,8 +643,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                         AVG_LEFT_POWER_PHASE,
                         context.getString(
                                 R.string.range_degrees,
-                                Math.round(startAngle.floatValue() / 0.7111111),
-                                Math.round(endAngle.floatValue() / 0.7111111)
+                                Math.round(startAngle.floatValue()),
+                                Math.round(endAngle.floatValue())
                         )
                 );
             }
@@ -632,8 +659,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                         AVG_RIGHT_POWER_PHASE,
                         context.getString(
                                 R.string.range_degrees,
-                                Math.round(startAngle.floatValue() / 0.7111111),
-                                Math.round(endAngle.floatValue() / 0.7111111)
+                                Math.round(startAngle.floatValue()),
+                                Math.round(endAngle.floatValue())
                         )
                 );
             }
@@ -648,8 +675,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                         AVG_LEFT_POWER_PHASE_PEAK,
                         context.getString(
                                 R.string.range_degrees,
-                                Math.round(startAngle.floatValue() / 0.7111111),
-                                Math.round(endAngle.floatValue() / 0.7111111)
+                                Math.round(startAngle.floatValue()),
+                                Math.round(endAngle.floatValue())
                         )
                 );
             }
@@ -664,8 +691,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                         AVG_RIGHT_POWER_PHASE_PEAK,
                         context.getString(
                                 R.string.range_degrees,
-                                Math.round(startAngle.floatValue() / 0.7111111),
-                                Math.round(endAngle.floatValue() / 0.7111111)
+                                Math.round(startAngle.floatValue()),
+                                Math.round(endAngle.floatValue())
                         )
                 );
             }
@@ -695,8 +722,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             summaryData.add(MAX_CADENCE_STANDING, maxCadencePosition[1], UNIT_RPM);
         }
 
-        summaryData.add(FRONT_GEAR_SHIFTS, session.getFrontShifts(), UNIT_NONE);
-        summaryData.add(REAR_GEAR_SHIFTS, session.getRearShifts(), UNIT_NONE);
+        summaryData.add(FRONT_GEAR_SHIFTS, session.getFrontGearShiftCount(), UNIT_NONE);
+        summaryData.add(REAR_GEAR_SHIFTS, session.getRearGearShiftCount(), UNIT_NONE);
 
         final Integer balance = session.getLeftRightBalance();
         if (balance != null) {
@@ -741,8 +768,8 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
 
         for (final FitTimeInZone fitTimeInZone : timesInZone) {
             // Find the first time in zone for the session (assumes single-session)
-            if (fitTimeInZone.getReferenceMessage() != null && fitTimeInZone.getReferenceMessage() == 18) {
-                final Double[] timeInZones = fitTimeInZone.getTimeInZone();
+            if (fitTimeInZone.getReferenceMesg() != null && fitTimeInZone.getReferenceMesg() == 18) {
+                final Double[] timeInZones = fitTimeInZone.getTimeInHrZone();
                 if (timeInZones == null) {
                     continue;
                 }
@@ -775,6 +802,19 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                             )
                     );
                 }
+                // hrZoneHighBoundary[i] is the upper bpm bound of zone i (index 0 = N/A), so
+                // boundary[0..4] are the lower entries of zones 1..5. These are the user's configured
+                // (per-activity) zones, so the HR chart can match the watch rather than 220 minus age.
+                final Integer[] zoneHighs = fitTimeInZone.getHrZoneHighBoundary();
+                if (zoneHighs != null && zoneHighs.length >= 5
+                        && zoneHighs[0] != null && zoneHighs[1] != null && zoneHighs[2] != null
+                        && zoneHighs[3] != null && zoneHighs[4] != null) {
+                    summaryData.add(HR_ZONE_BOUND_1, zoneHighs[0], UNIT_BPM);
+                    summaryData.add(HR_ZONE_BOUND_2, zoneHighs[1], UNIT_BPM);
+                    summaryData.add(HR_ZONE_BOUND_3, zoneHighs[2], UNIT_BPM);
+                    summaryData.add(HR_ZONE_BOUND_4, zoneHighs[3], UNIT_BPM);
+                    summaryData.add(HR_ZONE_BOUND_5, zoneHighs[4], UNIT_BPM);
+                }
                 break;
             }
         }
@@ -791,7 +831,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                 summaryData.add(TRAINING_EFFECT_AEROBIC, physiologicalMetrics.getAerobicEffect(), UNIT_NONE, true);
             }
             if (physiologicalMetrics.getMetMax() != null) {
-                float vo2Max = physiologicalMetrics.getMetMax().floatValue() * 3.5f;
+                float vo2Max = physiologicalMetrics.getMetMax().floatValue();
                 if (vo2Max > 0.0f) {
                     summaryData.add(MAXIMUM_OXYGEN_UPTAKE, vo2Max, UNIT_ML_KG_MIN);
                     final GenericMetricSample sample = new GenericMetricSample();
@@ -1053,21 +1093,21 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             gearTableBuilder.addToSummaryData(summaryData);
         }
 
-        if (deviceStatusStart != null) {
-            Number batteryLevel = deviceStatusStart.getBatteryLevel();
+        if (batteryStart != null) {
+            Number batteryLevel = batteryStart.getCapacity();
             String batteryUom = UNIT_PERCENTAGE;
             if (batteryLevel == null) {
-                batteryLevel = deviceStatusStart.getBatteryVoltage();
+                batteryLevel = batteryStart.getBatteryVoltage();
                 batteryUom = UNIT_VOLT;
             }
             summaryData.add(BATTERY_LEVEL_START, batteryLevel, batteryUom);
         }
 
-        if (deviceStatusEnd != null) {
-            Number batteryLevel = deviceStatusEnd.getBatteryLevel();
+        if (batteryEnd != null) {
+            Number batteryLevel = batteryEnd.getCapacity();
             String batteryUom = UNIT_PERCENTAGE;
             if (batteryLevel == null) {
-                batteryLevel = deviceStatusEnd.getBatteryVoltage();
+                batteryLevel = batteryEnd.getBatteryVoltage();
                 batteryUom = UNIT_VOLT;
             }
             summaryData.add(BATTERY_LEVEL_END, batteryLevel, batteryUom);
@@ -1076,7 +1116,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         if (!sets.isEmpty()) {
             final ActivitySummaryTableBuilder tableBuilder = new ActivitySummaryTableBuilder(SETS, "sets_header", Arrays.asList(
                     "set",
-                    "category",
+                    "activity_type_exercise",
                     "workout_set_reps",
                     "menuitem_weight",
                     "activity_detail_duration_label"
@@ -1085,16 +1125,20 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             int i = 1;
             for (final FitSet set : sets) {
                 if (set.getSetType() != null && set.getDuration() != null && set.getSetType() == 1) {
-                    ExerciseCategory category = null;
+                    String exerciseName = null;
                     if (set.getCategory() != null && set.getCategory().length > 0) {
-                        category = set.getCategory()[0];
+                        final ExerciseCategory category = set.getCategory()[0];
+                        final Integer[] subtypes = set.getCategorySubtype();
+                        final Integer code = subtypes != null && subtypes.length > 0 ? subtypes[0] : null;
+                        final GarminExercise exercise = code != null ? GarminExerciseCatalog.INSTANCE.exerciseFor(category, code) : null;
+                        exerciseName = exercise != null ? exercise.getName() : context.getString(category.label);
                     }
 
                     tableBuilder.addRow(
                             "set_" + i,
                             Arrays.asList(
                                     new ActivitySummaryValue(i, UNIT_NONE),
-                                    new ActivitySummaryValue(category != null ? context.getString(category.label) : null, UNIT_NONE),
+                                    new ActivitySummaryValue(exerciseName, UNIT_NONE),
                                     new ActivitySummaryValue(set.getRepetitions() != null ? String.valueOf(set.getRepetitions()) : null),
                                     new ActivitySummaryValue(set.getWeight(), weightUnit),
                                     new ActivitySummaryValue(set.getDuration().longValue(), UNIT_SECONDS)
@@ -1112,7 +1156,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                 .filter(lap -> (lap.getTotalTimerTime() != null && lap.getTotalTimerTime() != 0))
                 .count() > 1;
         final boolean anySwimmingLaps = laps.stream()
-                .anyMatch(lap -> lap.getSwimStyle() != null);
+                .anyMatch(lap -> lap.getSwimStroke() != null);
 
         if (activityKind == ActivityKind.STOP_WATCH) {
             // The start value encoded in the FIT file is shifted to a later time if the stop watch was paused.
@@ -1143,9 +1187,17 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
             }
             tableBuilder.addToSummaryData(summaryData);
         } else if (anyValidLaps && diveLaps.isEmpty()) {
+            final Map<Integer, FitWorkoutStep> workoutStepsByIndex = new TreeMap<>();
+            for (final FitWorkoutStep step : workoutSteps) {
+                if (step.getMessageIndex() != null && step.getWktStepName() != null) {
+                    workoutStepsByIndex.put(step.getMessageIndex(), step);
+                }
+            }
+            final boolean hasWorkoutSteps = !workoutStepsByIndex.isEmpty();
+
             // Unfortunately our tables do not yet scroll horizontally, so can't always add all possible columns
             final List<String> header = new ArrayList<>();
-            header.add("#");
+            header.add(hasWorkoutSteps ? "workout_step" : "#");
             if (anySwimmingLaps) {
                 header.add("swimming_stroke");
                 header.add("Distance");
@@ -1184,9 +1236,15 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
                     speedUnit = UNIT_NONE;
                 }
 
-                row.add(new ActivitySummaryValue(i, UNIT_NONE));
+                if (hasWorkoutSteps) {
+                    final FitWorkoutStep step = lap.getWktStepIndex() != null
+                            ? workoutStepsByIndex.get(lap.getWktStepIndex()) : null;
+                    row.add(new ActivitySummaryValue(step != null ? step.getWktStepName() : String.valueOf(i), UNIT_NONE));
+                } else {
+                    row.add(new ActivitySummaryValue(i, UNIT_NONE));
+                }
                 if (anySwimmingLaps) {
-                    row.add(new ActivitySummaryValue(lap.getSwimStyle() != null ? context.getString(lap.getSwimStyle().label) : null, UNIT_NONE));
+                    row.add(new ActivitySummaryValue(lap.getSwimStroke() != null ? context.getString(lap.getSwimStroke().label) : null, UNIT_NONE));
                     row.add(new ActivitySummaryValue(lap.getTotalDistance(), UNIT_METERS));
                 } else {
                     row.add(new ActivitySummaryValue(lap.getTotalDistance(), UNIT_METERS));
@@ -1241,7 +1299,7 @@ public class GarminWorkoutParser implements ActivitySummaryParser {
         if (garminSport.isPresent()) {
             return garminSport.get().getActivityKind();
         } else {
-            LOG.warn("Unknown garmin sport {}/{}", sport, subsport);
+            LOG.warn("Unknown Garmin sport {}/{}", sport, subsport);
 
             final Optional<GarminSport> optGarminSportFallback = GarminSport.fromCodes(sport, 0);
             if (!optGarminSportFallback.isEmpty()) {

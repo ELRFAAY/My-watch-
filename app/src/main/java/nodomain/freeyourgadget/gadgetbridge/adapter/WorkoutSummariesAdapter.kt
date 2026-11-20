@@ -1,27 +1,41 @@
 package nodomain.freeyourgadget.gadgetbridge.adapter
 
 import android.content.Context
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.Space
 import android.widget.TextView
+import nodomain.freeyourgadget.gadgetbridge.GBApplication
+
 import nodomain.freeyourgadget.gadgetbridge.R
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.ActivityIconView
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.RowSelection
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.StatTileData
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutListViewModel
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutUploadStatus
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.addSectionDivider
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.addSectionHeader
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.addStatTileGrid
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
+import nodomain.freeyourgadget.gadgetbridge.entities.Device
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind
-import nodomain.freeyourgadget.gadgetbridge.model.ActivityListItem
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils
 import nodomain.freeyourgadget.gadgetbridge.util.FormatUtils
+import java.util.Calendar
 import java.util.Date
 import java.util.concurrent.TimeUnit
 
 class WorkoutSummariesAdapter(
     context: Context,
-    private val device: GBDevice,
     private var activityKindFilter: Int,
     private var dateFromFilter: Long,
     private var dateToFilter: Long,
@@ -31,6 +45,16 @@ class WorkoutSummariesAdapter(
 ) : AbstractActivityListingAdapter<BaseActivitySummary>(context) {
     var dashboardStats: WorkoutListViewModel.DashboardStats? = null
     var isDashboardLoading: Boolean = false
+
+    /**
+     * Upload state per summary id, for the indicator on each row. Resolved off the main thread
+     * with the summaries themselves (see [WorkoutListViewModel]), because it reads the database
+     * and stats the exported files; a summary missing from the map shows no indicator.
+     */
+    var uploadStatuses: Map<Long, WorkoutUploadStatus> = emptyMap()
+
+    /** Ids of the summaries whose Health Connect sync failed, resolved like [uploadStatuses]. */
+    var healthConnectFailures: Set<Long> = emptySet()
 
     override fun onCreateViewHolder(
         parent: ViewGroup,
@@ -44,8 +68,7 @@ class WorkoutSummariesAdapter(
 
             2 -> // item
                 ActivityItemViewHolder(
-                    device,
-                    LayoutInflater.from(context).inflate(R.layout.activity_list_item, parent, false)
+                    LayoutInflater.from(context).inflate(R.layout.item_workout_row, parent, false)
                 )
 
             else -> super.onCreateViewHolder(parent, viewType)
@@ -78,12 +101,36 @@ class WorkoutSummariesAdapter(
 
     fun getActivityKindFilter(): Int = activityKindFilter
 
-    class ActivityItemViewHolder(val device: GBDevice, itemView: View) : AbstractActivityListingViewHolder<BaseActivitySummary>(itemView) {
-        private val activityListItem = ActivityListItem(itemView)
+    private fun getGBDevice(device: Device): GBDevice {
+        return GBApplication.app().deviceManager.devices
+            .first { it.address.equals(device.identifier, ignoreCase = true) }
+    }
+
+    inner class ActivityItemViewHolder(itemView: View) : AbstractActivityListingViewHolder<BaseActivitySummary>(itemView) {
+        private val iconView: ActivityIconView = itemView.findViewById(R.id.workout_row_icon)
+        private val nameView: TextView = itemView.findViewById(R.id.workout_row_name)
+        private val subtitleView: TextView = itemView.findViewById(R.id.workout_row_subtitle)
+        private val photoView: ImageView = itemView.findViewById(R.id.workout_row_photo)
+        private val uploadView: ImageView = itemView.findViewById(R.id.workout_row_upload)
+        private val healthConnectView: ImageView = itemView.findViewById(R.id.workout_row_health_connect)
+        private val gpsView: ImageView = itemView.findViewById(R.id.workout_row_gps)
+        private val dateView: TextView = itemView.findViewById(R.id.workout_row_date)
+        private val timeView: TextView = itemView.findViewById(R.id.workout_row_time)
+        private val separatorView: View = itemView.findViewById(R.id.workout_row_separator)
+        private val selection = RowSelection(itemView, iconView)
 
         override fun fill(position: Int, summary: BaseActivitySummary, selected: Boolean) {
+            val activityKind = ActivityKind.fromCode(summary.activityKind)
+            val kindLabel = activityKind.getLabel(context)
+            val duration = DateTimeUtils.formatDurationHoursMinutes(
+                summary.endTime.time - summary.startTime.time, TimeUnit.MILLISECONDS
+            )
+            val hasName = !summary.name.isNullOrBlank()
+
+            if (summary.device == null) return
+            val device = getGBDevice(summary.device)
             val parser = device.deviceCoordinator.getActivitySummaryParser(device, itemView.context)
-            val workout = parser.parseWorkout(summary, false)
+            val workout = parser.parseWorkout(summary, false, false)
 
             val hasGps = when {
                 workout.summary.gpxTrack != null -> true
@@ -94,94 +141,142 @@ class WorkoutSummariesAdapter(
                 else -> false
             }
 
-            activityListItem.update(
-                null,
-                null,
-                ActivityKind.fromCode(summary.activityKind),
-                summary.name,
-                -1,
-                -1f,
-                -1,
-                -1f,
-                summary.endTime.time - summary.startTime.time,
-                hasGps,
-                workout.summary.headerPhoto != null,
-                summary.startTime,
-                position % 2 == 1,
-                selected
-            )
+            iconView.setImageResource(activityKind.icon)
+            // Without a custom name the kind is already the title, so don't repeat it below.
+            nameView.text = if (hasName) summary.name else kindLabel
+            subtitleView.text = if (hasName) "$kindLabel · $duration" else duration
+
+            val start = Calendar.getInstance().apply { time = summary.startTime }
+            dateView.text = DateTimeUtils.formatDateRelative(context, summary.startTime)
+            timeView.text = DateTimeUtils.formatTime(start.get(Calendar.HOUR_OF_DAY), start.get(Calendar.MINUTE))
+
+            photoView.visibility = if (workout.summary.headerPhoto != null) View.VISIBLE else View.GONE
+            gpsView.visibility = if (hasGps) View.VISIBLE else View.GONE
+
+            val uploadStatus = uploadStatuses[summary.id]
+            if (uploadStatus != null) {
+                uploadView.setImageResource(uploadStatus.iconRes)
+                uploadView.contentDescription = context.getString(uploadStatus.labelRes)
+                uploadView.visibility = View.VISIBLE
+            } else {
+                uploadView.visibility = View.GONE
+            }
+
+            healthConnectView.visibility = if (summary.id in healthConnectFailures) View.VISIBLE else View.GONE
+
+            // The last activity is followed by the end spacer, and gets no separator.
+            separatorView.visibility = if (position == itemCount - 2) View.GONE else View.VISIBLE
+
+            selection.bind(position, selected, !selectedItems.isEmpty)
         }
     }
 
     inner class DashboardViewHolder(itemView: View) : AbstractActivityListingViewHolder<BaseActivitySummary>(itemView) {
-        private val durationSumView: TextView = itemView.findViewById(R.id.summary_dashboard_layout_duration_label)
-        private val caloriesBurntSumView: TextView = itemView.findViewById(R.id.summary_dashboard_layout_calories_label)
-        private val distanceSumView: TextView = itemView.findViewById(R.id.summary_dashboard_layout_distance_label)
-        private val activeSecondsSumView: TextView =
-            itemView.findViewById(R.id.summary_dashboard_layout_active_duration_label)
-        private val timeStartView: TextView = itemView.findViewById(R.id.summary_dashboard_layout_from_label)
-        private val timeEndView: TextView = itemView.findViewById(R.id.summary_dashboard_layout_to_label)
-        private val activitiesCountView: TextView = itemView.findViewById(R.id.summary_dashboard_layout_count_label)
-        private val activityKindView: TextView = itemView.findViewById(R.id.summary_dashboard_layout_activity_label)
-        private val activityIconView: ImageView = itemView.findViewById(R.id.summary_dashboard_layout_activity_icon)
-        private val activityIconBigView: ImageView =
-            itemView.findViewById(R.id.summary_dashboard_layout_big_activity_icon)
         private val loadingSpinner: ProgressBar = itemView.findViewById(R.id.summary_dashboard_layout_loading)
-        private val contentLayout: View = itemView.findViewById(R.id.summary_dashboard_layout_content)
+        private val contentLayout: LinearLayout = itemView.findViewById(R.id.summary_dashboard_layout_content)
 
         override fun fill(position: Int, summary: BaseActivitySummary, selected: Boolean) {
-            loadingSpinner.visibility = if (isDashboardLoading) View.VISIBLE else View.INVISIBLE
-            contentLayout.visibility = if (!isDashboardLoading) View.VISIBLE else View.INVISIBLE
+            loadingSpinner.visibility = if (isDashboardLoading) View.VISIBLE else View.GONE
+            setPlaceholderEffect(isDashboardLoading)
 
-            if (isDashboardLoading || dashboardStats == null) {
-                return
+            val stats = dashboardStats ?: if (isDashboardLoading) placeholderStats() else null
+            if (stats != null) {
+                bindStats(stats)
             }
+        }
 
-            val stats = dashboardStats!!
-            val activitiesCount = itemCount - 2 // remove dashboard and end spacer
+        private fun setPlaceholderEffect(loading: Boolean) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val radius = 8 * context.resources.displayMetrics.density
+                contentLayout.setRenderEffect(
+                    if (loading) RenderEffect.createBlurEffect(radius, radius, Shader.TileMode.DECAL) else null
+                )
+            } else {
+                contentLayout.alpha = if (loading) 0.35f else 1f
+            }
+        }
 
-            durationSumView.text = DateTimeUtils.formatDurationHoursMinutes(stats.durationSum, TimeUnit.MILLISECONDS)
-            caloriesBurntSumView.text =
-                String.format("%s %s", stats.caloriesBurntSum.toLong(), context.getString(R.string.calories_unit))
-            distanceSumView.text = FormatUtils.getFormattedDistanceLabel(stats.distanceSum)
-            activeSecondsSumView.text =
-                DateTimeUtils.formatDurationHoursMinutes(stats.activeSecondsSum, TimeUnit.SECONDS)
-            activitiesCountView.text = activitiesCount.toString()
+        private fun placeholderStats(): WorkoutListViewModel.DashboardStats {
+            val now = System.currentTimeMillis()
+            return WorkoutListViewModel.DashboardStats(
+                durationSum = TimeUnit.HOURS.toMillis(6),
+                caloriesBurntSum = 1234.0,
+                distanceSum = 12300.0,
+                activeSecondsSum = TimeUnit.MINUTES.toSeconds(330),
+                firstItemDate = now,
+                lastItemDate = now,
+                activityIcon = 0
+            )
+        }
 
-            activityKindView.text = when {
-                activityKindFilter != 0 -> {
-                    val activityKind = ActivityKind.fromCode(activityKindFilter)
-                    activityIconView.setImageResource(activityKind.icon)
-                    activityIconBigView.setImageResource(activityKind.icon)
-                    activityKind.getLabel(context)
-                }
+        private fun bindStats(stats: WorkoutListViewModel.DashboardStats) {
+            val activitiesCount = (itemCount - 2).coerceAtLeast(0) // remove dashboard and end spacer
 
-                stats.activityIcon != 0 -> {
-                    val activityKind = ActivityKind.fromCode(stats.activityIcon)
-                    activityIconView.setImageResource(activityKind.icon)
-                    activityIconBigView.setImageResource(activityKind.icon)
-                    context.getString(R.string.activity_summaries_all_activities)
-                }
+            contentLayout.removeAllViews()
 
-                else -> {
-                    activityIconView.setImageResource(R.drawable.ic_activity_unknown_small)
-                    activityIconBigView.setImageResource(R.drawable.ic_activity_unknown_small)
-                    context.getString(R.string.activity_summaries_all_activities)
-                }
+            val title = if (activityKindFilter != 0) {
+                ActivityKind.fromCode(activityKindFilter).getLabel(context)
+            } else {
+                context.getString(R.string.activity_summaries_all_activities)
             }
 
             // start and end are inverted when filter not applied, because items are sorted the other way
-            timeStartView.text = if (dateFromFilter != 0L) {
+            val timeStart = if (dateFromFilter != 0L) {
                 DateTimeUtils.formatDate(Date(dateFromFilter))
             } else {
                 DateTimeUtils.formatDate(Date(stats.lastItemDate))
             }
-
-            timeEndView.text = if (dateToFilter != 0L) {
+            val timeEnd = if (dateToFilter != 0L) {
                 DateTimeUtils.formatDate(Date(dateToFilter))
             } else {
                 DateTimeUtils.formatDate(Date(stats.firstItemDate))
             }
+            val meta = context.getString(
+                R.string.workout_list_meta,
+                timeStart,
+                timeEnd,
+                context.resources.getQuantityString(R.plurals.workout_list_activity_count, activitiesCount, activitiesCount)
+            )
+            addSectionHeader(contentLayout, context, title, showDivider = false, meta = meta)
+
+            val totals = mutableListOf(
+                StatTileData(
+                    FormatUtils.getFormattedDistanceLabel(stats.distanceSum),
+                    context.getString(R.string.distance),
+                    icon = R.drawable.ic_distance
+                ),
+                StatTileData(
+                    String.format("%s %s", stats.caloriesBurntSum.toLong(), context.getString(R.string.calories_unit)),
+                    context.getString(R.string.caloriesBurnt),
+                    icon = R.drawable.ic_calories
+                ),
+                StatTileData(
+                    DateTimeUtils.formatDurationHoursMinutes(stats.activeSecondsSum, TimeUnit.SECONDS),
+                    context.getString(R.string.activity_list_summary_active_time),
+                    icon = R.drawable.ic_timer
+                ),
+            )
+            // A zero total duration means the summaries carry no usable start/end, so the tile
+            // would only show a misleading "0"; the grid pads the odd tile out to half width.
+            if (stats.durationSum > 0) {
+                totals.add(
+                    StatTileData(
+                        DateTimeUtils.formatDurationHoursMinutes(stats.durationSum, TimeUnit.MILLISECONDS),
+                        context.getString(R.string.activity_detail_duration_label),
+                        icon = R.drawable.ic_hourglass_empty
+                    )
+                )
+            }
+            addStatTileGrid(contentLayout, context, totals, horizontalMarginDp = 16)
+
+            // Gap, then a rule, between the totals and the list of activities.
+            contentLayout.addView(Space(context).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (16 * context.resources.displayMetrics.density).toInt()
+                )
+            })
+            addSectionDivider(contentLayout, context)
         }
     }
 }

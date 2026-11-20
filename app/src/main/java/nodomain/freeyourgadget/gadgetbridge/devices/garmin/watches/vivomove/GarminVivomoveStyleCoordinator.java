@@ -28,4 +28,14 @@ public class GarminVivomoveStyleCoordinator extends GarminWatchCoordinator {
     public boolean supportsVO2MultiSport(@NonNull final GBDevice device) {
         return false;
     }
+
+    @Override
+    public boolean supportsRacePrediction(@NonNull final GBDevice device) {
+        return false;
+    }
+
+    @Override
+    public boolean supportsTrainingStatus(@NonNull final GBDevice device) {
+        return false;
+    }
 }

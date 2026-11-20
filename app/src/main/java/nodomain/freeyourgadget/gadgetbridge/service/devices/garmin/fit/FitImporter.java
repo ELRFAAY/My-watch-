@@ -44,6 +44,7 @@ import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.devices.BaseActivitySummaryProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.BatteryLevelProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GarminBodyEnergySampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.GarminSolarChargeSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GarminHeartRateRestingSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GarminHrvSummarySampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.GarminHrvValueSampleProvider;
@@ -62,12 +63,18 @@ import nodomain.freeyourgadget.gadgetbridge.devices.GenericTrainingLoadChronicSa
 import nodomain.freeyourgadget.gadgetbridge.devices.PersistenceProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminActivitySampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminEventSampleProvider;
+import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminPreferences;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminWorkoutParser;
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.BatteryLevel;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
 import nodomain.freeyourgadget.gadgetbridge.entities.GarminActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GarminBodyEnergySample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GarminEcgDataSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GarminEcgDataSampleDao;
+import nodomain.freeyourgadget.gadgetbridge.entities.GarminEcgSummarySample;
+import nodomain.freeyourgadget.gadgetbridge.entities.GarminEcgSummarySampleDao;
+import nodomain.freeyourgadget.gadgetbridge.entities.GarminSolarChargeSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GarminEventSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GarminHeartRateRestingSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.GarminHrvSummarySample;
@@ -94,35 +101,46 @@ import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack;
 import nodomain.freeyourgadget.gadgetbridge.model.FitActivityTrackProvider;
 import nodomain.freeyourgadget.gadgetbridge.model.MetricSample;
 import nodomain.freeyourgadget.gadgetbridge.model.Spo2Sample;
+import nodomain.freeyourgadget.gadgetbridge.model.TrainingStatus;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.FileType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.GarminUtils;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.Side;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.HrvStatus;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.SleepStage;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.SleepLevel;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.exception.FitParseException;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitDeviceStatus;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitBattery;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitDiveReadiness;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitEcgRawSample;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitEcgSmoothSample;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitEcgSummary;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitEnduranceScore;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitEvent;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitFunctionalMetrics;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitHillScore;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitHrvSummary;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitHrvStatusSummary;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitHrvValue;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitLoadHistory;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitMaxMetData;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitMetricRecovery;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitMonitoring;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitMonitoringHrData;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitMonitoringInfo;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitNap;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitNapEvent;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitPad;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitPhysiologicalMetrics;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitRacePrediction;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitRecord;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitRespirationRate;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSession;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSleepAssessment;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSleepDataInfo;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSleepDataRaw;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSleepLevel;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSleepRestlessMoments;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSleepStage;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSleepStats;
-import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSpo2;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSpo2Data;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSport;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitSolarCharge;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitStressLevel;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitTimeInZone;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitTrainingLoad;
@@ -133,6 +151,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 public class FitImporter {
     private static final Logger LOG = LoggerFactory.getLogger(FitImporter.class);
+    private static final int ECG_SUMMARY_CATEGORIZATION_FIELD = 1;
     private static final SimpleDateFormat SDF = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT);
 
     private final Context context;
@@ -141,6 +160,7 @@ public class FitImporter {
     private final SortedMap<Long, List<FitMonitoring>> activitySamplesPerTimestamp = new TreeMap<>();
     private final List<GarminStressSample> stressSamples = new ArrayList<>();
     private final List<GarminBodyEnergySample> bodyEnergySamples = new ArrayList<>();
+    private final List<GarminSolarChargeSample> solarChargeSamples = new ArrayList<>();
     private final List<GarminSpo2Sample> spo2samples = new ArrayList<>();
     private final List<GarminRespiratoryRateSample> respiratoryRateSamples = new ArrayList<>();
     private final List<GarminHeartRateRestingSample> restingHrSamples = new ArrayList<>();
@@ -156,26 +176,30 @@ public class FitImporter {
     private final Map<Integer, Integer> unknownRecords = new HashMap<>();
     @Nullable
     private FitSleepDataInfo fitSleepDataInfo = null;
-    private final List<FitSleepDataRaw> fitSleepDataRawSamples = new ArrayList<>();
+    private RawSleepStream rawSleepStream = new RawSleepStream();
     private final List<GarminSleepRestlessMomentsSample> sleepRestlessMomentsSamples = new ArrayList<>();
     private final List<BatteryLevel> batterySamples = new ArrayList<>();
     @Nullable
     private FitFileId fileId = null;
     private final List<GenericMetricSample> genericMetricSamples = new ArrayList<>();
+    @Nullable
+    private FitEcgSummary ecgSummary = null;
+    private final List<Float> ecgSmoothSamples = new ArrayList<>();
+    private boolean reportsTrainingStatus;
 
     private final GarminWorkoutParser workoutParser;
 
     public FitImporter(final Context context, final GBDevice gbDevice) {
         this.context = context;
         this.gbDevice = gbDevice;
-        this.workoutParser = new GarminWorkoutParser(context);
+        this.workoutParser = new GarminWorkoutParser(context, gbDevice);
     }
 
     /**
      * @noinspection StatementWithEmptyBody
      */
     public void importFile(@NonNull final File file, final boolean isReprocessing) throws IOException, FitParseException {
-        LOG.debug("Parsing {}", file.getAbsolutePath());
+        LOG.debug("Importing {}", file.getAbsolutePath());
 
         reset();
 
@@ -217,6 +241,8 @@ public class FitImporter {
                     sample.setEnergy(energy);
                     bodyEnergySamples.add(sample);
                 }
+            } else if (record instanceof FitSolarCharge solarChargeRecord) {
+                addSolarChargeSample(ts, solarChargeRecord.getPercent(), solarChargeRecord.getGain(), solarChargeSamples);
             } else if (record instanceof FitSleepDataInfo newFitSleepDataInfo) {
                 LOG.debug("Sleep Data Info: {}", newFitSleepDataInfo);
                 if (fitSleepDataInfo != null) {
@@ -224,9 +250,10 @@ public class FitImporter {
                     LOG.warn("Already had sleep data info: {}", fitSleepDataInfo);
                 }
                 fitSleepDataInfo = newFitSleepDataInfo;
+                rawSleepStream.onInfo(ts, newFitSleepDataInfo.getSampleLength());
             } else if (record instanceof FitSleepDataRaw fitSleepDataRaw) {
                 //LOG.debug("Sleep Data Raw: {}", fitSleepDataRaw);
-                fitSleepDataRawSamples.add(fitSleepDataRaw);
+                rawSleepStream.onRaw(fitSleepDataRaw.getHeartRate(), fitSleepDataRaw.getMovement());
             } else if (record instanceof FitSleepRestlessMoments fitSleepRestlessMoments) {
                 //LOG.debug("Sleep Restless Moments: {}", fitSleepRestlessMoments);
                 if (fitSleepRestlessMoments.getRestlessMomentsCount() != null) {
@@ -235,34 +262,48 @@ public class FitImporter {
                     sample.setCount(fitSleepRestlessMoments.getRestlessMomentsCount());
                     sleepRestlessMomentsSamples.add(sample);
                 }
-            } else if (record instanceof FitSleepStats fitSleepStats) {
-                final Integer score = fitSleepStats.getOverallSleepScore();
+            } else if (record instanceof FitSleepAssessment fitSleepAssessment) {
+                final Integer score = fitSleepAssessment.getOverallSleepScore();
                 if (score == null) {
                     continue;
                 }
-                LOG.trace("Sleep stats at {}: {}", ts, fitSleepStats);
+                LOG.trace("Sleep stats at {}: {}", ts, fitSleepAssessment);
                 final GarminSleepStatsSample sample = new GarminSleepStatsSample();
                 sample.setTimestamp(ts * 1000L);
                 sample.setSleepScore(score);
+                sample.setAverageStressDuringSleep(fitSleepAssessment.getAverageStressDuringSleep());
+                sample.setAwakeTimeScore(fitSleepAssessment.getAwakeTimeScore());
+                sample.setAwakeningsCount(fitSleepAssessment.getAwakeningsCount());
+                sample.setAwakeningsCountScore(fitSleepAssessment.getAwakeningsCountScore());
+                sample.setCombinedAwakeScore(fitSleepAssessment.getCombinedAwakeScore());
+                sample.setDeepSleepScore(fitSleepAssessment.getDeepSleepScore());
+                sample.setInterruptionsScore(fitSleepAssessment.getInterruptionsScore());
+                sample.setLightSleepScore(fitSleepAssessment.getLightSleepScore());
+                sample.setRemSleepScore(fitSleepAssessment.getRemSleepScore());
+                sample.setSleepDurationScore(fitSleepAssessment.getSleepDurationScore());
+                sample.setSleepQualityScore(fitSleepAssessment.getSleepQualityScore());
+                sample.setSleepRecoveryScore(fitSleepAssessment.getSleepRecoveryScore());
+                sample.setSleepRestlessnessScore(fitSleepAssessment.getSleepRestlessnessScore());
                 sleepStatsSamples.add(sample);
-            } else if (record instanceof FitSleepStage fitSleepStage) {
-                final SleepStage stage = fitSleepStage.getSleepStage();
+            } else if (record instanceof FitSleepLevel fitSleepLevel) {
+                final SleepLevel stage = fitSleepLevel.getSleepLevel();
                 if (stage == null) {
                     continue;
                 }
-                LOG.trace("Sleep stage at {}: {}", ts, fitSleepStage);
+                LOG.trace("Sleep stage at {}: {}", ts, fitSleepLevel);
                 final GarminSleepStageSample sample = new GarminSleepStageSample();
                 sample.setTimestamp(ts * 1000L);
                 sample.setStage(stage.num);
                 sleepStageSamples.add(sample);
-            } else if (record instanceof FitNap nap) {
-                if (nap.getStartTimestamp() == null || nap.getEndTimestamp() == null) {
+                rawSleepStream.onLevel(ts, stage.num);
+            } else if (record instanceof FitNapEvent nap) {
+                if (nap.getStartTime() == null || nap.getEndTime() == null) {
                     continue;
                 }
-                LOG.trace("Nap at {}: from {} to {}", ts, nap.getStartTimestamp(), nap.getEndTimestamp());
+                LOG.trace("Nap at {}: from {} to {}", ts, nap.getStartTime(), nap.getEndTime());
                 final GarminNapSample sample = new GarminNapSample();
-                sample.setTimestamp(nap.getStartTimestamp() * 1000L);
-                sample.setEndTimestamp(nap.getEndTimestamp() * 1000L);
+                sample.setTimestamp(nap.getStartTime() * 1000L);
+                sample.setEndTimestamp(nap.getEndTime() * 1000L);
                 napSamples.add(sample);
             } else if (record instanceof FitMonitoring monitoringRecord) {
                 final Long currentMonitoringTimestamp = monitoringRecord.computeTimestamp(lastMonitoringTimestamp);
@@ -276,7 +317,9 @@ public class FitImporter {
                 }
                 Objects.requireNonNull(activitySamplesPerTimestamp.get(currentMonitoringTimestamp)).add(monitoringRecord);
                 lastMonitoringTimestamp = currentMonitoringTimestamp;
-            } else if (record instanceof FitSpo2 fitSpo2) {
+                addMetric(currentMonitoringTimestamp, monitoringRecord.getTotalAscent(), MetricSample.Metric.DAILY_TOTAL_ASCENT);
+                addMetric(currentMonitoringTimestamp, monitoringRecord.getTotalDescent(), MetricSample.Metric.DAILY_TOTAL_DESCENT);
+            } else if (record instanceof FitSpo2Data fitSpo2) {
                 final Integer spo2 = fitSpo2.getReadingSpo2();
                 if (spo2 == null || spo2 <= 0) {
                     continue;
@@ -340,7 +383,7 @@ public class FitImporter {
                 // handled in workout parser
             } else if (record instanceof FitUserProfile) {
                 // handled in workout parser
-            } else if (record instanceof FitHrvSummary hrvSummary) {
+            } else if (record instanceof FitHrvStatusSummary hrvSummary) {
                 LOG.trace("HRV summary at {}: {}", ts, hrvSummary);
                 final GarminHrvSummarySample sample = new GarminHrvSummarySample();
                 sample.setTimestamp(ts * 1000L);
@@ -400,6 +443,12 @@ public class FitImporter {
                     sample.setValue(trainingLoad.getTrainingLoadChronic());
                     trainingLoadChronicSamples.add(sample);
                 }
+            } else if (record instanceof FitRacePrediction racePrediction) {
+                LOG.trace("Race prediction at {}: {}", ts, racePrediction);
+                addMetric(ts, racePrediction.getTime5k(), MetricSample.Metric.GENERIC_RACE_PREDICTOR_5K);
+                addMetric(ts, racePrediction.getTime10k(), MetricSample.Metric.GENERIC_RACE_PREDICTOR_10K);
+                addMetric(ts, racePrediction.getTimeHalfMarathon(), MetricSample.Metric.GENERIC_RACE_PREDICTOR_HALF_MARATHON);
+                addMetric(ts, racePrediction.getTimeFullMarathon(), MetricSample.Metric.GENERIC_RACE_PREDICTOR_FULL_MARATHON);
             } else if (record instanceof FitMonitoringHrData monitoringHrData) {
                 if (monitoringHrData.getRestingHeartRate() == null && monitoringHrData.getCurrentDayRestingHeartRate() == null) {
                     LOG.warn("Resting HR at {} is null", ts);
@@ -415,108 +464,72 @@ public class FitImporter {
                     sample.setHeartRate(monitoringHrData.getRestingHeartRate());
                 }
                 restingHrSamples.add(sample);
-            } else if (record instanceof FitDeviceStatus deviceStatus) {
-                Integer level = deviceStatus.getBatteryLevel();
-                if (ts != null && level != null) {
+            } else if (record instanceof FitBattery fitBattery) {
+                Integer remainingCapacity = fitBattery.getCapacity();
+                if (ts != null && remainingCapacity != null) {
                     BatteryLevel batteryLevel = new BatteryLevel();
                     batteryLevel.setTimestamp(ts.intValue());
                     batteryLevel.setBatteryIndex(0);
-                    batteryLevel.setLevel(level);
+                    batteryLevel.setLevel(remainingCapacity);
                     batterySamples.add(batteryLevel);
                 }
             } else if (record instanceof FitHillScore fitHillScore) {
-                final Integer rawLevel = fitHillScore.getLevel();
-                final Long level = (rawLevel == null) ? null : rawLevel.longValue();
-
-                final Integer rawEndurance = fitHillScore.getHillEndurance();
-                final double endurance = (rawEndurance == null) ? Double.NaN : rawEndurance.doubleValue();
-                if (endurance > 0.0) {
-                    final GenericMetricSample sample = new GenericMetricSample();
-                    sample.setTimestamp(ts * 1000L);
-                    sample.setMetric(MetricSample.Metric.GARMIN_HILL_ENDURANCE, endurance, level);
-                    genericMetricSamples.add(sample);
-                }
-
-                final Integer rawScore = fitHillScore.getHillScore();
-                final double score = (rawScore == null) ? Double.NaN : rawScore.doubleValue();
-                if (score > 0.0) {
-                    final GenericMetricSample sample = new GenericMetricSample();
-                    sample.setTimestamp(ts * 1000L);
-                    sample.setMetric(MetricSample.Metric.GARMIN_HILL_SCORE, score, level);
-                    genericMetricSamples.add(sample);
-                }
-
-                final Integer rawStrength = fitHillScore.getHillStrength();
-                final double strength = (rawStrength == null) ? Double.NaN : rawStrength.doubleValue();
-                if (strength > 0.0) {
-                    final GenericMetricSample sample = new GenericMetricSample();
-                    sample.setTimestamp(ts * 1000L);
-                    sample.setMetric(MetricSample.Metric.GARMIN_HILL_STRENGTH, strength, level);
-                    genericMetricSamples.add(sample);
-                }
+                final Integer hillEndurance = fitHillScore.getHillEndurance();
+                final Integer hillScore = fitHillScore.getHillScore();
+                final Integer hillStrength = fitHillScore.getHillStrength();
+                final Integer level = fitHillScore.getLevel();
+                addMetric(ts, hillEndurance, MetricSample.Metric.GARMIN_HILL_ENDURANCE, level);
+                addMetric(ts, hillScore, MetricSample.Metric.GARMIN_HILL_SCORE, level);
+                addMetric(ts, hillStrength, MetricSample.Metric.GARMIN_HILL_STRENGTH, level);
             } else if (record instanceof FitTrainingReadiness fitTrainingReadiness) {
-                final Integer rawReadiness = fitTrainingReadiness.getTrainingReadiness();
-                final Integer rawLevel = fitTrainingReadiness.getLevel();
-
-                final Double readiness = (rawReadiness == null) ? null : rawReadiness.doubleValue();
-                final Long level = (rawLevel == null) ? null : rawLevel.longValue();
-
-                if ((level != null && level > 0) || (readiness != null && readiness > 0)) {
+                final Integer trainingReadiness = fitTrainingReadiness.getTrainingReadiness();
+                final Integer level = fitTrainingReadiness.getLevel();
+                addMetric(ts, trainingReadiness, MetricSample.Metric.GARMIN_TRAINING_READINESS, level);
+            } else if (record instanceof FitMetricRecovery fitMetricRecovery) {
+                final Integer recoveryMinutes = fitMetricRecovery.getRecoveryMinutes();
+                // Unlike most GenericMetricSample sources here, 0 is a real, common, confirmed
+                // reading for this metric ("fully recovered"), not an absence-of-data sentinel.
+                if (recoveryMinutes != null && recoveryMinutes >= 0) {
                     final GenericMetricSample sample = new GenericMetricSample();
                     sample.setTimestamp(ts * 1000L);
-                    sample.setMetric(MetricSample.Metric.GARMIN_TRAINING_READINESS, readiness, level);
+                    sample.setMetric(MetricSample.Metric.GARMIN_RECOVERY_TIME, recoveryMinutes);
                     genericMetricSamples.add(sample);
                 }
             } else if (record instanceof FitEnduranceScore fitEnduranceScore) {
-                final Integer rawScore = fitEnduranceScore.getEnduranceScore();
-                final Integer rawLevel = fitEnduranceScore.getLevel();
-
-                final Double score = (rawScore == null) ? null : rawScore.doubleValue();
-                final Long level = (rawLevel == null) ? null : rawLevel.longValue();
-
-                if ((level != null && level > 0) || (score != null && score > 0)) {
-                    final GenericMetricSample sample = new GenericMetricSample();
-                    sample.setTimestamp(ts * 1000L);
-                    sample.setMetric(MetricSample.Metric.GARMIN_ENDURANCE_SCORE, score, level);
-                    genericMetricSamples.add(sample);
-                }
+                final Integer enduranceScore = fitEnduranceScore.getEnduranceScore();
+                final Integer level = fitEnduranceScore.getLevel();
+                addMetric(ts, enduranceScore, MetricSample.Metric.GARMIN_ENDURANCE_SCORE, level);
             } else if (record instanceof FitFunctionalMetrics fitFunctionalMetrics) {
-                final Integer rawFtp = fitFunctionalMetrics.getFunctionalThresholdPower();
-                if (rawFtp != null && rawFtp > 0) {
-                    final Double ftp = rawFtp.doubleValue();
-                    final Integer rawHr = fitFunctionalMetrics.getCyclingLactaceThresholdHr();
-                    final Long hr = (rawHr == null) ? null : rawHr.longValue();
+                final Integer cyclingLactateThresholdHr = fitFunctionalMetrics.getCyclingLactateThresholdHr();
+                final Integer functionalThresholdPower = fitFunctionalMetrics.getFunctionalThresholdPower();
+                addMetric(ts, functionalThresholdPower, MetricSample.Metric.GARMIN_FUNCTIONAL_THRESHOLD_POWER, cyclingLactateThresholdHr);
 
-                    final GenericMetricSample sample = new GenericMetricSample();
-                    sample.setTimestamp(ts * 1000L);
-                    sample.setMetric(MetricSample.Metric.GARMIN_FUNCTIONAL_THRESHOLD_POWER, ftp, hr);
-                    genericMetricSamples.add(sample);
-                }
-
-                final Integer rawLtp = fitFunctionalMetrics.getRunningLactateThresholdPower();
-                if (rawLtp != null && rawLtp > 0) {
-                    final Double ltp = rawLtp.doubleValue();
-                    final Integer rawHr = fitFunctionalMetrics.getRunningLactateThresholdHr();
-                    final Long hr = (rawHr == null) ? null : rawHr.longValue();
-
-                    final GenericMetricSample sample = new GenericMetricSample();
-                    sample.setTimestamp(ts * 1000L);
-                    sample.setMetric(MetricSample.Metric.GARMIN_RUNNING_LACTATE_THRESHOLD_POWER, ltp, hr);
-                    genericMetricSamples.add(sample);
-                }
+                final Integer runningLactateThresholdHr = fitFunctionalMetrics.getRunningLactateThresholdHr();
+                final Integer runningLactateThresholdPower = fitFunctionalMetrics.getRunningLactateThresholdPower();
+                addMetric(ts, runningLactateThresholdPower, MetricSample.Metric.GARMIN_RUNNING_LACTATE_THRESHOLD_POWER, runningLactateThresholdHr);
             } else if (record instanceof FitMaxMetData fitMaxMetData) {
-                final Float rawVo2Max = fitMaxMetData.getVo2Max();
-                final Integer rawMaxMetCategory = fitMaxMetData.getMaxMetCategory();
-
-                final Double vo2Max = (rawVo2Max == null) ? null : rawVo2Max.doubleValue();
-                final Long maxMetCategory = (rawMaxMetCategory == null) ? null : rawMaxMetCategory.longValue();
-
-                if ((vo2Max != null && vo2Max > 0) || (maxMetCategory != null && maxMetCategory > 0)) {
-                    final GenericMetricSample sample = new GenericMetricSample();
-                    sample.setTimestamp(ts * 1000L);
-                    sample.setMetric(MetricSample.Metric.GARMIN_MET_MAX_VO2, vo2Max, maxMetCategory);
-                    genericMetricSamples.add(sample);
+                final Float vo2Max = fitMaxMetData.getVo2Max();
+                final Integer maxMetCategory = fitMaxMetData.getMaxMetCategory();
+                addMetric(ts, vo2Max, MetricSample.Metric.GARMIN_MET_MAX_VO2, maxMetCategory);
+            } else if (record instanceof FitLoadHistory fitLoadHistory) {
+                final Integer trainingStatus = fitLoadHistory.getTrainingStatus();
+                final boolean pausable = trainingStatus == null && fitLoadHistory.getFieldByNumber(9) != null && reportsTrainingStatus();
+                addTrainingStatusSample(ts, trainingStatus, pausable, genericMetricSamples);
+            } else if (record instanceof FitDiveReadiness fitDiveReadiness) {
+                final Integer diveReadiness = fitDiveReadiness.getDiveReadiness();
+                addMetric(ts, diveReadiness, MetricSample.Metric.GARMIN_DIVE_READINESS);
+            } else if (record instanceof FitEcgSummary newEcgSummary) {
+                LOG.debug("ECG summary: {}", newEcgSummary);
+                ecgSummary = newEcgSummary;
+            } else if (record instanceof FitEcgSmoothSample ecgSmoothSample) {
+                final Float value = ecgSmoothSample.getValue();
+                if (value != null) {
+                    ecgSmoothSamples.add(value);
                 }
+            } else if (record instanceof FitEcgRawSample) {
+                // nothing to do - we only use the smooth samples
+            } else if (record instanceof FitPad) {
+                // nothing to do - this is just a spacer
             } else {
                 LOG.trace("Unknown record: {}", record);
 
@@ -539,7 +552,7 @@ public class FitImporter {
             return;
         }
 
-        // If the file is not yet on the export directory (eg. we're importing from phone storage), copy it
+        // If the file is not yet on the export directory (e.g. we're importing from phone storage), copy it
         File finalExportFile = file;
         try {
             final File exportDirectory = gbDevice.getDeviceCoordinator().getWritableExportDirectory(gbDevice, true);
@@ -569,29 +582,19 @@ public class FitImporter {
         try (DBHandler handler = GBApplication.acquireDB()) {
             final DaoSession session = handler.getDaoSession();
 
+            // specific rules
             switch (fileId.getType()) {
                 case ACTIVITY:
                     persistWorkout(finalExportFile, session, isReprocessing, fitFile);
                     break;
                 case MONITOR:
                     persistActivitySamples(session);
-                    persistAbstractSamples(spo2samples, new GarminSpo2SampleProvider(gbDevice, session));
-                    persistAbstractSamples(respiratoryRateSamples, new GarminRespiratoryRateSampleProvider(gbDevice, session));
-                    persistAbstractSamples(restingHrSamples, new GarminHeartRateRestingSampleProvider(gbDevice, session));
-                    persistAbstractSamples(stressSamples, new GarminStressSampleProvider(gbDevice, session));
-                    persistAbstractSamples(bodyEnergySamples, new GarminBodyEnergySampleProvider(gbDevice, session));
-                    persistAbstractSamples(restingMetabolicRateSamples, new GarminRestingMetabolicRateSampleProvider(gbDevice, session));
                     break;
                 case METRICS:
-                    persistAbstractSamples(trainingLoadAcuteSamples, new GenericTrainingLoadAcuteSampleProvider(gbDevice, session));
-                    persistAbstractSamples(trainingLoadChronicSamples, new GenericTrainingLoadChronicSampleProvider(gbDevice, session));
+                    break;
+                case DEVICE_58:
                     break;
                 case SLEEP:
-                    persistAbstractSamples(events, new GarminEventSampleProvider(gbDevice, session));
-                    persistAbstractSamples(sleepStatsSamples, new GarminSleepStatsSampleProvider(gbDevice, session));
-                    persistAbstractSamples(napSamples, new GarminNapSampleProvider(gbDevice, session));
-                    persistAbstractSamples(sleepRestlessMomentsSamples, new GarminSleepRestlessMomentsSampleProvider(gbDevice, session));
-
                     // We may have samples, but not sleep samples - #4048
                     // 0 unmeasurable, 1 awake
                     final boolean anySleepSample = sleepStageSamples.stream()
@@ -603,31 +606,165 @@ public class FitImporter {
                     processRawSleepSamples(session);
                     break;
                 case HRV_STATUS:
-                    persistAbstractSamples(hrvSummarySamples, new GarminHrvSummarySampleProvider(gbDevice, session));
-                    persistAbstractSamples(hrvValueSamples, new GarminHrvValueSampleProvider(gbDevice, session));
+                    break;
+                case ECG:
+                    persistEcg(session);
                     break;
                 default:
-                    LOG.warn("Unable to handle fit file of type {}", fileId.getType());
+                    LOG.warn("No specific rules for FIT files of type {}", fileId.getType());
             }
-        } catch (final Exception e) {
-            GB.toast(context, "Error saving specific samples", Toast.LENGTH_LONG, GB.ERROR, e);
-        }
 
-        // these samples can occur in multiple FIT file types
-        try (DBHandler handler = GBApplication.acquireDB()) {
-            final DaoSession session = handler.getDaoSession();
-            final long deviceId = DBHelper.getDevice(gbDevice, session).getId();
-            final long userId = DBHelper.getUser(session).getId();
+            // some of these samples can occur in multiple FIT file types
             persistAbstractSamples(batterySamples, new BatteryLevelProvider(gbDevice, session));
+            persistAbstractSamples(bodyEnergySamples, new GarminBodyEnergySampleProvider(gbDevice, session));
+            persistAbstractSamples(events, new GarminEventSampleProvider(gbDevice, session));
+            persistAbstractSamples(hrvSummarySamples, new GarminHrvSummarySampleProvider(gbDevice, session));
+            persistAbstractSamples(hrvValueSamples, new GarminHrvValueSampleProvider(gbDevice, session));
+            persistAbstractSamples(napSamples, new GarminNapSampleProvider(gbDevice, session));
+            persistAbstractSamples(respiratoryRateSamples, new GarminRespiratoryRateSampleProvider(gbDevice, session));
+            persistAbstractSamples(restingHrSamples, new GarminHeartRateRestingSampleProvider(gbDevice, session));
+            persistAbstractSamples(restingMetabolicRateSamples, new GarminRestingMetabolicRateSampleProvider(gbDevice, session));
+            persistAbstractSamples(sleepRestlessMomentsSamples, new GarminSleepRestlessMomentsSampleProvider(gbDevice, session));
+            persistAbstractSamples(sleepStatsSamples, new GarminSleepStatsSampleProvider(gbDevice, session));
+            persistAbstractSamples(solarChargeSamples, new GarminSolarChargeSampleProvider(gbDevice, session));
+            persistAbstractSamples(spo2samples, new GarminSpo2SampleProvider(gbDevice, session));
+            persistAbstractSamples(stressSamples, new GarminStressSampleProvider(gbDevice, session));
+            persistAbstractSamples(trainingLoadAcuteSamples, new GenericTrainingLoadAcuteSampleProvider(gbDevice, session));
+            persistAbstractSamples(trainingLoadChronicSamples, new GenericTrainingLoadChronicSampleProvider(gbDevice, session));
             persistMetricSamples(session);
         } catch (final Exception e) {
-            GB.toast(context, "Error saving generic samples", Toast.LENGTH_LONG, GB.ERROR, e);
+            GB.toast(context, "Error saving FIT samples", Toast.LENGTH_LONG, GB.ERROR, e);
         }
 
         for (final Map.Entry<Integer, Integer> e : unknownRecords.entrySet()) {
             final String NativeMessageNumber = FitDebug.mesgNumLookup(e.getKey());
-            LOG.warn("Unknown record of native number {} seen {} times", NativeMessageNumber, e.getValue());
+            if (NativeMessageNumber.contains("_")) {
+                LOG.info("Unhandled FIT record of native number {} seen {} times", NativeMessageNumber, e.getValue());
+            } else {
+                LOG.warn("Unknown FIT record of native number {} seen {} times", NativeMessageNumber, e.getValue());
+            }
         }
+    }
+
+    private void persistEcg(final DaoSession session) {
+        if (ecgSummary == null) {
+            LOG.warn("ECG file has no summary");
+            return;
+        } else if (ecgSmoothSamples.isEmpty()) {
+            LOG.warn("ECG file has no samples");
+            return;
+        }
+
+        final Long startSeconds = ecgSummary.getEcgTimestamp();
+        final Float sampleRate = ecgSummary.getSmoothSampleRate();
+        if (startSeconds == null) {
+            LOG.warn("ECG summary has no timestamp: {}", ecgSummary);
+            return;
+        }
+        if (sampleRate == null || sampleRate <= 0) {
+            LOG.warn("ECG summary has no sample rate: {}", ecgSummary);
+            return;
+        }
+
+        final long deviceId = DBHelper.getDevice(gbDevice, session).getId();
+        final long start = startSeconds * 1000L;
+        final Float averageHeartRate = ecgSummary.getAverageHeartRate();
+        final Object categorization = ecgSummary.getRawFieldByNumber(ECG_SUMMARY_CATEGORIZATION_FIELD);
+        final Side mountingSide = ecgSummary.getMountingSide();
+
+        final List<GarminEcgSummarySample> existing = session.getGarminEcgSummarySampleDao().queryBuilder()
+            .where(
+                GarminEcgSummarySampleDao.Properties.DeviceId.eq(deviceId),
+                GarminEcgSummarySampleDao.Properties.StartTimestamp.eq(start)
+            )
+            .build()
+            .list();
+
+        final GarminEcgSummarySample summary = new GarminEcgSummarySample(
+            existing.isEmpty() ? null : existing.get(0).getEcgId(),
+            deviceId,
+            DBHelper.getUser(session).getId(),
+            start,
+            start + Math.round(ecgSmoothSamples.size() * 1000f / sampleRate),
+            sampleRate,
+            averageHeartRate != null ? Math.round(averageHeartRate) : null,
+            categorization instanceof Number number ? number.intValue() : null,
+            ecgSummary.getRmssdHrv(),
+            mountingSide != null ? mountingSide.num : null
+        );
+
+        LOG.debug("Persisting ECG at {} with {} samples", start, ecgSmoothSamples.size());
+        session.runInTx(() -> {
+            session.getGarminEcgSummarySampleDao().insertOrReplace(summary);
+
+            session.getGarminEcgDataSampleDao().queryBuilder()
+                .where(GarminEcgDataSampleDao.Properties.EcgId.eq(summary.getEcgId()))
+                .buildDelete()
+                .executeDeleteWithoutDetachingEntities();
+
+            final List<GarminEcgDataSample> samples = new ArrayList<>(ecgSmoothSamples.size());
+            for (int i = 0; i < ecgSmoothSamples.size(); i++) {
+                samples.add(new GarminEcgDataSample(summary.getEcgId(), i, ecgSmoothSamples.get(i)));
+            }
+            session.getGarminEcgDataSampleDao().insertInTx(samples);
+        });
+
+        GBApplication.getDeviceSpecificSharedPrefs(gbDevice.getAddress()).edit()
+            .putBoolean(GarminPreferences.PREF_GARMIN_ECG_SUPPORTED, true)
+            .apply();
+    }
+
+    void addMetric(@Nullable final Long ts, @Nullable final Number value, @NonNull final MetricSample.Metric metric) {
+        addMetric(ts, value, metric, (Long) null);
+    }
+
+    void addMetric(@Nullable final Long ts, @Nullable final Number value, @NonNull final MetricSample.Metric metric, @Nullable Integer extra) {
+        Long longExtra = (extra == null) ? null : extra.longValue();
+        addMetric(ts, value, metric, longExtra);
+    }
+
+    void addMetric(@Nullable final Long ts, @Nullable final Number value, @NonNull final MetricSample.Metric metric, @Nullable Long extra) {
+        if (ts == null || value == null) {
+            return;
+        }
+        double v = value.doubleValue();
+        if (v <= 0.0 || Double.isNaN(v)) {
+            return;
+        }
+        final GenericMetricSample sample = new GenericMetricSample();
+        sample.setTimestamp(ts * 1000L);
+        sample.setMetric(metric, v, extra);
+        genericMetricSamples.add(sample);
+    }
+
+    private boolean reportsTrainingStatus() {
+        if (!reportsTrainingStatus) {
+            reportsTrainingStatus = genericMetricSamples.stream().anyMatch(s -> s.getMetricType() == MetricSample.Metric.GARMIN_TRAINING_STATUS.dbId)
+                    || GenericMetricSampleProvider.supportsMetrics(gbDevice, MetricSample.Metric.GARMIN_TRAINING_STATUS);
+        }
+        return reportsTrainingStatus;
+    }
+
+    /// Paused has no status value, so it is only recognized on records that otherwise carry one.
+    static void addTrainingStatusSample(@Nullable final Long ts, @Nullable final Integer status, final boolean statusRecord, final List<GenericMetricSample> out) {
+        if (ts == null || (status == null && !statusRecord)) {
+            return;
+        }
+        final GenericMetricSample sample = new GenericMetricSample();
+        sample.setTimestamp(ts * 1000L);
+        sample.setMetric(MetricSample.Metric.GARMIN_TRAINING_STATUS, status != null ? status : TrainingStatus.PAUSED_VALUE);
+        out.add(sample);
+    }
+
+    static void addSolarChargeSample(@Nullable final Long ts, @Nullable final Float percent, @Nullable final Long gain, final List<GarminSolarChargeSample> out) {
+        if (ts == null || percent == null || percent < 0) {
+            return;
+        }
+        final GarminSolarChargeSample sample = new GarminSolarChargeSample();
+        sample.setTimestamp(ts * 1000L);
+        sample.setPercent(percent);
+        sample.setGain(gain != null ? gain : 0L);
+        out.add(sample);
     }
 
     private void persistMetricSamples(@NonNull final DaoSession session) {
@@ -728,6 +865,7 @@ public class FitImporter {
         activitySamplesPerTimestamp.clear();
         stressSamples.clear();
         bodyEnergySamples.clear();
+        solarChargeSamples.clear();
         spo2samples.clear();
         respiratoryRateSamples.clear();
         restingHrSamples.clear();
@@ -741,8 +879,10 @@ public class FitImporter {
         trainingLoadAcuteSamples.clear();
         trainingLoadChronicSamples.clear();
         unknownRecords.clear();
+        ecgSummary = null;
+        ecgSmoothSamples.clear();
         fitSleepDataInfo = null;
-        fitSleepDataRawSamples.clear();
+        rawSleepStream = new RawSleepStream();
         sleepRestlessMomentsSamples.clear();
         batterySamples.clear();
         fileId = null;
@@ -760,8 +900,8 @@ public class FitImporter {
 
         // Garmin reports the cumulative data per activity, but not always, so we need to keep
         // track of the amounts for each activity, and set the sum of all on the sample
-        final Map<Integer, Long> stepsPerActivity = new HashMap<>();
-        final Map<Integer, Long> distancePerActivity = new HashMap<>();
+        final Map<Integer, Double> stepsPerActivity = new HashMap<>();
+        final Map<Integer, Double> distancePerActivity = new HashMap<>();
         final Map<Integer, Integer> caloriesPerActivity = new HashMap<>();
 
         final int THRESHOLD_NOT_WORN = 10 * 60; // 10 min gap between samples = not-worn
@@ -811,12 +951,12 @@ public class FitImporter {
                     sample.setHeartRate(hr);
                 }
 
-                final Long steps = record.getCycles();
+                final Double steps = record.getCycles();
                 if (steps != null) {
                     stepsPerActivity.put(activityType, steps);
                 }
 
-                final Long distance = record.getDistance();
+                final Double distance = record.getDistance();
                 if (distance != null) {
                     distancePerActivity.put(activityType, distance);
                 }
@@ -842,18 +982,18 @@ public class FitImporter {
                 }
             }
             if (!stepsPerActivity.isEmpty()) {
-                int sumSteps = 0;
-                for (final Long steps : stepsPerActivity.values()) {
+                double sumSteps = 0;
+                for (final Double steps : stepsPerActivity.values()) {
                     sumSteps += steps;
                 }
-                sample.setSteps(sumSteps);
+                sample.setSteps((int) Math.round(sumSteps * 2));
             }
             if (!distancePerActivity.isEmpty()) {
-                int sumDistance = 0;
-                for (final Long distance : distancePerActivity.values()) {
+                double sumDistance = 0;
+                for (final Double distance : distancePerActivity.values()) {
                     sumDistance += distance;
                 }
-                sample.setDistanceCm(sumDistance);
+                sample.setDistanceCm((int) Math.round(sumDistance * 100));
             }
             if (!caloriesPerActivity.isEmpty()) {
                 int sumCalories = 0;
@@ -899,13 +1039,13 @@ public class FitImporter {
     }
 
     /**
-     * As per #4048, devices that do not have a sleep widget send raw sleep samples, which we do not
-     * know how to parse. Therefore, we don't persist the sleep stages they report (they're all awake),
-     * but we fake light sleep for the duration of the raw sleep samples, in order to have some data
-     * at all.
+     * As per #4048, devices that do not have a sleep widget send raw sleep samples instead of sleep
+     * stages (the stages they report are all awake or unmeasurable). Their raw stream runs around
+     * the clock and is cut into a new file at midnight and at every sync, so sleep is estimated
+     * from the stored minutes of all the files around this one, see {@link RawSleepNights}.
      */
     private void processRawSleepSamples(final DaoSession session) {
-        if (fitSleepDataRawSamples.isEmpty()) {
+        if (rawSleepStream.getRawCount() == 0) {
             return;
         }
 
@@ -916,30 +1056,10 @@ public class FitImporter {
             return;
         }
 
-        final long asleepTimeMillis = Objects.requireNonNull(fileId.getTimeCreated()).intValue() * 1000L;
-        final long wakeTimeMillis = asleepTimeMillis + fitSleepDataRawSamples.size() * 60 * 1000L;
-
-        LOG.debug("Got {} raw sleep samples - faking sleep events from {} to {}", fitSleepDataRawSamples.size(), asleepTimeMillis, wakeTimeMillis);
-
-        // We only need to fake sleep start and end times, the sample provider will take care of the rest
         try {
-            final GarminEventSampleProvider sampleProvider = new GarminEventSampleProvider(gbDevice, session);
-
-            final GarminEventSample sampleFallAsleep = new GarminEventSample();
-            sampleFallAsleep.setTimestamp(asleepTimeMillis);
-            sampleFallAsleep.setEvent(74); // sleep
-            sampleFallAsleep.setEventType(0); // sleep start
-            sampleFallAsleep.setData(-1L); // in actual samples they're a garmin epoch, this way we can identify them
-
-            final GarminEventSample sampleWakeUp = new GarminEventSample();
-            sampleWakeUp.setTimestamp(wakeTimeMillis);
-            sampleWakeUp.setEvent(74); // sleep
-            sampleWakeUp.setEventType(1); // sleep end
-            sampleWakeUp.setData(-1L); // in actual samples they're a garmin epoch, this way we can identify them
-
-            persistAbstractSamples(List.of(sampleFallAsleep, sampleWakeUp), sampleProvider);
+            RawSleepNights.importMinutes(gbDevice, session, context, rawSleepStream.minutes());
         } catch (final Exception e) {
-            GB.toast(context, "Error faking event samples", Toast.LENGTH_LONG, GB.ERROR, e);
+            GB.toast(context, "Error estimating sleep", Toast.LENGTH_LONG, GB.ERROR, e);
         }
     }
 

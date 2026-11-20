@@ -28,9 +28,7 @@ import android.webkit.WebViewClient;
 
 import androidx.annotation.NonNull;
 
-import net.e175.klaus.solarpositioning.DeltaT;
-import net.e175.klaus.solarpositioning.SPA;
-import net.e175.klaus.solarpositioning.SunriseResult;
+import net.e175.klaus.solarpositioning.SolarEvents;
 
 import org.apache.commons.lang3.StringUtils;
 import org.json.JSONArray;
@@ -41,7 +39,6 @@ import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -122,10 +119,8 @@ public class GBWebClient extends WebViewClient {
     public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
         Uri parsedUri = request.getUrl();
         LOG.debug("WEBVIEW shouldInterceptRequest URL: {} (method {})", parsedUri.toString(), request.getMethod());
-        WebResourceResponse mimickedReply = mimicReply(parsedUri, request.getMethod(), request.getRequestHeaders());
-        if (mimickedReply != null)
-            return mimickedReply;
-        return super.shouldInterceptRequest(view, request);
+        // Do not call super: it calls the legacy overload, which sends the request again
+        return mimicReply(parsedUri, request.getMethod(), request.getRequestHeaders());
     }
 
     @Override
@@ -395,18 +390,15 @@ public class GBWebClient extends WebViewClient {
 
 
     private static JSONObject sysObject(CurrentPosition currentPosition) throws JSONException {
-        final SunriseResult sunriseResult = SPA.calculateSunriseTransitSet(
-                ZonedDateTime.now(),
-                currentPosition.getLatitude(),
-                currentPosition.getLongitude(),
-                DeltaT.estimate(LocalDate.now())
+        final SolarEvents.Day solarDay = WeatherSpec.solarDay(
+                ZonedDateTime.now(), currentPosition.getLatitude(), currentPosition.getLongitude()
         );
 
         long epochSunrise = 0;
         long epochSunset = 0;
-        if (sunriseResult instanceof SunriseResult.RegularDay regularDay) {
-            epochSunrise = regularDay.sunrise().toInstant().getEpochSecond();
-            epochSunset = regularDay.sunset().toInstant().getEpochSecond();
+        if (!solarDay.rises().isEmpty() && !solarDay.sets().isEmpty()) {
+            epochSunrise = solarDay.rises().get(0).toEpochSecond();
+            epochSunset = solarDay.sets().get(0).toEpochSecond();
         }
 
         JSONObject sys = new JSONObject();

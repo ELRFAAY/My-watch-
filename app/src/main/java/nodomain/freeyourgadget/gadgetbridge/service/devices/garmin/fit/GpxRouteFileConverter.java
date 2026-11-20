@@ -1,3 +1,19 @@
+/*  Copyright (C) 2024-2026 Daniele Gobbetti, José Rebelo, Thomas Kuehne, Sam Jeffery
+
+    This file is part of Gadgetbridge.
+
+    Gadgetbridge is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published
+    by the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Gadgetbridge is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit;
 
 import androidx.annotation.NonNull;
@@ -15,6 +31,8 @@ import nodomain.freeyourgadget.gadgetbridge.model.GPSCoordinate;
 import nodomain.freeyourgadget.gadgetbridge.model.NavigationInfoSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.FileType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.CoursePoint;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.Event;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.EventType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.enums.GarminSport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitCourse;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitCoursePoint;
@@ -23,6 +41,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitFileId;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitLap;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.messages.FitRecord;
+import nodomain.freeyourgadget.gadgetbridge.util.gpx.GpxTurnDetector;
 import nodomain.freeyourgadget.gadgetbridge.util.gpx.model.GpxFile;
 import nodomain.freeyourgadget.gadgetbridge.util.gpx.model.GpxNavigationPoint;
 import nodomain.freeyourgadget.gadgetbridge.util.gpx.model.GpxTrackPoint;
@@ -89,6 +108,8 @@ public class GpxRouteFileConverter {
         }
 
         final List<RecordData> gpxPointDataRecords = new ArrayList<>();
+        final List<Double> pointDistances = new ArrayList<>();
+        final List<Long> pointTimestamps = new ArrayList<>();
 
         double totalAscent = 0;
         double totalDescent = 0;
@@ -106,8 +127,8 @@ public class GpxRouteFileConverter {
 
             final FitRecord.Builder recordBuilder = new FitRecord.Builder();
             recordBuilder.setTimestamp(runningTs);
-            recordBuilder.setLatitude(point.getLatitude());
-            recordBuilder.setLongitude(point.getLongitude());
+            recordBuilder.setPositionLat(point.getLatitude());
+            recordBuilder.setPositionLong(point.getLongitude());
             recordBuilder.setDistance(totalDistance);
 
             if(point.hasAltitude()){
@@ -131,12 +152,30 @@ public class GpxRouteFileConverter {
 
             prevPoint = point;
             gpxPointDataRecords.add(recordBuilder.build(0x05));
+            pointDistances.add(totalDistance);
+            pointTimestamps.add(runningTs);
         }
 
         final List<GpxNavigationPoint> gpxNavigationPointList = gpxFile.getTracks().get(0)
                 .getTrackSegments().stream()
                 .flatMap(segment -> segment.getNavigationPoints().stream())
-                .collect(Collectors.toList());
+                .collect(Collectors.toCollection(ArrayList::new));
+
+        if (includeNavigation && gpxNavigationPointList.isEmpty()) {
+            for (final GpxTurnDetector.Turn turn : GpxTurnDetector.turnPoints(gpxTrackPointList)) {
+                final GpxTrackPoint point = gpxTrackPointList.get(turn.pointIndex());
+                gpxNavigationPointList.add(new GpxNavigationPoint(
+                        point.getLongitude(),
+                        point.getLatitude(),
+                        pointDistances.get(turn.pointIndex()),
+                        new Date(pointTimestamps.get(turn.pointIndex()) * 1000L),
+                        turn.action(),
+                        null,
+                        0
+                ));
+            }
+            LOG.debug("Detected {} navigation turns from the track points", gpxNavigationPointList.size());
+        }
 
         final List<RecordData> gpxCoursePointDataRecords = new ArrayList<>();
 
@@ -205,19 +244,21 @@ public class GpxRouteFileConverter {
         courseFileDataRecords.add(getCourseRecordData());
         courseFileDataRecords.add(lapRecordBuilder.build(0x03));
 
-        courseFileDataRecords.add(getEventRecordData(timestamp, 0));
-        courseFileDataRecords.add(getEventRecordData(runningTs, 9));
+        courseFileDataRecords.add(getEventRecordData(timestamp, EventType.START));
 
         courseFileDataRecords.addAll(gpxPointDataRecords);
+
+        // Stop must be at the end, or some watches will freeze
+        courseFileDataRecords.add(getEventRecordData(runningTs, EventType.STOP_DISABLE_ALL));
         courseFileDataRecords.addAll(gpxCoursePointDataRecords);
 
         return new FitFile(courseFileDataRecords);
     }
 
-    private FitEvent getEventRecordData(long timestamp, int eventType) {
+    private FitEvent getEventRecordData(long timestamp, EventType eventType) {
         final FitEvent.Builder eventBuilder = new FitEvent.Builder();
         eventBuilder.setTimestamp(timestamp);
-        eventBuilder.setEvent(0);
+        eventBuilder.setEvent(Event.TIMER);
         eventBuilder.setEventGroup(0);
         eventBuilder.setEventType(eventType);
         return eventBuilder.build(0x04);
@@ -228,10 +269,10 @@ public class GpxRouteFileConverter {
         final GPSCoordinate last = gpxTrackPointList.get(gpxTrackPointList.size() - 1);
 
         final FitLap.Builder lapBuilder = new FitLap.Builder();
-        lapBuilder.setStartLat(first.getLatitude());
-        lapBuilder.setStartLong(first.getLongitude());
-        lapBuilder.setEndLat(last.getLatitude());
-        lapBuilder.setEndLong(last.getLongitude());
+        lapBuilder.setStartPositionLat(first.getLatitude());
+        lapBuilder.setStartPositionLong(first.getLongitude());
+        lapBuilder.setEndPositionLat(last.getLatitude());
+        lapBuilder.setEndPositionLong(last.getLongitude());
         lapBuilder.setTimestamp(timestamp);
         lapBuilder.setMessageIndex(0);
         lapBuilder.setStartTime(timestamp);

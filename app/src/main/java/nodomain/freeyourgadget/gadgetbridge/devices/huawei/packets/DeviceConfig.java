@@ -476,12 +476,15 @@ public class DeviceConfig {
             public void parseTlv() throws ParseException {
                 if (this.tlv.contains(0x03))
                     this.hardwareVersion = this.tlv.getString(0x03);
-                this.softwareVersion = this.tlv.getString(0x07);
+
+                if(this.tlv.contains(0x07))
+                    this.softwareVersion = this.tlv.getString(0x07);
 
                 if(this.tlv.contains(0x09))
                     this.serialNumber = this.tlv.getString(0x09);
 
-                this.productModel = this.tlv.getString(0x0A).trim();
+                if(this.tlv.contains(0x0A))
+                    this.productModel = this.tlv.getString(0x0A).trim();
 
                 if(this.tlv.contains(0x0F))
                     this.packageName = this.tlv.getString(0x0F);
@@ -1192,13 +1195,13 @@ public class DeviceConfig {
                             .put("groupName", "health_group_name")
                             .put("groupOp", 2)
                             .put("groupType", 256)
-                            .put("peerDeviceId", new String(selfAuthId, StandardCharsets.UTF_8)) 
+                            .put("peerDeviceId", new String(selfAuthId, StandardCharsets.UTF_8))
                             .put("connDeviceId", new String(selfAuthId, StandardCharsets.UTF_8))
                             .put("appId", "com.huawei.health")
                             .put("ownerName", "");
                     }
                 } catch (JSONException e) {
-                    throw new HuaweiPacket.SerializeException("Create json Exception", e);
+                    throw new HuaweiPacket.SerializeException("Create JSON Exception", e);
                 }
             }
         }
@@ -1404,7 +1407,7 @@ public class DeviceConfig {
             }
 
             // TODO: enum?
-            // 0 is json?
+            // 0 is JSON?
             // 2 is raw string?
             public byte type;
 
@@ -1766,7 +1769,7 @@ public class DeviceConfig {
                         .put(0x81, tlvList);
             }
         }
-        
+
     }
 
 

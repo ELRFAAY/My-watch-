@@ -16,15 +16,10 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.activities.workouts.charts;
 
+import static nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutValueFormatter.getUnitString;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_BPM;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_BREATHS_PER_MIN;
-import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_CELSIUS;
-import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_KMPH;
-import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_METERS;
-import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_METERS_PER_SECOND;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_MILLISECONDS;
-import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_MINUTES_PER_100_METERS;
-import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_MINUTES_PER_KM;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_MM;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_PERCENTAGE;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.UNIT_SECONDS_PER_100_METERS;
@@ -35,30 +30,34 @@ import static nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries.
 
 import android.content.Context;
 
+import androidx.annotation.VisibleForTesting;
 import androidx.core.content.ContextCompat;
 
-import com.github.mikephil.charting.charts.ScatterChart;
-import com.github.mikephil.charting.components.YAxis;
 import com.github.mikephil.charting.data.Entry;
-import com.github.mikephil.charting.data.LineData;
-import com.github.mikephil.charting.data.LineDataSet;
-import com.github.mikephil.charting.data.ScatterData;
-import com.github.mikephil.charting.data.ScatterDataSet;
-import com.github.mikephil.charting.formatter.ValueFormatter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
+
+import kotlin.jvm.functions.Function1;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.DecimalValueFormatter;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.HeartRateZoneChartUtils;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.SpeedYLabelFormatter;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.TimestampTranslation;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.spec.ChartPoint;
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityKind;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryData;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries;
+import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
 import nodomain.freeyourgadget.gadgetbridge.model.GPSCoordinate;
+import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZones;
+import nodomain.freeyourgadget.gadgetbridge.model.heartratezones.HeartRateZonesResolver;
 import nodomain.freeyourgadget.gadgetbridge.model.workout.WorkoutChart;
 import nodomain.freeyourgadget.gadgetbridge.util.Accumulator;
 
@@ -66,6 +65,27 @@ public class DefaultWorkoutCharts {
     public static List<WorkoutChart> buildDefaultCharts(final Context context,
                                                         final List<? extends ActivityPoint> activityPoints,
                                                         final ActivityKind activityKind) {
+        return buildDefaultCharts(context, activityPoints, activityKind, null, null);
+    }
+
+    public static List<WorkoutChart> buildDefaultCharts(final Context context,
+                                                        final List<? extends ActivityPoint> activityPoints,
+                                                        final ActivityKind activityKind,
+                                                        final ActivitySummaryData summary) {
+        return buildDefaultCharts(context, activityPoints, activityKind, summary, null);
+    }
+
+    /**
+     * @param device the workout's device when the caller has one, so heart-rate zones configured on
+     *               it can be used. Parsers that build charts while importing a file have no device
+     *               in hand and pass null, which falls back to the zones in the summary or to the
+     *               age-based default.
+     */
+    public static List<WorkoutChart> buildDefaultCharts(final Context context,
+                                                        final List<? extends ActivityPoint> activityPoints,
+                                                        final ActivityKind activityKind,
+                                                        final ActivitySummaryData summary,
+                                                        final GBDevice device) {
         final ActivityKind.CycleUnit cycleUnit = ActivityKind.getCycleUnit(activityKind);
         final List<WorkoutChart> charts = new LinkedList<>();
         final TimestampTranslation tsTranslation = new TimestampTranslation();
@@ -115,6 +135,11 @@ public class DefaultWorkoutCharts {
         final Accumulator cadenceAccumulator = new Accumulator();
         final Accumulator temperatureAccumulator = new Accumulator();
 
+        // Distance is not carried by every source (Xiaomi/Bangle GPS tracks expose position but no
+        // distance field). When no point provides one, derive a running distance from the GPS fixes
+        // so the distance chart still renders. Null for sources that already carry native distance.
+        final double[] derivedDistances = deriveCumulativeDistances(activityPoints);
+
         for (int i = 0; i <= activityPoints.size() - 1; i++) {
             final ActivityPoint point = activityPoints.get(i);
             final long tsShorten = tsTranslation.shorten((int) point.getTime().getTime());
@@ -122,128 +147,139 @@ public class DefaultWorkoutCharts {
             // HR
             final int heartRate = point.getHeartRate();
             if (heartRate > 0) {
-                heartRateDataPoints.add(new Entry(tsShorten, heartRate));
+                heartRateDataPoints.add(new Entry<>(tsShorten, heartRate, null, null));
             }
 
             // Elevation
             final double elevation = point.getAltitude();
             if (elevation > GPSCoordinate.UNKNOWN_ALTITUDE) {
-                elevationDataPoints.add(new Entry(tsShorten, (float) elevation));
+                elevationDataPoints.add(new Entry<>(tsShorten, (float) elevation, null, null));
                 hasElevationValues = hasElevationValues || (elevation != 0.0);
             }
 
+            // Speed, cadence and respiratory rate are instantaneous rates whose 0 means "paused /
+            // not reported" rather than a measurement, so those zeros are left out of the series and
+            // it gaps out instead of cliffing to the axis, same as HR above. Power keeps its zeros:
+            // a power meter reads a genuine 0 W whenever the rider coasts.
+
             // Speed
             final float speed = point.getSpeed();
-            if(speed >= 0.0f) {
-                speedDataPoints.add(new Entry(tsShorten, speed));
-                hasSpeedValues = hasSpeedValues || (speed > 0.0f);
+            if (speed > 0.0f) {
+                speedDataPoints.add(new Entry<>(tsShorten, speed, null, null));
+                hasSpeedValues = true;
             }
 
             // Cadence
             final float cadence = point.getCadence();
-            if(cadence >= 0.0f){
-                cadenceDataPoints.add(new Entry(tsShorten, cadence));
+            // The average feeds the cadence chart's y-axis maximum, so it counts the zeros too.
+            if (cadence >= 0.0f) {
                 cadenceAccumulator.add(cadence);
-                hasCadenceValues = hasCadenceValues || (cadence > 0.0f);
+            }
+            if (cadence > 0.0f) {
+                cadenceDataPoints.add(new Entry<>(tsShorten, cadence, null, null));
+                hasCadenceValues = true;
             }
 
             final float power = point.getPower();
             if (power >= 0.0f) {
-                powerDataPoints.add(new Entry(tsShorten, power));
+                powerDataPoints.add(new Entry<>(tsShorten, power, null, null));
                 hasPowerValues = hasPowerValues || (power > 0.0f);
             }
 
             final float respiratoryRate = point.getRespiratoryRate();
-            if (respiratoryRate >= 0.0f) {
-                respiratoryRatePoints.add(new Entry(tsShorten, respiratoryRate));
-                hasRespiratoryRateValues = hasRespiratoryRateValues || (respiratoryRate > 0.0f);
+            if (respiratoryRate > 0.0f) {
+                respiratoryRatePoints.add(new Entry<>(tsShorten, respiratoryRate, null, null));
+                hasRespiratoryRateValues = true;
             }
 
             // Depth (diving activity)
             final double depth = point.getDepth();
             if (depth >= 0.0) {
-                depthDataPoints.add(new Entry(tsShorten, (float) -depth));
+                depthDataPoints.add(new Entry<>(tsShorten, (float) -depth, null, null));
                 hasDepthValues = hasDepthValues || (depth > 0.0);
             }
 
             // Temperature
             final double temperature = point.getTemperature();
             if (temperature > -273) {
-                temperatureDataPoints.add(new Entry(tsShorten, (float) temperature));
+                temperatureDataPoints.add(new Entry<>(tsShorten, (float) temperature, null, null));
                 temperatureAccumulator.add(temperature);
                 hasTemperatureValues = hasTemperatureValues || (temperature != 0.0);
             }
 
             // Distance
-            final double distance = point.getDistance();
+            double distance = point.getDistance();
+            if (distance < 0.0 && derivedDistances != null) {
+                distance = derivedDistances[i];
+            }
             if (distance >= 0.0) {
-                distancePoints.add(new Entry(tsShorten, (float) distance));
+                distancePoints.add(new Entry<>(tsShorten, (float) distance, null, null));
                 hasDistanceValues = hasDistanceValues || (distance > 0);
             }
 
             // Body Energy
             final float bodyEnergy = point.getBodyEnergy();
             if (bodyEnergy >= 0.0f) {
-                bodyEnergyPoints.add(new Entry(tsShorten, bodyEnergy));
+                bodyEnergyPoints.add(new Entry<>(tsShorten, bodyEnergy, null, null));
                 hasBodyEnergyValues = hasBodyEnergyValues || (bodyEnergy > 0.0f);
             }
 
             // Stamina
             final float stamina = point.getStamina();
             if (stamina >= 0.0f) {
-                staminaPoints.add(new Entry(tsShorten, stamina));
+                staminaPoints.add(new Entry<>(tsShorten, stamina, null, null));
                 hasStaminaValues = hasStaminaValues || (stamina > 0.0f);
             }
 
             // Step Length
             final int stepLength = point.getStepLength();
             if (stepLength >= 0) {
-                stepLengthPoints.add(new Entry(tsShorten, stepLength));
+                stepLengthPoints.add(new Entry<>(tsShorten, stepLength, null, null));
                 hasStepLengthValues = hasStepLengthValues || (stepLength > 0);
             }
 
             // CNS Toxicity
             final float cnsToxicity = point.getCnsToxicity();
             if (cnsToxicity >= 0.0f) {
-                cnsToxicityPoints.add(new Entry(tsShorten, cnsToxicity));
+                cnsToxicityPoints.add(new Entry<>(tsShorten, cnsToxicity, null, null));
                 hasCnsToxicityValues = hasCnsToxicityValues || (cnsToxicity > 0.0f);
             }
 
             // N2 Load
             final float n2Load = point.getN2Load();
             if (n2Load >= 0.0f) {
-                n2LoadPoints.add(new Entry(tsShorten, n2Load));
+                n2LoadPoints.add(new Entry<>(tsShorten, n2Load, null, null));
                 hasN2LoadValues = hasN2LoadValues || (n2Load > 0.0f);
             }
 
             // Running dynamics
             final float verticalOscillation = point.getVerticalOscillation();
             if (!Float.isNaN(verticalOscillation)) {
-                verticalOscillationPoints.add(new Entry(tsShorten, verticalOscillation));
+                verticalOscillationPoints.add(new Entry<>(tsShorten, verticalOscillation, null, null));
                 hasVerticalOscillationValues = hasVerticalOscillationValues || (verticalOscillation > 0.0f);
             }
 
             final float stanceTimePercent = point.getStanceTimePercent();
             if (!Float.isNaN(stanceTimePercent)) {
-                stanceTimePercentPoints.add(new Entry(tsShorten, stanceTimePercent));
+                stanceTimePercentPoints.add(new Entry<>(tsShorten, stanceTimePercent, null, null));
                 hasStanceTimePercentValues = hasStanceTimePercentValues || (stanceTimePercent > 0.0f);
             }
 
             final float stanceTime = point.getStanceTime();
             if (!Float.isNaN(stanceTime)) {
-                stanceTimePoints.add(new Entry(tsShorten, stanceTime));
+                stanceTimePoints.add(new Entry<>(tsShorten, stanceTime, null, null));
                 hasStanceTimeValues = hasStanceTimeValues || (stanceTime > 0.0f);
             }
 
             final float verticalRatio = point.getVerticalRatio();
             if (!Float.isNaN(verticalRatio)) {
-                verticalRatioPoints.add(new Entry(tsShorten, verticalRatio));
+                verticalRatioPoints.add(new Entry<>(tsShorten, verticalRatio, null, null));
                 hasVerticalRatioValues = hasVerticalRatioValues || (verticalRatio > 0.0f);
             }
 
             final float stanceTimeBalance = point.getStanceTimeBalance();
             if (!Float.isNaN(stanceTimeBalance)) {
-                stanceTimeBalancePoints.add(new Entry(tsShorten, stanceTimeBalance));
+                stanceTimeBalancePoints.add(new Entry<>(tsShorten, stanceTimeBalance, null, null));
                 hasStanceTimeBalanceValues = hasStanceTimeBalanceValues || (stanceTimeBalance > 0.0f);
             }
 
@@ -251,13 +287,13 @@ public class DefaultWorkoutCharts {
             if (performanceCondition > Integer.MIN_VALUE) {
                 // Integer.MIN_VALUE is the no-data sentinel; any other value is a valid
                 // reading, including negative ones (performance condition can be < 0).
-                performanceConditionPoints.add(new Entry(tsShorten, performanceCondition));
+                performanceConditionPoints.add(new Entry<>(tsShorten, performanceCondition, null, null));
                 hasPerformanceConditionValues = true;
             }
         }
 
         if (!heartRateDataPoints.isEmpty()) {
-            charts.add(createHeartRateChart(context, heartRateDataPoints));
+            charts.add(createHeartRateChart(context, heartRateDataPoints, summary, device));
         }
 
         if (hasSpeedValues && !speedDataPoints.isEmpty()) {
@@ -339,41 +375,138 @@ public class DefaultWorkoutCharts {
         return charts;
     }
 
+    /**
+     * Derive a per-point cumulative distance (metres) when the source carries no distance of its own,
+     * so the distance chart still renders. Returns {@code null} when any point already provides a
+     * distance (honour the device value) or when there is nothing to derive from, so the caller falls
+     * back to {@link ActivityPoint#getDistance()}.
+     * <p>
+     * Two sources, in order of trust: GPS fixes (outdoor tracks that expose position but no distance,
+     * e.g. Xiaomi/Bangle), else the speed stream integrated over time (indoor treadmill/bike workouts
+     * that carry machine-reported speed but neither location nor distance). Entries with no usable
+     * value are {@link Double#NaN} so they contribute no distance and inject no spurious hop.
+     */
+    static double[] deriveCumulativeDistances(final List<? extends ActivityPoint> points) {
+        for (final ActivityPoint p : points) {
+            if (p.getDistance() >= 0.0) {
+                return null; // source already carries distance — do not override it
+            }
+        }
+        final double[] fromGps = deriveFromGps(points);
+        if (fromGps != null) {
+            return fromGps;
+        }
+        return deriveFromSpeed(points);
+    }
+
+    /**
+     * Cumulative distance from consecutive GPS fixes via the pure-Java
+     * {@link GPSCoordinate#distanceHaversine} (off {@code android.location.Location}, unit-testable).
+     * Null Island (0,0) no-fix placeholders and locationless points are skipped ({@code NaN}), so a
+     * momentary dropout never injects a jump. {@code null} if there is no usable fix.
+     */
+    private static double[] deriveFromGps(final List<? extends ActivityPoint> points) {
+        final double[] distances = new double[points.size()];
+        double cumulativeMeters = 0.0;
+        GPSCoordinate previous = null;
+        boolean anyFix = false;
+        for (int i = 0; i < points.size(); i++) {
+            final GPSCoordinate location = points.get(i).getLocation();
+            if (location == null || isNullIsland(location)) {
+                distances[i] = Double.NaN;
+                continue;
+            }
+            if (previous != null) {
+                cumulativeMeters += GPSCoordinate.distanceHaversine(previous, location);
+            }
+            distances[i] = cumulativeMeters;
+            previous = location;
+            anyFix = true;
+        }
+        return anyFix ? distances : null;
+    }
+
+    /**
+     * Cumulative distance from the speed stream, integrated over time (trapezoid rule between
+     * consecutive samples). For indoor workouts whose gadget was connected to the machine and thus
+     * report speed but no position. Integrating a measured speed is well-behaved (a smoothing, unlike
+     * differentiating position into speed); it never fabricates from nothing — no speed, no distance.
+     * Points without a speed value are {@code NaN}. {@code null} if no point carries a speed.
+     */
+    private static double[] deriveFromSpeed(final List<? extends ActivityPoint> points) {
+        final double[] distances = new double[points.size()];
+        double cumulativeMeters = 0.0;
+        float previousSpeed = -1.0f; // m/s; <0 = no previous sample to bridge from
+        long previousTsMillis = -1L;
+        boolean anySpeed = false;
+        for (int i = 0; i < points.size(); i++) {
+            final ActivityPoint point = points.get(i);
+            final float speed = point.getSpeed(); // m/s, <0 when absent
+            if (speed < 0.0f) {
+                distances[i] = Double.NaN;
+                continue;
+            }
+            final long tsMillis = point.getTime().getTime();
+            if (previousSpeed >= 0.0f && previousTsMillis >= 0L) {
+                final double dtSeconds = (tsMillis - previousTsMillis) / 1000.0;
+                if (dtSeconds > 0.0) {
+                    cumulativeMeters += 0.5 * (previousSpeed + speed) * dtSeconds;
+                }
+            }
+            distances[i] = cumulativeMeters;
+            previousSpeed = speed;
+            previousTsMillis = tsMillis;
+            anySpeed = anySpeed || speed > 0.0f;
+        }
+        return anySpeed ? distances : null;
+    }
+
+    private static boolean isNullIsland(final GPSCoordinate location) {
+        return location.getLatitude() == 0.0 && location.getLongitude() == 0.0;
+    }
+
     private static WorkoutChart createElevationChart(final Context context,
                                                      final List<Entry> elevationDataPoints) {
         final WorkoutChartUnits units = chartUnits();
         final WorkoutChartUnits.Quantity quantity = WorkoutChartUnits.Quantity.ELEVATION;
         final String unitString = getUnitString(context, units.token(quantity));
-        final String label = String.format("%s (%s)", context.getString(R.string.Elevation), unitString);
-        final LineDataSet dataset = createLineDataSet(context, convertPoints(elevationDataPoints, units, quantity), label, ContextCompat.getColor(context, R.color.chart_line_elevation));
+        // Elevation is safe (and often desirable) to interpolate across a gap: altitude
+        // typically doesn't jump discontinuously, even across a paused or dropped-out stretch.
+        final WorkoutChart.Series lineData = series(convertPoints(elevationDataPoints, units, quantity), ContextCompat.getColor(context, R.color.chart_line_elevation));
         return new WorkoutChart(
                 "elevation",
                 context.getString(R.string.Elevation),
                 ActivitySummaryEntries.GROUP_ELEVATION,
-                new LineData(dataset),
-                new DecimalValueFormatter(units.decimals(quantity)),
+                lineData,
+                new DecimalValueFormatter(units.decimals(quantity))::format,
                 unitString
         );
     }
 
     private static WorkoutChart createHeartRateChart(final Context context,
-                                                     final List<Entry> heartRateDataPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.heart_rate), getUnitString(context, UNIT_BPM));
-        final LineDataSet dataset = createLineDataSet(context, heartRateDataPoints, label, ContextCompat.getColor(context, R.color.chart_line_heart_rate));
-        final ValueFormatter integerFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
-        return new WorkoutChart(
+                                                     final List<Entry> heartRateDataPoints,
+                                                     final ActivitySummaryData summary,
+                                                     final GBDevice device) {
+        final Function1<Double, String> integerFormatter = value -> String.valueOf(value.intValue());
+
+        final HeartRateZones zones = HeartRateZonesResolver.resolve(summary, device, new ActivityUser());
+        // Workout entries use x in milliseconds (tsTranslation.shorten on point.getTime().getTime()),
+        // so gap and unit conversions are millisecond-based.
+        final HeartRateZoneChartUtils.ZoneAnalysis analysis = HeartRateZoneChartUtils.analyze(
+                heartRateDataPoints, zones, gapThreshold(heartRateDataPoints), 1000f);
+        final WorkoutChart.Series lineData = gappedSeries(heartRateDataPoints, ContextCompat.getColor(context, R.color.chart_line_heart_rate));
+
+        final WorkoutChart chart = new WorkoutChart(
                 "heart_rate",
                 context.getString(R.string.heart_rate),
                 ActivitySummaryEntries.GROUP_HEART_RATE,
-                new LineData(dataset),
+                lineData,
                 integerFormatter,
                 getUnitString(context, UNIT_BPM)
         );
+        chart.setSecondsInZone(analysis.secondsInZone);
+        chart.setZoneThresholds(zones);
+        return chart;
     }
 
     private static WorkoutChart createSpeedChart(final Context context,
@@ -382,51 +515,47 @@ public class DefaultWorkoutCharts {
         final WorkoutChartUnits units = chartUnits(activityKind);
         if (ActivityKind.isRowingActivity(activityKind)) {
             final String unitString = getUnitString(context, units.token(WorkoutChartUnits.Quantity.PACE_500M));
-            final String label = String.format("%s (%s)", context.getString(R.string.Pace), unitString);
-            final LineDataSet dataset = createLineDataSet(context, speedDataPoints, label, ContextCompat.getColor(context, R.color.chart_line_speed));
+            final WorkoutChart.Series lineData = gappedSeries(speedDataPoints, ContextCompat.getColor(context, R.color.chart_line_speed));
             return new WorkoutChart(
                     "pace",
                     context.getString(R.string.Pace),
                     ActivitySummaryEntries.GROUP_SPEED,
-                    new LineData(dataset),
-                    new SpeedYLabelFormatter(UNIT_SECONDS_PER_500_METERS),
+                    lineData,
+                    new SpeedYLabelFormatter(UNIT_SECONDS_PER_500_METERS)::format,
                     unitString
             );
         } else if (ActivityKind.isSwimActivity(activityKind)) {
             final String unitString = getUnitString(context, units.token(WorkoutChartUnits.Quantity.PACE_SWIM));
-            final String label = String.format("%s (%s)", context.getString(R.string.Pace), unitString);
-            final LineDataSet dataset = createLineDataSet(context, speedDataPoints, label, ContextCompat.getColor(context, R.color.chart_line_speed));
+            final WorkoutChart.Series lineData = gappedSeries(speedDataPoints, ContextCompat.getColor(context, R.color.chart_line_speed));
             return new WorkoutChart(
                     "pace",
                     context.getString(R.string.Pace),
                     ActivitySummaryEntries.GROUP_SPEED,
-                    new LineData(dataset),
-                    new SpeedYLabelFormatter(UNIT_SECONDS_PER_100_METERS),
+                    lineData,
+                    new SpeedYLabelFormatter(UNIT_SECONDS_PER_100_METERS)::format,
                     unitString
             );
         } else if (ActivityKind.isPaceActivity(activityKind)) {
             final String unitString = getUnitString(context, units.token(WorkoutChartUnits.Quantity.PACE));
-            final String label = String.format("%s (%s)", context.getString(R.string.Pace), unitString);
-            final LineDataSet dataset = createLineDataSet(context, speedDataPoints, label, ContextCompat.getColor(context, R.color.chart_line_speed));
+            final WorkoutChart.Series lineData = gappedSeries(speedDataPoints, ContextCompat.getColor(context, R.color.chart_line_speed));
             return new WorkoutChart(
                     "pace",
                     context.getString(R.string.Pace),
                     ActivitySummaryEntries.GROUP_SPEED,
-                    new LineData(dataset),
-                    new SpeedYLabelFormatter(UNIT_SECONDS_PER_KM),
+                    lineData,
+                    new SpeedYLabelFormatter(UNIT_SECONDS_PER_KM)::format,
                     unitString
             );
         } else {
             final WorkoutChartUnits.Quantity quantity = WorkoutChartUnits.Quantity.SPEED;
             final String unitString = getUnitString(context, units.token(quantity));
-            final String label = String.format("%s (%s)", context.getString(R.string.Speed), unitString);
-            final LineDataSet dataset = createLineDataSet(context, convertPoints(speedDataPoints, units, quantity), label, ContextCompat.getColor(context, R.color.chart_line_speed));
+            final WorkoutChart.Series lineData = gappedSeries(convertPoints(speedDataPoints, units, quantity), ContextCompat.getColor(context, R.color.chart_line_speed));
             return new WorkoutChart(
                     "speed",
                     context.getString(R.string.Speed),
                     ActivitySummaryEntries.GROUP_SPEED,
-                    new LineData(dataset),
-                    new DecimalValueFormatter(units.decimals(quantity)),
+                    lineData,
+                    new DecimalValueFormatter(units.decimals(quantity))::format,
                     unitString
             );
         }
@@ -436,84 +565,78 @@ public class DefaultWorkoutCharts {
                                                    final ActivityKind.CycleUnit cycleUnit,
                                                    final List<Entry> cadenceDataPoints,
                                                    final Accumulator cadenceAccumulator) {
-        final String label = String.format("%s (%s)", context.getString(R.string.workout_cadence), getUnitString(context, getCadenceUnit(cycleUnit)));
-        final ScatterDataSet dataset = createScatterDataSet(context, cadenceDataPoints, label, ContextCompat.getColor(context, R.color.chart_cadence_circle));
-        final ValueFormatter integerFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+        final String cadenceUnit = getCadenceUnit(cycleUnit);
+        final Function1<Double, String> integerFormatter = value -> String.valueOf(value.intValue());
         float xAxisMaximum = Math.max(
                 (float) (cadenceAccumulator.getMax() + 30),
                 (float) cadenceAccumulator.getAverage() * 2
         );
 
+        final int color = ContextCompat.getColor(context, R.color.chart_cadence_circle);
+        // Cadence sampled every couple of seconds or faster merges into a band as dots, so it is
+        // drawn as a line. Sparser series stay as dots.
+        if (isDenseSeries(cadenceDataPoints)) {
+            final WorkoutChart.Series lineData = gappedSeries(cadenceDataPoints, color);
+            return new WorkoutChart(
+                    "cadence",
+                    context.getString(R.string.workout_cadence),
+                    ActivitySummaryEntries.GROUP_CADENCE,
+                    lineData,
+                    integerFormatter,
+                    getUnitString(context, cadenceUnit),
+                    0.0,
+                    (double) xAxisMaximum
+            );
+        }
+
+        final WorkoutChart.Series dataset = new WorkoutChart.Series(toPoints(cadenceDataPoints), color, null, true);
         return new WorkoutChart(
                 "cadence",
                 context.getString(R.string.workout_cadence),
                 ActivitySummaryEntries.GROUP_CADENCE,
-                new ScatterData(dataset),
+                dataset,
                 integerFormatter,
-                getUnitString(context, UNIT_SPM),
-                lineChart -> {
-                    YAxis yAxisLeft = lineChart.getAxisLeft();
-                    yAxisLeft.setAxisMinimum(0);
-                    yAxisLeft.setAxisMaximum(xAxisMaximum);
-                    YAxis yAxisRight = lineChart.getAxisRight();
-                    yAxisRight.setAxisMinimum(0);
-                    yAxisRight.setAxisMaximum(xAxisMaximum);
-                    return kotlin.Unit.INSTANCE;
-                }
+                getUnitString(context, cadenceUnit),
+                0.0,
+                (double) xAxisMaximum
         );
     }
 
     private static WorkoutChart createPowerChart(final Context context,
                                                  final List<Entry> powerDataPoints) {
-        final String label = String.format("%s (%s)", context.getString(R.string.workout_power), getUnitString(context, UNIT_WATT));
-        LineDataSet dataset = createLineDataSet(context, powerDataPoints, label, context.getResources().getColor(R.color.chart_line_power));
-        final ValueFormatter integerFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
-        return new WorkoutChart("power", context.getString(R.string.workout_power), ActivitySummaryEntries.GROUP_POWER, new LineData(dataset), integerFormatter, getUnitString(context, UNIT_WATT));
+        final WorkoutChart.Series lineData = gappedSeries(powerDataPoints, ContextCompat.getColor(context, R.color.chart_line_power));
+        final Function1<Double, String> integerFormatter = value -> String.valueOf(value.intValue());
+        return new WorkoutChart("power", context.getString(R.string.workout_power), ActivitySummaryEntries.GROUP_POWER, lineData, integerFormatter, getUnitString(context, UNIT_WATT));
     }
 
     private static WorkoutChart createRespiratoryRateChart(final Context context,
                                                            final List<Entry> powerDataPoints) {
-        final String label = String.format("%s (%s)", context.getString(R.string.respiratoryrate), getUnitString(context, UNIT_BREATHS_PER_MIN));
-        LineDataSet dataset = createLineDataSet(context, powerDataPoints, label, context.getResources().getColor(R.color.respiratory_rate_color));
-        final ValueFormatter integerFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+        final WorkoutChart.Series lineData = gappedSeries(powerDataPoints, ContextCompat.getColor(context, R.color.respiratory_rate_color));
+        final Function1<Double, String> integerFormatter = value -> String.valueOf(value.intValue());
         return new WorkoutChart(
                 "respiratory_rate",
                 context.getString(R.string.respiratoryrate),
                 ActivitySummaryEntries.GROUP_RESPIRATORY_RATE,
-                new LineData(dataset),
+                lineData,
                 integerFormatter,
                 getUnitString(context, UNIT_BREATHS_PER_MIN)
         );
     }
 
     private static WorkoutChart createDepthChart(final Context context,
-                                                     final List<Entry> depthDataPoints) {
+                                                 final List<Entry> depthDataPoints) {
         final WorkoutChartUnits units = chartUnits();
         final WorkoutChartUnits.Quantity quantity = WorkoutChartUnits.Quantity.DEPTH;
         final String unitString = getUnitString(context, units.token(quantity));
-        final String label = String.format("%s(%s)", context.getString(R.string.diving_depth), unitString);
-        final LineDataSet dataset = createLineDataSet(context, convertPoints(depthDataPoints, units, quantity), label, ContextCompat.getColor(context, R.color.chart_line_depth));
+        // Depth changes continuously during a dive, so it's safe to interpolate across a gap
+        // rather than break the segment.
+        final WorkoutChart.Series lineData = series(convertPoints(depthDataPoints, units, quantity), ContextCompat.getColor(context, R.color.chart_line_depth));
         return new WorkoutChart(
                 "diving_depth",
                 context.getString(R.string.diving_depth),
                 ActivitySummaryEntries.GROUP_DIVING,
-                new LineData(dataset),
-                new DecimalValueFormatter(units.decimals(quantity)),
+                lineData,
+                new DecimalValueFormatter(units.decimals(quantity))::format,
                 unitString
         );
     }
@@ -524,8 +647,9 @@ public class DefaultWorkoutCharts {
         final WorkoutChartUnits units = chartUnits();
         final WorkoutChartUnits.Quantity quantity = WorkoutChartUnits.Quantity.TEMPERATURE;
         final String unitString = getUnitString(context, units.token(quantity));
-        final String label = String.format("%s(%s)", context.getString(R.string.menuitem_temperature), unitString);
-        final LineDataSet dataset = createLineDataSet(context, convertPoints(temperatureDataPoints, units, quantity), label, ContextCompat.getColor(context, R.color.chart_line_heart_rate));
+        // Ambient temperature drifts slowly and gradually, so it's safe to interpolate across
+        // a gap rather than break the segment.
+        final WorkoutChart.Series lineData = series(convertPoints(temperatureDataPoints, units, quantity), ContextCompat.getColor(context, R.color.chart_line_heart_rate));
         // axis bounds mirror the plotted (already converted) values
         final float axisMin = (float) units.convert(quantity, 0);
         final float axisMax = (float) units.convert(quantity, Math.max(35, temperatureAccumulator.getMax() + 5));
@@ -533,18 +657,11 @@ public class DefaultWorkoutCharts {
                 "temperature",
                 context.getString(R.string.menuitem_temperature),
                 ActivitySummaryEntries.GROUP_TEMPERATURE,
-                new LineData(dataset),
-                new DecimalValueFormatter(units.decimals(quantity)),
+                lineData,
+                new DecimalValueFormatter(units.decimals(quantity))::format,
                 unitString,
-                lineChart -> {
-                    YAxis yAxisLeft = lineChart.getAxisLeft();
-                    yAxisLeft.setAxisMinimum(axisMin);
-                    yAxisLeft.setAxisMaximum(axisMax);
-                    YAxis yAxisRight = lineChart.getAxisRight();
-                    yAxisRight.setAxisMinimum(axisMin);
-                    yAxisRight.setAxisMaximum(axisMax);
-                    return kotlin.Unit.INSTANCE;
-                }
+                (double) axisMin,
+                (double) axisMax
         );
     }
 
@@ -553,110 +670,92 @@ public class DefaultWorkoutCharts {
         final WorkoutChartUnits units = chartUnits();
         final WorkoutChartUnits.Quantity quantity = WorkoutChartUnits.Quantity.DISTANCE;
         final String unitString = getUnitString(context, units.token(quantity));
-        final String label = String.format("%s(%s)", context.getString(R.string.distance), unitString);
-        final LineDataSet dataset = createLineDataSet(context, convertPoints(distancePoints, units, quantity), label, ContextCompat.getColor(context, R.color.chart_line_distance));
+        final WorkoutChart.Series lineData = gappedSeries(convertPoints(distancePoints, units, quantity), ContextCompat.getColor(context, R.color.chart_line_distance));
         return new WorkoutChart(
                 "chart_distance",
                 context.getString(R.string.distance),
                 ActivitySummaryEntries.GROUP_DISTANCE,
-                new LineData(dataset),
-                new DecimalValueFormatter(units.decimals(quantity)),
+                lineData,
+                new DecimalValueFormatter(units.decimals(quantity))::format,
                 unitString
         );
     }
 
     private static WorkoutChart createBodyEnergyChart(final Context context,
-                                                  final List<Entry> bodyEnergyPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.body_energy), getUnitString(context, UNIT_PERCENTAGE));
-        final LineDataSet dataset = createLineDataSet(context, bodyEnergyPoints, label, ContextCompat.getColor(context, R.color.chart_line_body_energy));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+                                                      final List<Entry> bodyEnergyPoints) {
+        // Body energy is a slowly-changing reserve metric, so it's safe to interpolate across
+        // a gap rather than break the segment.
+        final WorkoutChart.Series lineData = series(bodyEnergyPoints, ContextCompat.getColor(context, R.color.chart_line_body_energy));
+        final Function1<Double, String> valueFormatter = value -> String.valueOf(value.intValue());
         return new WorkoutChart(
                 "chart_body_energy",
                 context.getString(R.string.body_energy),
                 ActivitySummaryEntries.GROUP_TRAINING_EFFECT,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_PERCENTAGE)
         );
     }
 
     private static WorkoutChart createStaminaChart(final Context context,
-                                                      final List<Entry> staminaPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.stamina), getUnitString(context, UNIT_PERCENTAGE));
-        final LineDataSet dataset = createLineDataSet(context, staminaPoints, label, ContextCompat.getColor(context, R.color.chart_line_stamina));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+                                                   final List<Entry> staminaPoints) {
+        // Stamina is a slowly draining/recovering reserve, so it's safe to interpolate across
+        // a gap rather than break the segment.
+        final WorkoutChart.Series lineData = series(staminaPoints, ContextCompat.getColor(context, R.color.chart_line_stamina));
+        final Function1<Double, String> valueFormatter = value -> String.valueOf(value.intValue());
         return new WorkoutChart(
                 "chart_stamina",
                 context.getString(R.string.stamina),
                 ActivitySummaryEntries.GROUP_TRAINING_EFFECT,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_PERCENTAGE)
         );
     }
 
     private static WorkoutChart createStepLengthChart(final Context context,
-                                                  final List<Entry> stepLengthPoints) {
+                                                      final List<Entry> stepLengthPoints) {
         final WorkoutChartUnits units = chartUnits();
         final WorkoutChartUnits.Quantity quantity = WorkoutChartUnits.Quantity.STEP_LENGTH;
         final String unitString = getUnitString(context, units.token(quantity));
-        final String label = String.format("%s(%s)", context.getString(R.string.step_length), unitString);
-        final LineDataSet dataset = createLineDataSet(context, convertPoints(stepLengthPoints, units, quantity), label, ContextCompat.getColor(context, R.color.chart_line_step_length));
+        final WorkoutChart.Series lineData = gappedSeries(convertPoints(stepLengthPoints, units, quantity), ContextCompat.getColor(context, R.color.chart_line_step_length));
         return new WorkoutChart(
                 "chart_step_length",
                 context.getString(R.string.step_length),
                 ActivitySummaryEntries.GROUP_STEPS,
-                new LineData(dataset),
-                new DecimalValueFormatter(units.decimals(quantity)),
+                lineData,
+                new DecimalValueFormatter(units.decimals(quantity))::format,
                 unitString
         );
     }
 
     private static WorkoutChart createCnsToxicityChart(final Context context,
                                                        final List<Entry> cnsToxicityPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.diving_cns_toxicity), getUnitString(context, UNIT_PERCENTAGE));
-        final LineDataSet dataset = createLineDataSet(context, cnsToxicityPoints, label, ContextCompat.getColor(context, R.color.chart_cns_toxicity));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+        // CNS toxicity decays continuously over time (even during a pause), so it's safe to
+        // interpolate across a gap rather than break the segment.
+        final WorkoutChart.Series lineData = series(cnsToxicityPoints, ContextCompat.getColor(context, R.color.chart_cns_toxicity));
+        final Function1<Double, String> valueFormatter = value -> String.valueOf(value.intValue());
         return new WorkoutChart(
                 "chart_cns_toxicity",
                 context.getString(R.string.diving_cns_toxicity),
                 ActivitySummaryEntries.GROUP_DIVING,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_PERCENTAGE)
         );
     }
 
     private static WorkoutChart createN2LoadChart(final Context context,
-                                                       final List<Entry> n2LoadPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.diving_nitrogen_load), getUnitString(context, UNIT_PERCENTAGE));
-        final LineDataSet dataset = createLineDataSet(context, n2LoadPoints, label, ContextCompat.getColor(context, R.color.chart_n2_load));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+                                                  final List<Entry> n2LoadPoints) {
+        // N2 load changes continuously over time (even during a pause, as nitrogen off-gasses),
+        // so it's safe to interpolate across a gap rather than break the segment.
+        final WorkoutChart.Series lineData = series(n2LoadPoints, ContextCompat.getColor(context, R.color.chart_n2_load));
+        final Function1<Double, String> valueFormatter = value -> String.valueOf(value.intValue());
         return new WorkoutChart(
                 "chart_n2_load",
                 context.getString(R.string.diving_nitrogen_load),
                 ActivitySummaryEntries.GROUP_DIVING,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_PERCENTAGE)
         );
@@ -664,19 +763,13 @@ public class DefaultWorkoutCharts {
 
     private static WorkoutChart createVerticalOscillationChart(final Context context,
                                                                final List<Entry> verticalOscillationPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.vertical_oscillation), getUnitString(context, UNIT_MM));
-        final LineDataSet dataset = createLineDataSet(context, verticalOscillationPoints, label, ContextCompat.getColor(context, R.color.chart_line_stride));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+        final WorkoutChart.Series lineData = gappedSeries(verticalOscillationPoints, ContextCompat.getColor(context, R.color.chart_line_stride));
+        final Function1<Double, String> valueFormatter = value -> String.valueOf(value.intValue());
         return new WorkoutChart(
                 "chart_vertical_oscillation",
                 context.getString(R.string.vertical_oscillation),
                 ActivitySummaryEntries.GROUP_RUNNING_FORM,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_MM)
         );
@@ -684,19 +777,13 @@ public class DefaultWorkoutCharts {
 
     private static WorkoutChart createStanceTimePercentChart(final Context context,
                                                              final List<Entry> stanceTimePercentPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.stance_time_percent), getUnitString(context, UNIT_PERCENTAGE));
-        final LineDataSet dataset = createLineDataSet(context, stanceTimePercentPoints, label, ContextCompat.getColor(context, R.color.chart_line_swolf));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.format(java.util.Locale.ROOT, "%.1f", value);
-            }
-        };
+        final WorkoutChart.Series lineData = gappedSeries(stanceTimePercentPoints, ContextCompat.getColor(context, R.color.chart_line_swolf));
+        final Function1<Double, String> valueFormatter = value -> String.format(java.util.Locale.ROOT, "%.1f", value);
         return new WorkoutChart(
                 "chart_stance_time_percent",
                 context.getString(R.string.stance_time_percent),
                 ActivitySummaryEntries.GROUP_RUNNING_FORM,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_PERCENTAGE)
         );
@@ -704,19 +791,13 @@ public class DefaultWorkoutCharts {
 
     private static WorkoutChart createStanceTimeChart(final Context context,
                                                       final List<Entry> stanceTimePoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.ground_contact_time), getUnitString(context, UNIT_MILLISECONDS));
-        final LineDataSet dataset = createLineDataSet(context, stanceTimePoints, label, ContextCompat.getColor(context, R.color.chart_line_step_length));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+        final WorkoutChart.Series lineData = gappedSeries(stanceTimePoints, ContextCompat.getColor(context, R.color.chart_line_step_length));
+        final Function1<Double, String> valueFormatter = value -> String.valueOf(value.intValue());
         return new WorkoutChart(
                 "chart_stance_time",
                 context.getString(R.string.ground_contact_time),
                 ActivitySummaryEntries.GROUP_RUNNING_FORM,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_MILLISECONDS)
         );
@@ -724,19 +805,13 @@ public class DefaultWorkoutCharts {
 
     private static WorkoutChart createVerticalRatioChart(final Context context,
                                                          final List<Entry> verticalRatioPoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.vertical_ratio), getUnitString(context, UNIT_PERCENTAGE));
-        final LineDataSet dataset = createLineDataSet(context, verticalRatioPoints, label, ContextCompat.getColor(context, R.color.chart_line_stamina));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.format(java.util.Locale.ROOT, "%.1f", value);
-            }
-        };
+        final WorkoutChart.Series lineData = gappedSeries(verticalRatioPoints, ContextCompat.getColor(context, R.color.chart_line_stamina));
+        final Function1<Double, String> valueFormatter = value -> String.format(java.util.Locale.ROOT, "%.1f", value);
         return new WorkoutChart(
                 "chart_vertical_ratio",
                 context.getString(R.string.vertical_ratio),
                 ActivitySummaryEntries.GROUP_RUNNING_FORM,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_PERCENTAGE)
         );
@@ -744,19 +819,13 @@ public class DefaultWorkoutCharts {
 
     private static WorkoutChart createStanceTimeBalanceChart(final Context context,
                                                              final List<Entry> stanceTimeBalancePoints) {
-        final String label = String.format("%s(%s)", context.getString(R.string.ground_contact_time_balance), getUnitString(context, UNIT_PERCENTAGE));
-        final LineDataSet dataset = createLineDataSet(context, stanceTimeBalancePoints, label, ContextCompat.getColor(context, R.color.chart_line_body_energy));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.format(java.util.Locale.ROOT, "%.1f", value);
-            }
-        };
+        final WorkoutChart.Series lineData = gappedSeries(stanceTimeBalancePoints, ContextCompat.getColor(context, R.color.chart_line_body_energy));
+        final Function1<Double, String> valueFormatter = value -> String.format(java.util.Locale.ROOT, "%.1f", value);
         return new WorkoutChart(
                 "chart_stance_time_balance",
                 context.getString(R.string.ground_contact_time_balance),
                 ActivitySummaryEntries.GROUP_RUNNING_FORM,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 getUnitString(context, UNIT_PERCENTAGE)
         );
@@ -764,19 +833,13 @@ public class DefaultWorkoutCharts {
 
     private static WorkoutChart createPerformanceConditionChart(final Context context,
                                                                 final List<Entry> performanceConditionPoints) {
-        final String label = context.getString(R.string.performance_condition);
-        final LineDataSet dataset = createLineDataSet(context, performanceConditionPoints, label, ContextCompat.getColor(context, R.color.chart_line_elevation));
-        final ValueFormatter valueFormatter = new ValueFormatter() {
-            @Override
-            public String getFormattedValue(float value) {
-                return String.valueOf((int) value);
-            }
-        };
+        final WorkoutChart.Series lineData = gappedSeries(performanceConditionPoints, ContextCompat.getColor(context, R.color.chart_line_elevation));
+        final Function1<Double, String> valueFormatter = value -> String.valueOf(value.intValue());
         return new WorkoutChart(
                 "chart_performance_condition",
                 context.getString(R.string.performance_condition),
                 ActivitySummaryEntries.GROUP_PERFORMANCE_CONDITION,
-                new LineData(dataset),
+                lineData,
                 valueFormatter,
                 ""
         );
@@ -807,51 +870,98 @@ public class DefaultWorkoutCharts {
                                              final WorkoutChartUnits.Quantity quantity) {
         final List<Entry> converted = new ArrayList<>(points.size());
         for (final Entry entry : points) {
-            converted.add(new Entry(entry.getX(), (float) units.convert(quantity, entry.getY())));
+            converted.add(new Entry<>(entry.getX(), (float) units.convert(quantity, entry.getY()), null, null));
         }
         return converted;
     }
 
-    public static String getUnitString(final Context context, final String unit) {
-        final int resId = context.getResources().getIdentifier(unit, "string", context.getPackageName());
-        if (resId != 0) {
-            return context.getString(resId);
+    // A gap between consecutive points larger than this multiple of the series' median
+    // sample gap starts a new segment, and is not bridged by an interpolated line.
+    private static final float GAP_THRESHOLD_FACTOR = 5f;
+
+    // Failsafe for devices with noisy data / too many gaps.
+    private static final int MAX_SEGMENTS = 50;
+
+    // Median sample gap, in ms, at or below which a cadence series is drawn as a line.
+    private static final float DENSE_SAMPLE_GAP_MS = 2000f;
+
+    private static float[] sampleGaps(final List<Entry> entries) {
+        final float[] gaps = new float[entries.size() - 1];
+        for (int i = 1; i < entries.size(); i++) {
+            gaps[i - 1] = entries.get(i).getX() - entries.get(i - 1).getX();
         }
-        return unit;
+        return gaps;
     }
 
-    public static LineDataSet createLineDataSet(final Context context,
-                                                final List<Entry> entities,
-                                                final String label,
-                                                final int color) {
-        final LineDataSet dataSet = new LineDataSet(entities, label);
-        dataSet.setMode(LineDataSet.Mode.HORIZONTAL_BEZIER);
-        dataSet.setCubicIntensity(0.05f);
-        dataSet.setDrawCircles(false);
-        dataSet.setAxisDependency(YAxis.AxisDependency.RIGHT);
-        dataSet.setColor(color);
-        dataSet.setValueTextColor(GBApplication.getSecondaryTextColor(context));
-        dataSet.setLineWidth(1.5f);
-        dataSet.setHighlightLineWidth(2f);
-        dataSet.setDrawValues(false);
-        dataSet.setDrawHorizontalHighlightIndicator(false);
-        return dataSet;
+    private static float median(final float[] values) {
+        final float[] sorted = values.clone();
+        Arrays.sort(sorted);
+        return sorted[sorted.length / 2];
     }
 
-    public static ScatterDataSet createScatterDataSet(final Context context,
-                                                      final List<Entry> entities,
-                                                      final String label,
-                                                      final int color) {
-        final ScatterDataSet dataSet = new ScatterDataSet(entities, label);
-        dataSet.setAxisDependency(YAxis.AxisDependency.RIGHT);
-        dataSet.setColor(color);
-        dataSet.setValueTextColor(GBApplication.getSecondaryTextColor(context));
-        dataSet.setHighlightLineWidth(2f);
-        dataSet.setDrawValues(false);
-        dataSet.setDrawHorizontalHighlightIndicator(false);
-        dataSet.setScatterShape(ScatterChart.ScatterShape.CIRCLE);
-        dataSet.setScatterShapeSize(10f);
-        return dataSet;
+    @VisibleForTesting
+    static boolean isDenseSeries(final List<Entry> entries) {
+        return entries.size() >= 3 && median(sampleGaps(entries)) <= DENSE_SAMPLE_GAP_MS;
+    }
+
+    /**
+     * The spacing above which two consecutive samples count as interrupted rather than continuous,
+     * in the series' own x units: {@link #GAP_THRESHOLD_FACTOR} times its median sample gap. Returns
+     * 0 for a series too short or too irregular to have a meaningful spacing, meaning "never a gap".
+     * Time-in-zone uses the same threshold as the chart, so a stretch the chart draws as a gap is
+     * also a stretch that accumulates no zone time.
+     */
+    static float gapThreshold(final List<Entry> entries) {
+        if (entries.size() < 3) {
+            return 0f;
+        }
+        final float medianGap = median(sampleGaps(entries));
+        if (medianGap <= 0) {
+            // Duplicate timestamps, so there is nothing to compare a gap against.
+            return 0f;
+        }
+        return medianGap * GAP_THRESHOLD_FACTOR;
+    }
+
+    private static final double MS_PER_SECOND = 1000.0;
+
+    /**
+     * A series broken after any gap larger than {@link #gapThreshold} (e.g. a paused workout, or a sensor
+     * dropout), so no misleading line is drawn across it.
+     */
+    @VisibleForTesting
+    static WorkoutChart.Series gappedSeries(final List<Entry> entries, final int color) {
+        return new WorkoutChart.Series(toPoints(entries), color, maxGapSeconds(entries));
+    }
+
+    private static WorkoutChart.Series series(final List<Entry> entries, final int color) {
+        return new WorkoutChart.Series(toPoints(entries), color);
+    }
+
+    /**
+     * {@link #gapThreshold} in seconds, or null for a series that should not break.
+     */
+    @VisibleForTesting
+    static Double maxGapSeconds(final List<Entry> entries) {
+        final float gapThreshold = gapThreshold(entries);
+        if (gapThreshold <= 0) {
+            return null;
+        }
+        int gaps = 0;
+        for (final float gap : sampleGaps(entries)) {
+            if (gap > gapThreshold && ++gaps >= MAX_SEGMENTS) {
+                return null;
+            }
+        }
+        return gapThreshold / MS_PER_SECOND;
+    }
+
+    private static List<ChartPoint> toPoints(final List<Entry> entries) {
+        final List<ChartPoint> points = new ArrayList<>(entries.size());
+        for (final Entry<?> entry : entries) {
+            points.add(new ChartPoint(entry.getX() / MS_PER_SECOND, entry.getY(), null));
+        }
+        return points;
     }
 
     public static String getCadenceUnit(final ActivityKind.CycleUnit unit) {

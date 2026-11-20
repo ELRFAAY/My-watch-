@@ -63,14 +63,14 @@ public class GBZipFile {
      * @param data The data to check.
      * @return Whether data resembles a ZIP file.
      */
-    public static boolean isZipFile(byte[] data) {
+    public static boolean isZipFile(final byte[] data) {
         return ArrayUtils.equals(data, ZIP_HEADER, 0);
     }
 
     /**
      * Reads the contents of file at path into a byte array.
      * @param path Path of the file in the ZIP file.
-     * @return byte array contatining the contents of the requested file.
+     * @return byte array containing the contents of the requested file.
      * @throws ZipFileException If the specified path does not exist or references a directory, or if some other I/O error occurs. In other words, if return value would otherwise be null.
      */
     public byte[] getFileFromZip(final String path) throws ZipFileException {

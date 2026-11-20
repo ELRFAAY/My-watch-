@@ -107,14 +107,16 @@ public class TestSampleProvider extends AbstractSampleProvider<TestSampleProvide
         if (getDevice().getDeviceCoordinator().supportsRemSleep(getDevice())) {
             sleepStages = ArrayUtils.add(sleepStages, ActivityKind.REM_SLEEP.getCode());
         }
+        final boolean supportsAwakeSleep = getDevice().getDeviceCoordinator().supportsAwakeSleep(getDevice());
         int sleepStageCurrent = 0;
         int sleepStageDirection = 1;
         int sleepStageDurationRemaining = TestDeviceRand.randInt(timestamp_from * 1000L, 30, 90);
+        int awakeDurationRemaining = 0;
 
         boolean isActive = false;
         float dayActivityFactor = TestDeviceRand.randFloat(timestamp_from * 1000L, 0f, 1f);
-        int steps = (int) (TestDeviceRand.randInt(timestamp_from * 1000L, 0, 100) * dayActivityFactor);
-        int intensity = TestDeviceRand.randInt(timestamp_from * 1000L, 0, 100);
+        int steps = 0;
+        int intensity = 0;
         int hr = TestDeviceRand.randInt(timestamp_from * 1000L, minHeartRateValue, maxHeartRateValue);
 
         final long bedtimeHour = TestDeviceRand.randInt(timestamp_from, 21, 22);
@@ -123,8 +125,9 @@ public class TestSampleProvider extends AbstractSampleProvider<TestSampleProvide
         final long wakeMinute = TestDeviceRand.randInt(timestamp_from, 0, 59);
 
         final Calendar cal = GregorianCalendar.getInstance();
+        final long timestampEnd = Math.min(timestamp_to * 1000L, System.currentTimeMillis());
 
-        for (long ts = timestamp_from * 1000L; ts < timestamp_to * 1000L; ts += 60 * 1000L) {
+        for (long ts = timestamp_from * 1000L; ts < timestampEnd; ts += 60 * 1000L) {
             cal.setTimeInMillis(ts);
             final int h = cal.get(Calendar.HOUR_OF_DAY);
             final int m = cal.get(Calendar.MINUTE);
@@ -146,11 +149,53 @@ public class TestSampleProvider extends AbstractSampleProvider<TestSampleProvide
                 isActive = TestDeviceRand.randBool(ts, 0.05F);
             }
 
+            // Make awake phases last a few minutes and occur about twice per night,
+            // to avoid random micro-spikes
+            if (!isSleep || !supportsAwakeSleep) {
+                awakeDurationRemaining = 0;
+            } else if (awakeDurationRemaining > 0) {
+                awakeDurationRemaining--;
+            } else if (TestDeviceRand.randBool(ts, 0.004f)) {
+                awakeDurationRemaining = TestDeviceRand.randInt(ts, 3, 15);
+            }
+            final boolean isAwakeSleep = awakeDurationRemaining > 0;
+
+            final int targetHr;
+            final int targetIntensity;
+            final int targetSteps;
+            if (isSleep) {
+                targetHr = TestDeviceRand.randInt(ts, 48, 62);
+                targetIntensity = TestDeviceRand.randInt(ts, 0, 10);
+                targetSteps = 0;
+            } else if (isActive) {
+                targetHr = TestDeviceRand.randInt(ts, 95, 145);
+                targetIntensity = (int) (TestDeviceRand.randInt(ts, 40, 100) * dayActivityFactor);
+                targetSteps = (int) (TestDeviceRand.randInt(ts, 60, 120) * dayActivityFactor);
+            } else {
+                targetHr = TestDeviceRand.randInt(ts, 62, 85);
+                targetIntensity = TestDeviceRand.randInt(ts, 0, 20);
+                targetSteps = TestDeviceRand.randInt(ts, 0, 10);
+            }
+
+            hr += Math.max(-4, Math.min(4, targetHr - hr));
+            hr = Math.min(maxHeartRateValue, Math.max(minHeartRateValue, hr));
+            intensity += (targetIntensity - intensity) / 2;
+            steps += (targetSteps - steps) / 2;
+
             if (TestDeviceRand.randBool(ts, 0.85f)) {
+                final int kind;
+                if (isAwakeSleep) {
+                    kind = ActivityKind.AWAKE_SLEEP.getCode();
+                } else if (isSleep) {
+                    kind = sleepStages[sleepStageCurrent];
+                } else {
+                    kind = ActivityKind.UNKNOWN.getCode();
+                }
+
                 samples.add(new TestActivitySample(
                         (int) (ts / 1000),
-                        isSleep ? sleepStages[sleepStageCurrent] : ActivityKind.UNKNOWN.getCode(),
-                        isActive ? steps : 0,
+                        kind,
+                        steps,
                         intensity,
                         hr
                 ));
@@ -166,11 +211,6 @@ public class TestSampleProvider extends AbstractSampleProvider<TestSampleProvide
                     }
                 }
             }
-
-            steps += (int) (TestDeviceRand.randInt(ts, -steps, 100 - steps) * dayActivityFactor);
-            intensity += TestDeviceRand.randInt(ts, -1, 1);
-            hr += TestDeviceRand.randInt(ts, -2, 2);
-            hr = Math.min(maxHeartRateValue, Math.max(minHeartRateValue, hr));
         }
 
         return samples;
@@ -267,7 +307,8 @@ public class TestSampleProvider extends AbstractSampleProvider<TestSampleProvide
 
         @Override
         public int getActiveCalories() {
-            return (int) Math.round(steps * 0.04);
+            // ~0.04 kcal per step
+            return steps * 40;
         }
     }
 }

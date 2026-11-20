@@ -1,3 +1,21 @@
+/*  Copyright (C) 2024-2026 José Rebelo, Daniele Gobbetti, Sparronator9999, Arjan Schrijver,
+                            Thomas Kuehne, Dominic Karvik
+
+    This file is part of Gadgetbridge.
+
+    Gadgetbridge is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published
+    by the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    Gadgetbridge is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU Affero General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>. */
+
 package nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.http.interceptors;
 
 import android.location.Location;
@@ -8,9 +26,7 @@ import androidx.annotation.Nullable;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 
-import net.e175.klaus.solarpositioning.DeltaT;
-import net.e175.klaus.solarpositioning.SPA;
-import net.e175.klaus.solarpositioning.SunriseResult;
+import net.e175.klaus.solarpositioning.SolarEvents;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -26,7 +42,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-import lineageos.weather.util.WeatherUtils;
+import lineageos.weather.util.TemperatureUtils;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.model.weather.Weather;
 import nodomain.freeyourgadget.gadgetbridge.model.weather.WeatherMapper;
@@ -47,7 +63,8 @@ public class WeatherInterceptor implements HttpInterceptor {
 
     @Override
     public boolean supports(@NonNull final GarminHttpRequest request) {
-        return ("api.gcs.garmin.com".equals(request.getDomain()) || "cache.dciwx.com".equals(request.getDomain())) &&
+        return ("api.gcs.garmin.com".equals(request.getDomain()) || "api.gcs.garmin.cn".equals(request.getDomain())
+                    || "cache.dciwx.com".equals(request.getDomain())) &&
                 request.getPath().startsWith("/weather/");
     }
 
@@ -189,7 +206,7 @@ public class WeatherInterceptor implements HttpInterceptor {
 
     @GsonSerialized
     public static class WeatherForecastDay {
-        public int dayOfWeek; // v2: 1 monday .. 7 sunday, v1: 1 sunday
+        public int dayOfWeek; // v2: 1 Monday .. 7 Sunday, v1: 1 Sunday
         public String description;
         public String summary;
         public WeatherValue high;
@@ -226,16 +243,11 @@ public class WeatherInterceptor implements HttpInterceptor {
             } else {
                 final Location lastKnownLocation = new CurrentPosition().getLastKnownLocation();
 
-                final SunriseResult sunriseResult = SPA.calculateSunriseTransitSet(
-                        date.toZonedDateTime(),
-                        lastKnownLocation.getLatitude(),
-                        lastKnownLocation.getLongitude(),
-                        DeltaT.estimate(date.toZonedDateTime().toLocalDate())
-                );
+                final SolarEvents.Day solarDay = WeatherSpec.solarDay(date, lastKnownLocation);
 
-                if (sunriseResult instanceof SunriseResult.RegularDay regularDay) {
-                    epochSunrise = (int) (regularDay.sunrise().toInstant().getEpochSecond());
-                    epochSunset = (int) (regularDay.sunset().toInstant().getEpochSecond());
+                if (!solarDay.rises().isEmpty() && !solarDay.sets().isEmpty()) {
+                    epochSunrise = (int) solarDay.rises().get(0).toEpochSecond();
+                    epochSunset = (int) solarDay.sets().get(0).toEpochSecond();
                 }
             }
 
@@ -325,8 +337,8 @@ public class WeatherInterceptor implements HttpInterceptor {
     public static class WeatherAltimeterCalibration {
         public UncertainValue temperature; // Celsius - 11.89999... / 100
         public UncertainValue pressure; // Pa - 101494.79xxx... / 100
-        public Long forecastTime; // unix epoch seconds
-        public Long forecastIssueTime; // unix epoch seconds
+        public Long forecastTime; // Unix epoch seconds
+        public Long forecastIssueTime; // Unix epoch seconds
     }
 
     @GsonSerialized
@@ -424,7 +436,7 @@ public class WeatherInterceptor implements HttpInterceptor {
 
     private static WeatherValue getTemperature(final int kelvin, final String unit) {
         return switch (unit) {
-            case "FAHRENHEIT" -> new WeatherValue(WeatherUtils.celsiusToFahrenheit(kelvin - 273.15), "FAHRENHEIT");
+            case "FAHRENHEIT" -> new WeatherValue(TemperatureUtils.celsiusToFahrenheit(kelvin - 273.15), "FAHRENHEIT");
             case "KELVIN" -> new WeatherValue(kelvin, "KELVIN");
             case "CELSIUS" ->
                 // #4313 - We do a "wrong" conversion to celsius on purpose

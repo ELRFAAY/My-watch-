@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.util.healthconnect
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.VisibleForTesting
 import androidx.core.content.edit
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.records.*
@@ -33,6 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericMetricSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.GlucoseSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
@@ -41,8 +43,11 @@ import nodomain.freeyourgadget.gadgetbridge.entities.HealthConnectSleepSession
 import nodomain.freeyourgadget.gadgetbridge.entities.HealthConnectSleepSessionDao
 import nodomain.freeyourgadget.gadgetbridge.entities.HealthConnectSyncState
 import nodomain.freeyourgadget.gadgetbridge.entities.HealthConnectSyncStateDao
+import nodomain.freeyourgadget.gadgetbridge.entities.HealthConnectWorkoutSyncFailureDao
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.model.MetricSample
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample
+import nodomain.freeyourgadget.gadgetbridge.model.SleepSession
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectPermissionManager.PREF_KEY_LAST_GRANTED_HC_PERMISSIONS
 import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.syncers.*
@@ -317,7 +322,7 @@ class HealthConnectUtils {
                     totalDataTypesSkipped++
                     continue@dataTypeLoop
                 }
-                
+
                 var timestampToPersistForThisDataType = timestampRange.first
                 val currentDataTypeStartTsFromDb = timestampRange.first
                 val currentDataTypeEndTsFromDb = timestampRange.second
@@ -380,28 +385,26 @@ class HealthConnectUtils {
                     } else {
                         currentSliceEndTs
                     }
-                    val baseQueryStartTs = currentSliceStartTs.minusSeconds(lookBackInSeconds)
-                    // For SLEEP, extend the fetch back to cover any stored night that began before the
-                    // plain look-back window, so SleepAnalysis re-derives its full stage list instead
-                    // of a clipped tail (issue #6453). Clamped to one extra look-back.
-                    val queryStartTs = if (isSleep) {
-                        SleepSyncer.sleepQueryStart(
-                            rows = sleepRows,
-                            baseStart = baseQueryStartTs,
-                            end = queryEndTs,
-                            floor = baseQueryStartTs.minusSeconds(lookBackInSeconds)
-                        )
-                    } else {
-                        baseQueryStartTs
-                    }
+                    val queryStartTs = currentSliceStartTs.minusSeconds(lookBackInSeconds)
                     LOG.info("$HC_SYNC_TAG Querying Gadgetbridge DB for {}({}) from {} to {}", gbDevice.aliasOrName, dataType.name, queryStartTs, queryEndTs)
 
                     // Fetch activityBasedSamples under their own lock if needed for the current dataType
-                    val activityBasedSamples: List<ActivitySample>? = 
-                        if (dataType == HealthConnectPermissionManager.HealthConnectDataType.ACTIVITY || 
-                            dataType == HealthConnectPermissionManager.HealthConnectDataType.SLEEP) {
+                    val activityBasedSamples: List<ActivitySample>? =
+                        if (dataType == HealthConnectPermissionManager.HealthConnectDataType.ACTIVITY) {
                             GBApplication.acquireDbReadOnly().use { db ->
                                 getActivitySamples(db, gbDevice, queryStartTs.epochSecond.toInt(), queryEndTs.epochSecond.toInt())
+                            }
+                        } else {
+                            null
+                        }
+
+                    // Sleep sessions are fetched whole (padded, re-derived from scratch every slice)
+                    // by the sleep session provider itself, so there is no clipped-tail risk here
+                    // (issue #6453) - no extra fetch-window widening needed.
+                    val sleepSessionsForSlice: List<SleepSession>? =
+                        if (isSleep) {
+                            GBApplication.acquireDbReadOnly().use { db ->
+                                getSleepSessions(db, gbDevice, queryStartTs.epochSecond.toInt(), queryEndTs.epochSecond.toInt())
                             }
                         } else {
                             null
@@ -410,12 +413,12 @@ class HealthConnectUtils {
                     try {
                         val sliceStats: List<SyncerStatistics>
                         if (isSleep) {
-                            if (activityBasedSamples.isNullOrEmpty()) {
+                            if (sleepSessionsForSlice.isNullOrEmpty()) {
                                 sliceStats = emptyList()
                             } else {
                                 val result = SleepSyncer.sync(
                                     healthConnectClient, gbDevice, metadata, zoneId,
-                                    grantedPermissions, activityBasedSamples, context,
+                                    grantedPermissions, sleepSessionsForSlice, context,
                                     sleepRows
                                 )
                                 sleepRows = result.rows
@@ -550,7 +553,40 @@ class HealthConnectUtils {
         private const val MIN_VALID_SAMPLE_SECONDS = 1420070400L // 2015-01-01T00:00:00Z
         private const val MIN_VALID_SAMPLE_MILLIS = MIN_VALID_SAMPLE_SECONDS * 1000
 
-        private fun getSyncTimestampRange(
+        /**
+         * Deletes the sync state of [dataType] for [gbDevice].
+         */
+        @JvmStatic
+        fun resetSyncState(
+            gbDevice: GBDevice,
+            dataType: HealthConnectPermissionManager.HealthConnectDataType,
+        ) {
+            GBApplication.acquireDB().use { db ->
+                val deviceFromDb = DBHelper.findDevice(gbDevice, db.daoSession) ?: return
+                CompanionLogger.info(
+                    "$HC_SYNC_TAG Resetting sync state for {}({})",
+                    gbDevice.aliasOrName,
+                    dataType.name
+                )
+                db.daoSession.healthConnectSyncStateDao.queryBuilder()
+                    .where(
+                        HealthConnectSyncStateDao.Properties.DeviceId.eq(deviceFromDb.id),
+                        HealthConnectSyncStateDao.Properties.DataType.eq(dataType.name)
+                    )
+                    .buildDelete()
+                    .executeDeleteWithoutDetachingEntities()
+                if (dataType == HealthConnectPermissionManager.HealthConnectDataType.WORKOUTS) {
+                    db.daoSession.healthConnectWorkoutSyncFailureDao.queryBuilder()
+                        .where(HealthConnectWorkoutSyncFailureDao.Properties.DeviceId.eq(deviceFromDb.id))
+                        .buildDelete()
+                        .executeDeleteWithoutDetachingEntities()
+                }
+            }
+            HealthConnectWorkoutSync.notifyStateChanged(GBApplication.getContext())
+        }
+
+        @VisibleForTesting
+        internal fun getSyncTimestampRange(
             context: Context,
             gbDevice: GBDevice,
             deviceCoordinator: DeviceCoordinator,
@@ -578,10 +614,22 @@ class HealthConnectUtils {
                     return@use null
                 }
 
-                val endTs = getLastSampleTimestamp(deviceCoordinator, gbDevice, db, dataType)
-                if (endTs == null) {
+                val lastSampleTs = getLastSampleTimestamp(deviceCoordinator, gbDevice, db, dataType)
+                if (lastSampleTs == null) {
                     CompanionLogger.info("$HC_SYNC_TAG No ending point (latest sample) for {} on device {}. Skipping.", dataType.name, gbDevice.aliasOrName)
                     return@use null
+                }
+
+                // #6814 - Health Connect rejects records in the future
+                val now = Instant.now()
+                val endTs = if (lastSampleTs.isAfter(now)) {
+                    CompanionLogger.warn(
+                        "$HC_SYNC_TAG Latest sample for {}({}) is in the future ({}), limiting sync range end to {}",
+                        gbDevice.aliasOrName, dataType.name, lastSampleTs, now
+                    )
+                    now
+                } else {
+                    lastSampleTs
                 }
 
                 CompanionLogger.info("$HC_SYNC_TAG Determined sync range for {}({}): {} to {}", gbDevice.aliasOrName, dataType.name, startTs, endTs)
@@ -613,7 +661,9 @@ class HealthConnectUtils {
             val firstTs = getFirstSampleTimestamp(deviceCoordinator, gbDevice, db, dataType)
             if (firstTs != null) {
                 CompanionLogger.info("$HC_SYNC_TAG Using first sample timestamp for {}({}): {}", gbDevice.aliasOrName, dataType.name, firstTs)
-                return firstTs
+                // Start before the first sample: a range holding a single sample would otherwise
+                // have start == end and be skipped as having nothing new to sync.
+                return firstTs.minusSeconds(1)
             }
 
             return null
@@ -690,10 +740,26 @@ class HealthConnectUtils {
                     healthConnectClient, gbDevice, metadata, offset,
                     currentSliceStartTs, currentSliceEndTs, grantedPermissions
                 ))
+                HealthConnectPermissionManager.HealthConnectDataType.BASAL_METABOLIC_RATE -> sliceStats.add(BasalMetabolicRateSyncer.sync(
+                    healthConnectClient, gbDevice, metadata, offset,
+                    currentSliceStartTs, currentSliceEndTs, grantedPermissions
+                ))
                 HealthConnectPermissionManager.HealthConnectDataType.BLOOD_GLUCOSE -> sliceStats.add(BloodGlucoseSyncer.sync(
                     healthConnectClient, gbDevice, metadata, offset,
                     currentSliceStartTs, currentSliceEndTs, grantedPermissions
                 ))
+                HealthConnectPermissionManager.HealthConnectDataType.BLOOD_PRESSURE -> sliceStats.add(BloodPressureSyncer.sync(
+                    healthConnectClient, gbDevice, metadata, offset,
+                    currentSliceStartTs, currentSliceEndTs, grantedPermissions
+                ))
+                HealthConnectPermissionManager.HealthConnectDataType.HYDRATION -> {
+                    if (gbDevice.deviceCoordinator.supportsHydration(gbDevice)) {
+                        sliceStats.add(HydrationSyncer.sync(
+                            healthConnectClient, gbDevice, metadata, offset,
+                            currentSliceStartTs, currentSliceEndTs, grantedPermissions
+                        ))
+                    }
+                }
                 HealthConnectPermissionManager.HealthConnectDataType.WORKOUTS -> {
                     // Sync explicitly recorded workouts from BaseActivitySummary
                     val coordinator = gbDevice.deviceCoordinator
@@ -712,11 +778,15 @@ class HealthConnectUtils {
 
         internal fun getActivitySamples(db: DBHandler, device: GBDevice, tsFrom: Int, tsTo: Int): List<ActivitySample> {
             val provider = device.deviceCoordinator.getSampleProvider(device, db.daoSession)
-            if (provider == null) { 
+            if (provider == null) {
                 CompanionLogger.error("getSampleProvider for ACTIVITY/SLEEP returned null for device {}", device.name)
                 return emptyList() // Return empty list on error
             }
             return provider.getAllActivitySamples(tsFrom, tsTo)
+        }
+
+        internal fun getSleepSessions(db: DBHandler, device: GBDevice, tsFrom: Int, tsTo: Int): List<SleepSession> {
+            return device.deviceCoordinator.getSleepSessionProvider(device, db.daoSession).getSleepSessions(tsFrom, tsTo)
         }
 
         private fun loadSleepRows(gbDevice: GBDevice): List<SleepSessionRow> {
@@ -797,6 +867,11 @@ class HealthConnectUtils {
             dataType: HealthConnectPermissionManager.HealthConnectDataType
         ): Instant? {
             return when (val provider = getProviderForDataType(deviceCoordinator, device, db, dataType)) {
+                // The metrics table holds every metric: bound the range by the synced metric only,
+                // otherwise samples of other metrics widen it for nothing.
+                is GenericMetricSampleProvider -> {
+                    provider.getLatestSample(MetricSample.Metric.GENERIC_RESTING_METABOLIC_RATE)?.timestamp?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) }
+                }
                 is TimeSampleProvider<*> -> {
                     provider.latestSample?.timestamp?.takeIf { it > 0 }?.let { Instant.ofEpochMilli(it) }
                 }
@@ -832,11 +907,14 @@ class HealthConnectUtils {
                 HealthConnectPermissionManager.HealthConnectDataType.HRV -> coordinator.getHrvValueSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.RESPIRATORY_RATE -> coordinator.getRespiratoryRateSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.RESTING_HEART_RATE -> coordinator.getHeartRateRestingSampleProvider(device, db.daoSession)
+                HealthConnectPermissionManager.HealthConnectDataType.BASAL_METABOLIC_RATE -> coordinator.getMetricsSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.BLOOD_GLUCOSE -> GlucoseSampleProvider(device, db.daoSession)
+                HealthConnectPermissionManager.HealthConnectDataType.BLOOD_PRESSURE -> coordinator.getBloodPressureSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.WEIGHT -> coordinator.getWeightSampleProvider(device, db.daoSession)
                 // For SpO2 and Temperature, there might be a specific provider or fallback to general sample provider
                 HealthConnectPermissionManager.HealthConnectDataType.SPO2 -> coordinator.getSpo2SampleProvider(device, db.daoSession) // Potentially add fallback if needed: ?: coordinator.getSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.TEMPERATURE -> coordinator.getTemperatureSampleProvider(device, db.daoSession) // Potentially add fallback: ?: coordinator.getSampleProvider(device, db.daoSession)
+                HealthConnectPermissionManager.HealthConnectDataType.HYDRATION -> coordinator.getHydrationSampleProvider(device, db.daoSession)
                 HealthConnectPermissionManager.HealthConnectDataType.WORKOUTS -> db.daoSession.baseActivitySummaryDao
             }
         }

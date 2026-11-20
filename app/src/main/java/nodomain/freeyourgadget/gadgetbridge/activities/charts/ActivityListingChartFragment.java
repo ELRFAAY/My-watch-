@@ -33,6 +33,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.github.mikephil.charting.charts.Chart;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
 import com.google.android.material.snackbar.Snackbar;
+import com.google.android.material.color.MaterialColors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -52,6 +53,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySession;
 import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.FormatUtils;
+import nodomain.freeyourgadget.gadgetbridge.util.kotlin.FloatingActionButtonExtensionsKt;
 
 public class ActivityListingChartFragment extends AbstractActivityChartFragment<ActivityListingChartFragment.MyChartsData> {
     protected static final Logger LOG = LoggerFactory.getLogger(ActivityListingChartFragment.class);
@@ -93,6 +95,7 @@ public class ActivityListingChartFragment extends AbstractActivityChartFragment<
         FloatingActionButton fab;
         fab = rootView.findViewById(R.id.fab);
         fab.setVisibility(View.VISIBLE);
+        FloatingActionButtonExtensionsKt.applyAccentColors(fab);
         fab.setOnClickListener(v -> showDashboard(tsDateTo, getChartsHost().getDevice()));
 
         refresh();
@@ -210,7 +213,7 @@ public class ActivityListingChartFragment extends AbstractActivityChartFragment<
         final Snackbar snackbar = Snackbar.make(view, text, 1000 * 8);
 
         View snackbarView = snackbar.getView();
-        snackbarView.setBackgroundColor(requireContext().getResources().getColor(R.color.accent));
+        snackbarView.setBackgroundColor(MaterialColors.getColor(requireContext(), R.attr.accent_color, getResources().getColor(R.color.accent)));
         snackbar.setActionTextColor(Color.WHITE);
         snackbar.setAction(getString(R.string.dialog_hide).toUpperCase(), snackbarActionView -> snackbar.dismiss());
         snackbar.show();

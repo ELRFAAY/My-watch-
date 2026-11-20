@@ -80,12 +80,6 @@ public class TransactionBuilder {
         return add(action);
     }
 
-    /// @deprecated use {@link #sleep(int)} instead
-    @Deprecated
-    public TransactionBuilder wait(@IntRange(from = 0L) int millis) {
-        return sleep(millis);
-    }
-
     /// Causes the {@link BtBRQueue} to execute the {@link Predicate} and expect no {@link SocketCallback} result.
     /// The {@link Transaction} is aborted if the predicate throws an {@link Exception} or returns {@code false}.
     ///
@@ -171,6 +165,12 @@ public class TransactionBuilder {
         }
         mQueued = true;
         BtBRQueue queue = mDeviceSupport.getQueue(mChannel);
+        if (queue == null) {
+            // The device disconnected (queue torn down) before this transaction could run, e.g. a
+            // request timeout firing right after a disconnect. Drop it instead of crashing.
+            LOG.warn("Not queueing transaction: no queue for channel {} (device disconnected?)", mChannel);
+            return;
+        }
         queue.add(mTransaction);
     }
 

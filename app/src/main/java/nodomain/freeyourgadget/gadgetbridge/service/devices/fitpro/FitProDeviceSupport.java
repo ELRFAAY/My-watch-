@@ -115,6 +115,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import lineageos.weather.util.TemperatureUtils;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity;
@@ -169,8 +170,8 @@ public class FitProDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     public FitProDeviceSupport() {
         super(LOG);
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION);
-        addSupportedService(GattService.UUID_SERVICE_BATTERY_SERVICE);
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid);
+        addSupportedService(GattService.SERVICE_BATTERY.uuid);
 
         IntentListener mListener = new IntentListener() {
             @Override
@@ -202,7 +203,7 @@ public class FitProDeviceSupport extends AbstractBTLESingleDeviceSupport {
         writeCharacteristic = getCharacteristic(UUID_CHARACTERISTIC_TX);
 
         builder.notify(UUID_CHARACTERISTIC_RX, true);
-        builder.notify(GattService.UUID_SERVICE_BATTERY_SERVICE, true);
+        builder.notify(GattService.SERVICE_BATTERY.uuid, true);
         builder.setCallback(this);
 
         deviceInfoProfile.requestDeviceInfo(builder);
@@ -440,7 +441,7 @@ public class FitProDeviceSupport extends AbstractBTLESingleDeviceSupport {
         LOG.debug("FitPro send call notification");
         TransactionBuilder builder = createTransactionBuilder("CALL");
 
-        if (callSpec.command == CallSpec.CALL_INCOMING) {
+        if (callSpec.getCommand() == CallSpec.CALL_INCOMING) {
 
             ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
             try {
@@ -448,12 +449,12 @@ public class FitProDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 outputStream.write(0x0);
                 outputStream.write(0x0);
 
-                if (callSpec.name != null) {
-                    outputStream.write(callSpec.name.getBytes(StandardCharsets.UTF_8));
+                if (callSpec.getName() != null) {
+                    outputStream.write(callSpec.getName().getBytes(StandardCharsets.UTF_8));
                     outputStream.write(0x20);
                 }
-                if (callSpec.number != null) {
-                    outputStream.write(callSpec.number.getBytes(StandardCharsets.UTF_8));
+                if (callSpec.getNumber() != null) {
+                    outputStream.write(callSpec.getNumber().getBytes(StandardCharsets.UTF_8));
                     outputStream.write(0x20);
                 }
 
@@ -561,8 +562,8 @@ public class FitProDeviceSupport extends AbstractBTLESingleDeviceSupport {
         byte weatherUnit = 0;
         final TemperatureUnit temperatureUnit = GBApplication.getPrefs().getTemperatureUnit();
         if (temperatureUnit == TemperatureUnit.FAHRENHEIT) {
-            todayMax = (short) (todayMax * 1.8f + 32);
-            todayMin = (short) (todayMin * 1.8f + 32);
+            todayMax = (short) TemperatureUtils.celsiusToFahrenheit(todayMax);
+            todayMin = (short) TemperatureUtils.celsiusToFahrenheit(todayMin);
             weatherUnit = 1;
         }
 
@@ -579,10 +580,10 @@ public class FitProDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     @Override
     public void onNotification(NotificationSpec notificationSpec) {
-        LOG.debug("FitPro notification: " + notificationSpec.type);
+        LOG.debug("FitPro notification: " + notificationSpec.getType());
         TransactionBuilder builder = createTransactionBuilder("notification");
         byte icon = NOTIFICATION_ICON_SMS;
-        switch (notificationSpec.type) {
+        switch (notificationSpec.getType()) {
             case GENERIC_SMS:
                 icon = NOTIFICATION_ICON_SMS;
                 break;
@@ -622,22 +623,22 @@ public class FitProDeviceSupport extends AbstractBTLESingleDeviceSupport {
             outputStream.write(0x0);
             outputStream.write(0x0);
 
-            if (notificationSpec.sender != null) {
-                outputStream.write(notificationSpec.sender.getBytes(StandardCharsets.UTF_8));
+            if (notificationSpec.getSender() != null) {
+                outputStream.write(notificationSpec.getSender().getBytes(StandardCharsets.UTF_8));
                 outputStream.write(0x20);
             } else {
-                if (notificationSpec.phoneNumber != null) { //use number only if there is no sender
-                    outputStream.write(notificationSpec.phoneNumber.getBytes(StandardCharsets.UTF_8));
+                if (notificationSpec.getPhoneNumber() != null) { //use number only if there is no sender
+                    outputStream.write(notificationSpec.getPhoneNumber().getBytes(StandardCharsets.UTF_8));
                     outputStream.write(0x20);
                 }
             }
 
-            if (notificationSpec.subject != null) {
-                outputStream.write(notificationSpec.subject.getBytes(StandardCharsets.UTF_8));
+            if (notificationSpec.getSubject() != null) {
+                outputStream.write(notificationSpec.getSubject().getBytes(StandardCharsets.UTF_8));
                 outputStream.write(0x20);
             }
-            if (notificationSpec.body != null) {
-                outputStream.write(notificationSpec.body.getBytes(StandardCharsets.UTF_8));
+            if (notificationSpec.getBody() != null) {
+                outputStream.write(notificationSpec.getBody().getBytes(StandardCharsets.UTF_8));
                 outputStream.write(0x20);
             }
 
@@ -663,7 +664,7 @@ public class FitProDeviceSupport extends AbstractBTLESingleDeviceSupport {
             if (country == null) {
                 country = language;
             }
-            localeString = language + "_" + country.toUpperCase();
+            localeString = language + "_" + country.toUpperCase(Locale.ROOT);
         }
         LOG.info("Setting device to locale: " + localeString);
 

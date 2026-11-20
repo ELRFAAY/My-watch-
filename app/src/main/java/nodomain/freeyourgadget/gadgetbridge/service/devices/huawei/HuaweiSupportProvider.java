@@ -52,7 +52,6 @@ import java.util.Random;
 import java.util.UUID;
 
 import de.greenrobot.dao.Property;
-import de.greenrobot.dao.query.DeleteQuery;
 import de.greenrobot.dao.query.QueryBuilder;
 import kotlin.Triple;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -71,6 +70,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.HuaweiStressSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiCompatTemperatureSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiEcgDataProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiState;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiCoordinator.HuaweiDeviceType;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiCrypto;
@@ -93,11 +93,8 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.Notifications
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.Weather;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.ui.HuaweiStressCalibrationFragment;
 import nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandConst;
+import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiActivitySample;
-import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiEcgDataSample;
-import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiEcgDataSampleDao;
-import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiEcgSummarySample;
-import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiEcgSummarySampleDao;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiSleepStageSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiSleepStatsSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiStressSample;
@@ -114,6 +111,8 @@ import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceApp;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityPoint;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
+import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiEcgSummarySample;
+import nodomain.freeyourgadget.gadgetbridge.model.EcgSample;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityTrack;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivityUser;
 import nodomain.freeyourgadget.gadgetbridge.model.CalendarEventSpec;
@@ -137,7 +136,10 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.Huaw
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.HuaweiDataSyncGoals;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.HuaweiDataSyncArterialStiffnessDetection;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.HuaweiDataSyncSleepApnea;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.HuaweiDataSyncSyncDeviceService;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.HuaweiDataSyncWheelchairService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PAppIcon;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PBatteryService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PCalendarService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PCannedRepliesService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.p2p.HuaweiP2PContactsService;
@@ -321,6 +323,10 @@ public class HuaweiSupportProvider {
     private HuaweiDataSyncEcg huaweiDataSyncEcg = null;
 
     private HuaweiDataSyncArterialStiffnessDetection huaweiDataSyncArterialStiffnessDetection = null;
+
+    private HuaweiDataSyncWheelchairService huaweiDataSyncWheelchairService = null;
+
+    private HuaweiDataSyncSyncDeviceService huaweiDataSyncSyncDeviceService = null;
 
     protected HuaweiOTAManager huaweiOTAManager = new HuaweiOTAManager(this);
 
@@ -677,7 +683,7 @@ public class HuaweiSupportProvider {
         @Override
         public void timeout(Request request) {
             LOG.error("Authentication timed out");
-            GB.toast(context, R.string.authentication_failed_negotiation, Toast.LENGTH_LONG, GB.ERROR);
+            (leSupport != null ? leSupport : brSupport).reportPairingError(context.getString(R.string.authentication_failed_negotiation), false);
             // Reconnect as no communication can succeed after this point
             final GBDevice device = getDevice();
             if (device != null) {
@@ -688,7 +694,7 @@ public class HuaweiSupportProvider {
         @Override
         public void handleException(Request.ResponseParseException e) {
             LOG.error("Authentication exception", e);
-            GB.toast(context, R.string.authentication_failed_negotiation, Toast.LENGTH_LONG, GB.ERROR);
+            (leSupport != null ? leSupport : brSupport).reportPairingError(context.getString(R.string.authentication_failed_negotiation), false);
             // Disconnect as no communication can succeed after this point
             final GBDevice device = getDevice();
             if (device != null) {
@@ -1019,9 +1025,25 @@ public class HuaweiSupportProvider {
             }
             if (getDeviceState().supportsSleepApnea()) {
                 huaweiDataSyncSleepApnea = new HuaweiDataSyncSleepApnea(HuaweiSupportProvider.this);
+                if (!huaweiDataSyncSleepApnea.querySleepApneaState()) {
+                    LOG.error("Failed to request sleep breathing account state");
+                }
             }
             if (getDeviceState().supportsArterialStiffnessDetection()) {
                 huaweiDataSyncArterialStiffnessDetection = new HuaweiDataSyncArterialStiffnessDetection(HuaweiSupportProvider.this);
+            }
+            if (getDeviceState().supportsWheelchairMode()) {
+                huaweiDataSyncWheelchairService = new HuaweiDataSyncWheelchairService(HuaweiSupportProvider.this);
+                huaweiDataSyncSyncDeviceService = new HuaweiDataSyncSyncDeviceService(HuaweiSupportProvider.this);
+                if (!huaweiDataSyncSyncDeviceService.requestConfigurationSync()) {
+                    LOG.error("Failed to request wheelchair mode sync");
+                }
+                final boolean wheelchairModeEnabled = GBApplication
+                        .getDeviceSpecificSharedPrefs(getDevice().getAddress())
+                        .getBoolean(HuaweiConstants.PREF_HUAWEI_WHEELCHAIR_MODE, false);
+                if (!huaweiDataSyncWheelchairService.requestWheelchairModeStatus(wheelchairModeEnabled)) {
+                    LOG.error("Failed to request wheelchair mode status");
+                }
             }
 
             // All of the below check that they are supported and otherwise they skip themselves
@@ -1165,6 +1187,11 @@ public class HuaweiSupportProvider {
                             HuaweiP2PFitnessData p2PFitnessData = new HuaweiP2PFitnessData(huaweiP2PManager);
                             p2PFitnessData.register();
                         }
+
+                        if (HuaweiP2PBatteryService.getRegisteredInstance(huaweiP2PManager) == null) {
+                            HuaweiP2PBatteryService batteryService = new HuaweiP2PBatteryService(huaweiP2PManager);
+                            batteryService.register();
+                        }
                     }
                 }
             });
@@ -1283,7 +1310,7 @@ public class HuaweiSupportProvider {
     public void onSocketRead(byte[] data, int channel) {
         if (channel != ResponseManager.MAIN_CHANNEL)
             LOG.debug("Dual channel: received {} bytes on aux socket (channel {}): {}",
-                    data.length, channel, GB.hexdump(data));
+                    data.length, channel, GB.lazyHexdump(data));
         responseManager.handleData(data, channel);
     }
 
@@ -1414,6 +1441,9 @@ public class HuaweiSupportProvider {
                     break;
                 case HuaweiConstants.PREF_HUAWEI_ARTERIAL_STIFFNESS_DETECTION_SWITCH:
                     setArterialStiffnessDetection();
+                    break;
+                case HuaweiConstants.PREF_HUAWEI_WHEELCHAIR_MODE:
+                    setWheelchairMode();
                     break;
                 case DeviceSettingsPreferenceConst.PREF_FORCE_ENABLE_SMART_ALARM:
                     getAlarms();
@@ -1660,22 +1690,7 @@ public class HuaweiSupportProvider {
                 int sleepStart2 = (int) (sleepStatsSampleProvider.getLastSleepFetchTimestamp() / 1000L);
                 sleepStart = Math.max(sleepStart, sleepStart2);
 
-                QueryBuilder<HuaweiEcgSummarySample> qb = db.getDaoSession().getHuaweiEcgSummarySampleDao().queryBuilder();
-                Device dbDevice = DBHelper.findDevice(gbDevice, db.getDaoSession());
-                if (dbDevice != null) {
-                    final Property deviceProperty = HuaweiEcgSummarySampleDao.Properties.DeviceId;
-                    final Property timestampProperty = HuaweiEcgSummarySampleDao.Properties.EndTimestamp;
-
-                    qb.where(deviceProperty.eq(dbDevice.getId()))
-                            .orderDesc(timestampProperty)
-                            .limit(1);
-
-                    List<HuaweiEcgSummarySample> samples = qb.build().list();
-                    if (!samples.isEmpty()) {
-                        HuaweiEcgSummarySample sample = samples.get(0);
-                        ecgStart = (int) (sample.getEndTimestamp() / 1000);
-                    }
-                }
+                ecgStart = (int) (new HuaweiEcgDataProvider(gbDevice, db.getDaoSession()).getLatestEndTimestamp() / 1000);
 
             } catch (Exception e) {
                 LOG.warn("Exception for getting start times, using 01/01/2000 - 00:00:00.");
@@ -1929,7 +1944,7 @@ public class HuaweiSupportProvider {
     }
 
     public void onSetCallState(CallSpec callSpec) {
-        if (callSpec.command == CallSpec.CALL_INCOMING || (callSpec.command == CallSpec.CALL_OUTGOING && getDeviceState().supportsOutgoingCall())) {
+        if (callSpec.getCommand() == CallSpec.CALL_INCOMING || (callSpec.getCommand() == CallSpec.CALL_OUTGOING && getDeviceState().supportsOutgoingCall())) {
             SendNotificationRequest sendNotificationReq = new SendNotificationRequest(this);
             try {
                 sendNotificationReq.buildNotificationTLVFromCallSpec(callSpec);
@@ -1938,8 +1953,8 @@ public class HuaweiSupportProvider {
                 LOG.error("Failed to send start call notification", e);
             }
         } else if (
-                callSpec.command == CallSpec.CALL_ACCEPT ||
-                        callSpec.command == CallSpec.CALL_START) {
+                callSpec.getCommand() == CallSpec.CALL_ACCEPT ||
+                        callSpec.getCommand() == CallSpec.CALL_START) {
             byte type = getDeviceState().supportsNotificationsStartCall() ? Notifications.NotificationType.startCall : Notifications.NotificationType.stopNotification;
             StopNotificationRequest stopNotificationRequest = new StopNotificationRequest(this, type);
             try {
@@ -1948,8 +1963,8 @@ public class HuaweiSupportProvider {
                 LOG.error("Failed to send stop call notification", e);
             }
         } else if (
-                callSpec.command == CallSpec.CALL_REJECT ||
-                        callSpec.command == CallSpec.CALL_END
+                callSpec.getCommand() == CallSpec.CALL_REJECT ||
+                        callSpec.getCommand() == CallSpec.CALL_END
         ) {
             StopNotificationRequest stopNotificationRequest = new StopNotificationRequest(this, Notifications.NotificationType.stopNotification);
             try {
@@ -2062,19 +2077,8 @@ public class HuaweiSupportProvider {
             Long userId = DBHelper.getUser(db.getDaoSession()).getId();
             Long deviceId = DBHelper.getDevice(gbDevice, db.getDaoSession()).getId();
 
-            // Avoid duplicates
-            QueryBuilder<HuaweiEcgSummarySample> qb = db.getDaoSession().getHuaweiEcgSummarySampleDao().queryBuilder().where(
-                    HuaweiEcgSummarySampleDao.Properties.UserId.eq(userId),
-                    HuaweiEcgSummarySampleDao.Properties.DeviceId.eq(deviceId),
-                    HuaweiEcgSummarySampleDao.Properties.StartTimestamp.eq(data.getStartTime())
-            );
-            List<HuaweiEcgSummarySample> results = qb.build().list();
-            Long ecgId = null;
-            if (!results.isEmpty())
-                ecgId = results.get(0).getEcgId();
-
-            HuaweiEcgSummarySample summarySample = new HuaweiEcgSummarySample(
-                    ecgId,
+            final HuaweiEcgSummarySample summarySample = new HuaweiEcgSummarySample(
+                    null,
                     deviceId,
                     userId,
                     data.getStartTime(),
@@ -2085,23 +2089,12 @@ public class HuaweiSupportProvider {
                     data.getUserSymptoms()
             );
 
-            db.getDaoSession().getHuaweiEcgSummarySampleDao().insertOrReplace(summarySample);
-
-            // We should completely replace values. Delete all and insert again.
-            final DeleteQuery<HuaweiEcgDataSample> tableDeleteQuery = db.getDaoSession().getHuaweiEcgDataSampleDao().queryBuilder()
-                    .where(HuaweiEcgDataSampleDao.Properties.EcgId.eq(summarySample.getEcgId()))
-                    .buildDelete();
-            tableDeleteQuery.executeDeleteWithoutDetachingEntities();
-
-            int sampleRate = (int) (data.getEcgData().size() / ((data.getEndTime() - data.getStartTime()) / 1000));
-            int delta = 0;
-            List<HuaweiEcgDataSample> res = new ArrayList<>();
-            for (Float d : data.getEcgData()) {
-                HuaweiEcgDataSample dataSample = new HuaweiEcgDataSample(summarySample.getEcgId(), delta, d);
-                res.add(dataSample);
-                delta += sampleRate;
+            final List<EcgSample> res = new ArrayList<>(data.getEcgData().size());
+            for (int i = 0; i < data.getEcgData().size(); i++) {
+                res.add(new EcgSample(i, data.getEcgData().get(i)));
             }
-            db.getDaoSession().getHuaweiEcgDataSampleDao().insertInTx(res);
+            LOG.debug("Storing ECG at {} with {} samples", data.getStartTime(), res.size());
+            HuaweiEcgDataProvider.upsertSession(db.getDaoSession(), summarySample, res);
 
         } catch (Exception e) {
             LOG.error("Failed to add ECG data to database", e);
@@ -2197,11 +2190,13 @@ public class HuaweiSupportProvider {
             boolean sleepBreathSwitch = GBApplication
                     .getDeviceSpecificSharedPrefs(this.getDevice().getAddress())
                     .getBoolean(HuaweiConstants.PREF_HUAWEI_SLEEP_BREATH, false);
+            // The account-side config is only enabled as a prerequisite. The capture does
+            // not show disabling it when the device setting is turned off.
+            if (sleepBreathSwitch && !huaweiDataSyncSleepApnea.changeSleepApneaState(true)) {
+                LOG.error("Failed to configure sleep breathing account state");
+            }
             if (!huaweiDataSyncSleepApnea.changeSleepBreatheState(sleepBreathSwitch)) {
                 LOG.error("Failed to configure sleep breathing");
-            }
-            if (!huaweiDataSyncSleepApnea.changeSleepApneaState(sleepBreathSwitch)) {
-                LOG.error("Failed to configure sleep apnea");
             }
         } else {
             try {
@@ -2404,6 +2399,20 @@ public class HuaweiSupportProvider {
             if (!huaweiDataSyncEcg.changeECGState(ecgEnabled)) {
                 LOG.error("Error to set ECG");
             }
+        }
+    }
+
+    private void setWheelchairMode() {
+        if (huaweiDataSyncWheelchairService == null) {
+            LOG.warn("DataSync wheelchair service is not registered");
+            return;
+        }
+
+        final boolean enabled = GBApplication
+                .getDeviceSpecificSharedPrefs(getDevice().getAddress())
+                .getBoolean(HuaweiConstants.PREF_HUAWEI_WHEELCHAIR_MODE, false);
+        if (!huaweiDataSyncWheelchairService.setWheelchairMode(enabled)) {
+            LOG.error("Failed to set wheelchair mode");
         }
     }
 
@@ -3112,6 +3121,8 @@ public class HuaweiSupportProvider {
 
                         if (fileRequest.getData().length == 0) {
                             LOG.debug("GPS file empty");
+                            // Indoor / empty GPS: still auto-export FIT (track from HuaweiActivityTrackProvider).
+                            autoExportWorkout(fileRequest.getDatabaseId());
                             syncState.stopWorkoutGpsDownload();
                             return;
                         }
@@ -3147,40 +3158,13 @@ public class HuaweiSupportProvider {
 
                         if (points.length == 0) {
                             LOG.debug("No GPS points returned");
+                            // Indoor / empty GPS: still auto-export FIT (track from HuaweiActivityTrackProvider).
+                            autoExportWorkout(databaseId);
                             syncState.stopWorkoutGpsDownload();
                             return;
                         }
 
-                        ActivityTrack track = new ActivityTrack();
-
-                        track.setName("Workout " + fileRequest.getWorkoutId());
-                        track.setBaseTime(DateTimeUtils.parseTimeStamp(points[0].timestamp));
-
-                        try (DBHandler db = GBApplication.acquireDB()) {
-                            track.setUser(DBHelper.getUser(db.getDaoSession()));
-                            track.setDevice(DBHelper.getDevice(gbDevice, db.getDaoSession()));
-                        } catch (Exception e) {
-                            LOG.error("Cannot acquire DB, set user, or set device for Activity track, continuing anyway");
-                        }
-
-                        for (HuaweiGpsParser.GpsPoint point : points) {
-                            GPSCoordinate coordinate;
-                            if (point.altitudeSupported)
-                                coordinate = new GPSCoordinate(point.longitude, point.latitude, point.altitude);
-                            else
-                                coordinate = new GPSCoordinate(point.longitude, point.latitude);
-
-                            ActivityPoint activityPoint = new ActivityPoint();
-                            activityPoint.setTime(DateTimeUtils.parseTimeStamp(point.timestamp));
-                            activityPoint.setLocation(coordinate);
-
-                            track.addTrackPoint(activityPoint);
-                        }
-
-                        AutoGpxExporter.doExport(getContext(), getDevice(), null, track);
-                        AutoFitExporter.doExport(getContext(), getDevice(), null, track);
-
-                        new HuaweiWorkoutGbParser(getDevice(), getContext()).parseWorkout(databaseId);
+                        autoExportWorkout(databaseId);
 
                         LOG.debug("Completed workout GPS parsing and inserting");
                         syncState.stopWorkoutGpsDownload();
@@ -3197,6 +3181,29 @@ public class HuaweiSupportProvider {
         ), true);
     }
 
+    /** Auto-export after workout sync. */
+    private void autoExportWorkout(@Nullable final Long workoutId) {
+        if (workoutId == null) {
+            LOG.warn("Cannot auto-export workout: missing workout id");
+            return;
+        }
+
+        final BaseActivitySummary summary = new HuaweiWorkoutGbParser(getDevice(), getContext())
+                .parseWorkout(workoutId);
+        if (summary == null) {
+            LOG.warn("Cannot auto-export workout {}: summary not found", workoutId);
+            return;
+        }
+
+        final ActivityTrack exportTrack = new HuaweiActivityTrackProvider(getDevice()).getActivityTrack(summary);
+
+        if (exportTrack != null && exportTrack.getAllPoints().stream().anyMatch(p -> p.getLocation() != null)) {
+            // GPX needs at least one GPS-valid point; FIT can be emitted regardless.
+            AutoGpxExporter.doExport(getContext(), getDevice(), summary, exportTrack);
+        }
+        AutoFitExporter.doExport(getContext(), getDevice(), summary, exportTrack);
+    }
+
     /**
      * Called when there are no more files left to download
      */
@@ -3204,7 +3211,7 @@ public class HuaweiSupportProvider {
         syncState.updateState(needSync);
     }
 
-    public void onTestNewFunction() {
+    public void onTestNewFunction(@Nullable Bundle options) {
 
         AsyncTask.execute(() -> {
             long startTime = System.nanoTime();
@@ -3222,12 +3229,12 @@ public class HuaweiSupportProvider {
     }
 
     public void onSetCannedMessages(final CannedMessagesSpec cannedMessagesSpec) {
-        if (cannedMessagesSpec.type != CannedMessagesSpec.TYPE_GENERIC) {
-            LOG.warn("Got unsupported canned messages type: {}", cannedMessagesSpec.type);
+        if (cannedMessagesSpec.getType() != CannedMessagesSpec.TYPE_GENERIC) {
+            LOG.warn("Got unsupported canned messages type: {}", cannedMessagesSpec.getType());
             return;
         }
 
-        if (cannedMessagesSpec.cannedMessages.length == 0) {
+        if (cannedMessagesSpec.getCannedMessages().length == 0) {
             GB.toast(context, HuaweiSupportProvider.this.getContext().getString(R.string.canned_replies_not_empty), Toast.LENGTH_SHORT, GB.WARN);
             LOG.warn(HuaweiSupportProvider.this.getContext().getString(R.string.canned_replies_not_empty));
         }
@@ -3237,7 +3244,7 @@ public class HuaweiSupportProvider {
             LOG.warn("P2P canned replies service is not registered");
             return;
         }
-        cannedRepliesService.sendReplies(cannedMessagesSpec.cannedMessages);
+        cannedRepliesService.sendReplies(cannedMessagesSpec.getCannedMessages());
     }
 
     public void onFindDevice(boolean start) {

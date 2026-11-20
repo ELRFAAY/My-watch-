@@ -56,7 +56,7 @@ public class AlarmUtils {
      * @param calendar
      * @return
      */
-    public static nodomain.freeyourgadget.gadgetbridge.model.Alarm createSingleShot(int index, boolean smartWakeup, boolean snooze, Calendar calendar) {
+    public static Alarm createSingleShot(int index, boolean smartWakeup, boolean snooze, Calendar calendar) {
         // TODO: add interval setting?
         return new Alarm(-1, -1, index, true, smartWakeup, null, snooze, Alarm.ALARM_ONCE, calendar.get(Calendar.HOUR_OF_DAY), calendar.get(Calendar.MINUTE), false, GBApplication.getContext().getString(R.string.quick_alarm), GBApplication.getContext().getString(R.string.quick_alarm_description), 0, true);
     }
@@ -124,6 +124,19 @@ public class AlarmUtils {
                 (sat ? Alarm.ALARM_SAT : 0) |
                 (sun ? Alarm.ALARM_SUN : 0);
         return repetitionMask;
+    }
+
+    /**
+     * Returns the items of a Monday to Sunday list, from the first day of the week of the locale.
+     */
+    public static <T> List<T> orderByFirstDayOfWeek(final List<T> mondayToSunday) {
+        // Calendar.SUNDAY is 1 and Calendar.MONDAY is 2
+        final int firstDayIndex = (Calendar.getInstance().getFirstDayOfWeek() + 5) % 7;
+        final List<T> ordered = new ArrayList<>(mondayToSunday.size());
+        for (int i = 0; i < mondayToSunday.size(); i++) {
+            ordered.add(mondayToSunday.get((firstDayIndex + i) % mondayToSunday.size()));
+        }
+        return ordered;
     }
 
     /**

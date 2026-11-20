@@ -37,22 +37,27 @@ import static nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandConst.PR
 import static nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandConst.PREF_SWIPE_UNLOCK;
 import static nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungConstants.PREF_MOYOUNG_DEVICE_VERSION;
 import static nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungConstants.PREF_MOYOUNG_WATCH_FACE;
+import static nodomain.freeyourgadget.gadgetbridge.util.GBPrefs.DEVICE_CONNECT_BY_TRIGGER;
 
-import android.Manifest;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.Button;
+import android.widget.CheckBox;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
@@ -61,12 +66,17 @@ import androidx.preference.PreferenceCategory;
 import androidx.preference.PreferenceScreen;
 import androidx.preference.SwitchPreferenceCompat;
 
+import com.bytehamster.lib.preferencesearch.SearchConfiguration;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.mobeta.android.dslv.DragSortListPreference;
+
 import org.apache.commons.lang3.ArrayUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -79,11 +89,15 @@ import nodomain.freeyourgadget.gadgetbridge.activities.AbstractPreferenceFragmen
 import nodomain.freeyourgadget.gadgetbridge.activities.CalendarSelectionActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureContacts;
 import nodomain.freeyourgadget.gadgetbridge.activities.ConfigureWorldClocks;
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.templates.WorkoutTemplateListActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.NotificationsAppIconUploadActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.app_specific_notifications.AppSpecificNotificationSettingsActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.audiorecordings.AudioRecordingsActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.charts.ChartsTabsPreference;
+import nodomain.freeyourgadget.gadgetbridge.activities.files.FtpFileBrowserActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSetting;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingRenderer;
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsIndexer;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsRefreshHandle;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.DeviceSettingsSpec;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.ScreenSetting;
@@ -91,6 +105,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.XmlScr
 import nodomain.freeyourgadget.gadgetbridge.activities.internet.InternetFirewallActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.loyaltycards.LoyaltyCardsSettingsActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.loyaltycards.LoyaltyCardsSettingsConst;
+import nodomain.freeyourgadget.gadgetbridge.activities.permissions.DevicePermissionsActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.multipoint.MultipointPairingActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.musicmanager.MusicManagerActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.widgets.WidgetScreensListActivity;
@@ -98,6 +113,7 @@ import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.password.PasswordCapabilityImpl;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
+import nodomain.freeyourgadget.gadgetbridge.devices.cards.DeviceCardLayout;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiConst;
 import nodomain.freeyourgadget.gadgetbridge.devices.miband.MiBandConst;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.gps.GBLocationService;
@@ -109,15 +125,21 @@ import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.GBSimpleSummaryProvider;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.MinMaxTextWatcher;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.PreferenceCategoryMultiline;
+import nodomain.freeyourgadget.gadgetbridge.util.preferences.SubtitleListPreference;
 
 public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment implements DeviceSpecificSettingsHandler {
 
     private static final Logger LOG = LoggerFactory.getLogger(DeviceSpecificSettingsFragment.class);
 
+    private static final String PREF_DEVELOPER_SETTINGS_WARNING_ACCEPTED = "developer_settings_warning_accepted";
+
     private DeviceSpecificSettings deviceSpecificSettings;
     private DeviceSpecificSettingsCustomizer deviceSpecificSettingsCustomizer;
 
     private GBDevice device;
+
+    @Nullable
+    private SettingPermissionHints permissionHints;
 
     /**
      * Handle returned by {@link DeviceSettingRenderer} after rendering model-provided preferences.
@@ -224,6 +246,9 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         LOG.debug("onCreatePreferences: {}", rootKey);
 
         final DeviceSettingsSpec modelSpec = device.getDeviceCoordinator().getDeviceSettings(device);
+        if (modelSpec != null) {
+            modelManagedKeys = modelSpec.collectAllKeys();
+        }
 
         if (rootKey != null) {
             // Check whether rootKey belongs to a model-defined ScreenSetting and, if so, render
@@ -265,7 +290,10 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                             }
                         }
                     }
+                    addDynamicSettings(rootKey);
+                    setChangeListener(rootKey);
                     reloadEnabledPreferences();
+                    permissionHints = new SettingPermissionHints(this, device);
                     return;
                 }
             }
@@ -274,8 +302,10 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         if (rootKey == null) {
             // we are the main preference screen
             if (modelSpec != null) {
-                modelManagedKeys = modelSpec.collectAllKeys();
                 setPreferenceScreen(getPreferenceManager().createPreferenceScreen(requireContext()));
+                // Declares the (invisible) "searchPreference" preference that getSearchConfiguration()
+                // looks up, so that this device's settings can be searched - see indexModelSettings().
+                addPreferencesFromResource(R.xml.devicesettings_search);
                 final Prefs prefs = new Prefs(getPreferenceManager().getSharedPreferences());
                 modelVisibilityRefresh = DeviceSettingRenderer.INSTANCE.render(
                         modelSpec.getItems(),
@@ -304,6 +334,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                     }
                     addPreferencesFromResource(screen);
                 }
+                indexModelSettings(modelSpec, prefs);
             } else {
                 boolean first = true;
                 for (int setting : deviceSpecificSettings.getRootScreens()) {
@@ -351,11 +382,12 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         for (final DeviceSpecificSettingsScreen value : DeviceSpecificSettingsScreen.values()) {
             final PreferenceScreen prefScreen = findPreference(value.getKey());
             if (prefScreen != null) {
-                if (modelSpec != null && modelSpec.findScreen(value.getKey()) != null) {
+                if (modelSpec != null && modelSpec.findScreen(value.getKey()) != null && prefScreen.getPreferenceCount() > 0) {
                     // This screen is a model ScreenSetting rendered in-memory by
                     // DeviceSettingRenderer; it already navigates via the default nested
                     // PreferenceScreen click handling, so wiring this listener too would push a
-                    // second, redundant navigation onto the back stack.
+                    // second, redundant navigation onto the back stack. The default handling
+                    // ignores a screen without children, such as one with only xml sub-screens.
                     continue;
                 }
                 prefScreen.setOnPreferenceClickListener(p -> {
@@ -368,6 +400,16 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         setChangeListener(rootKey);
 
         reloadEnabledPreferences();
+
+        permissionHints = new SettingPermissionHints(this, device);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        if (permissionHints != null) {
+            permissionHints.update();
+        }
     }
 
     private void reloadEnabledPreferences() {
@@ -379,12 +421,58 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                 }
             }
         }
+        if (permissionHints != null) {
+            permissionHints.update();
+        }
+    }
+
+    /**
+     * Indexes this device's settings for search: the model spec's own nodes (via {@link DeviceSettingsIndexer},
+     * which honours {@code visibleWhen}), plus the generic and {@link XmlScreenSetting} XML screens registered
+     * for this device, with added breadcrumbs for the title of their owning root screen.
+     */
+    private void indexModelSettings(final DeviceSettingsSpec modelSpec, final Prefs prefs) {
+        final SearchConfiguration searchConfiguration = getSearchConfiguration();
+        if (searchConfiguration == null) {
+            return;
+        }
+
+        DeviceSettingsIndexer.INSTANCE.index(requireContext(), searchConfiguration, modelSpec.getItems(), prefs);
+
+        for (final int screen : deviceSpecificSettings.getAllScreens()) {
+            if (DeviceSpecificSettingsScreen.fromXml(screen) != null) {
+                // Title-only root placeholder, e.g. devicesettings_root_connection.xml - nothing
+                // to search for in it.
+                continue;
+            }
+            final String rootScreenKey = deviceSpecificSettings.getRootScreenForSubScreen(screen);
+            final DeviceSpecificSettingsScreen rootScreen = rootScreenKey != null
+                    ? DeviceSpecificSettingsScreen.fromKey(rootScreenKey) : null;
+            index(screen, rootScreen != null ? rootScreen.getTitle() : 0);
+        }
     }
 
     private void addDynamicSettings(final String rootKey) {
         if (rootKey.equals(DeviceSpecificSettingsScreen.BATTERY.getKey())) {
             addBatterySettings();
+        } else if (rootKey.equals(DeviceSpecificSettingsScreen.DEVELOPER.getKey())) {
+            addDeveloperSettingsWarning();
         }
+    }
+
+    private void addDeveloperSettingsWarning() {
+        final PreferenceScreen developerScreen = getPreferenceScreen();
+        if (developerScreen == null) {
+            return;
+        }
+        final Preference warning = new Preference(requireContext());
+        warning.setKey("pref_developer_warning");
+        warning.setIcon(R.drawable.ic_warning);
+        warning.setSummary(R.string.developer_settings_warning_message);
+        warning.setSelectable(false);
+        // DSL screens add their children before this, keep the warning at the top
+        warning.setOrder(-1);
+        developerScreen.addPreference(warning);
     }
 
     private void addBatterySettings() {
@@ -411,7 +499,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             showInNotification.setLayoutResource(R.layout.preference_checkbox);
             showInNotification.setKey(PREF_BATTERY_SHOW_IN_NOTIFICATION + batteryConfig.getBatteryIndex());
             showInNotification.setTitle(R.string.show_in_notification);
-            showInNotification.setIconSpaceReserved(false);
+            showInNotification.setIcon(R.drawable.ic_message_outline);
             showInNotification.setDefaultValue(true);
             batteryScreen.addPreference(showInNotification);
 
@@ -420,14 +508,14 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             notifyLowEnabled.setKey(PREF_BATTERY_NOTIFY_LOW_ENABLED + batteryConfig.getBatteryIndex());
             notifyLowEnabled.setTitle(R.string.battery_low_notify_enabled);
             notifyLowEnabled.setDefaultValue(true);
-            notifyLowEnabled.setIconSpaceReserved(false);
+            notifyLowEnabled.setIcon(R.drawable.ic_battery_alert);
             batteryScreen.addPreference(notifyLowEnabled);
 
             final EditTextPreference notifyLowThreshold = new EditTextPreference(requireContext());
             notifyLowThreshold.setKey(PREF_BATTERY_NOTIFY_LOW_THRESHOLD + batteryConfig.getBatteryIndex());
             notifyLowThreshold.setTitle(R.string.battery_low_threshold);
             notifyLowThreshold.setDialogTitle(R.string.battery_low_threshold);
-            notifyLowThreshold.setIconSpaceReserved(false);
+            notifyLowThreshold.setIcon(R.drawable.ic_battery_empty);
             notifyLowThreshold.setOnBindEditTextListener(editText -> {
                 editText.setInputType(InputType.TYPE_CLASS_NUMBER);
                 editText.addTextChangedListener(new MinMaxTextWatcher(editText, 0, 100, true));
@@ -445,14 +533,14 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             notifyFullEnabled.setKey(PREF_BATTERY_NOTIFY_FULL_ENABLED + batteryConfig.getBatteryIndex());
             notifyFullEnabled.setTitle(R.string.battery_full_notify_enabled);
             notifyFullEnabled.setDefaultValue(true);
-            notifyFullEnabled.setIconSpaceReserved(false);
+            notifyFullEnabled.setIcon(R.drawable.ic_battery_status_good);
             batteryScreen.addPreference(notifyFullEnabled);
 
             final EditTextPreference notifyFullThreshold = new EditTextPreference(requireContext());
             notifyFullThreshold.setKey(PREF_BATTERY_NOTIFY_FULL_THRESHOLD + batteryConfig.getBatteryIndex());
             notifyFullThreshold.setTitle(R.string.battery_full_threshold);
             notifyFullThreshold.setDialogTitle(R.string.battery_full_threshold);
-            notifyFullThreshold.setIconSpaceReserved(false);
+            notifyFullThreshold.setIcon(R.drawable.ic_battery_full);
             notifyFullThreshold.setOnBindEditTextListener(editText -> {
                 editText.setInputType(InputType.TYPE_CLASS_NUMBER);
                 editText.addTextChangedListener(new MinMaxTextWatcher(editText, 0, 100, true));
@@ -478,14 +566,14 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             pollingToggle.setKey(PREF_BATTERY_POLLING_ENABLE);
             pollingToggle.setTitle(R.string.pref_battery_polling_enable);
             pollingToggle.setDefaultValue(true);
-            pollingToggle.setIconSpaceReserved(false);
+            pollingToggle.setIcon(R.drawable.ic_question_exchange);
             batteryScreen.addPreference(pollingToggle);
 
             final EditTextPreference pollingInterval = new EditTextPreference(requireContext());
             pollingInterval.setKey(PREF_BATTERY_POLLING_INTERVAL);
             pollingInterval.setTitle(R.string.pref_battery_polling_interval);
             pollingInterval.setDialogTitle(R.string.pref_battery_polling_interval);
-            pollingInterval.setIconSpaceReserved(false);
+            pollingInterval.setIcon(R.drawable.ic_timer);
             pollingInterval.setOnBindEditTextListener(editText -> {
                 editText.setInputType(InputType.TYPE_CLASS_NUMBER);
                 // Max is set to 8 days, which should be more than enough
@@ -682,6 +770,43 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             });
         }
 
+        final Preference connectTrigger = findPreference(DEVICE_CONNECT_BY_TRIGGER);
+        if(connectTrigger != null) {
+            final SubtitleListPreference connectTriggerPref = (SubtitleListPreference) connectTrigger;
+            try {
+
+                final BluetoothManager bluetoothManager = (BluetoothManager) requireContext().getSystemService(Context.BLUETOOTH_SERVICE);
+                final Set<BluetoothDevice> pairedDevices = bluetoothManager.getAdapter().getBondedDevices();
+                List<BluetoothDevice> bondedDevices =
+                        (pairedDevices != null) ? new ArrayList<>(pairedDevices) : new ArrayList<>();
+                bondedDevices.sort(Comparator.comparing(BluetoothDevice::getName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+
+                final List<CharSequence> entries = new ArrayList<>();
+                final List<CharSequence> entrySubtitles = new ArrayList<>();
+                final List<CharSequence> entryValues = new ArrayList<>();
+
+                entries.add(requireContext().getString(R.string.none));
+                entrySubtitles.add(null);
+                entryValues.add("none");
+
+                for (final BluetoothDevice bluetoothDevice : bondedDevices) {
+                    if (device.getAddress().equals(bluetoothDevice.getAddress())) {
+                        continue;
+                    }
+                    final String name = Objects.requireNonNullElse(bluetoothDevice.getName(), requireContext().getString(R.string.unknown));
+                    entries.add(name);
+                    entrySubtitles.add(bluetoothDevice.getAddress());
+                    entryValues.add(bluetoothDevice.getAddress());
+                }
+
+                connectTriggerPref.setEntries(entries.toArray(new CharSequence[0]));
+                connectTriggerPref.setEntrySubtitles(entrySubtitles.toArray(new CharSequence[0]));
+                connectTriggerPref.setEntryValues(entryValues.toArray(new CharSequence[0]));
+            } catch (final SecurityException e) {
+                LOG.error("Failed to list paired devices", e);
+            }
+        }
+
         addPreferenceHandlerFor(PREF_SEND_APP_NOTIFICATIONS);
         addPreferenceHandlerFor(PREF_SWIPE_UNLOCK);
         addPreferenceHandlerFor(PREF_MI2_DATEFORMAT);
@@ -747,7 +872,10 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(PREF_HEARTRATE_STRESS_MONITORING);
         addPreferenceHandlerFor(PREF_HEARTRATE_STRESS_RELAXATION_REMINDER);
         addPreferenceHandlerFor(PREF_HEARTRATE_SLEEP_BREATHING_QUALITY_MONITORING);
+        addPreferenceHandlerFor(PREF_HEARTRATE_SLEEP_RESPIRATORY_RATE_MONITORING);
+        addPreferenceHandlerFor(PREF_HEARTRATE_ALERT_IRREGULAR_RHYTHM);
         addPreferenceHandlerFor(PREF_SPO2_ALL_DAY_MONITORING);
+        addPreferenceHandlerFor(PREF_SPO2_MONITORING_MODE);
         addPreferenceHandlerFor(PREF_SPO2_MEASUREMENT_INTERVAL);
         addPreferenceHandlerFor(PREF_SPO2_MEASUREMENT_TIME);
         addPreferenceHandlerFor(PREF_SPO2_MEASUREMENT_START);
@@ -786,6 +914,14 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(PREF_CASIO_ALERT_CALL);
         addPreferenceHandlerFor(PREF_CASIO_ALERT_CALENDAR);
         addPreferenceHandlerFor(PREF_CASIO_ALERT_OTHER);
+        addPreferenceHandlerFor(PREF_CASIO_COUNTDOWN_TIMER);
+        addPreferenceHandlerFor(PREF_CASIO_PRESSURE_ENERGY_CALC);
+        addPreferenceHandlerFor(PREF_CASIO_COMPASS_AUTO_CORRECTION);
+        addPreferenceHandlerFor(PREF_CASIO_ALTITUDE_MEASUREMENT_INTERVAL);
+        addPreferenceHandlerFor(PREF_CASIO_ALTIMETER_DISPLAY);
+        addPreferenceHandlerFor(PREF_CASIO_PRESSURE_GRAPH);
+        addPreferenceHandlerFor(PREF_CASIO_MODE_CAROUSEL);
+        addPreferenceHandlerFor(PREF_CASIO_DISPLAY_SCREENS);
         addPreferenceHandlerFor(PREF_SCREEN_ON_ON_NOTIFICATIONS);
         addPreferenceHandlerFor(PREF_SCREEN_ON_ON_NOTIFICATIONS_TIMEOUT);
         addPreferenceHandlerFor(PREF_WORKOUT_KEEP_SCREEN_ON);
@@ -871,7 +1007,6 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(PREF_HUAWEI_FREEBUDS_BETTER_AUDIO_QUALITY);
         addPreferenceHandlerFor(PREF_HUAWEI_FREEBUDS_ADAPTIVE_VOLUME);
         addPreferenceHandlerFor(PREF_HUAWEI_FREEBUDS_EXTRA_MEDIA_VOLUME);
-        addPreferenceHandlerFor(PREF_HUAWEI_FREEBUDS_FIND_HEADPHONES);
 
 
         addPreferenceHandlerFor(PREF_GALAXY_BUDS_AMBIENT_VOICE_FOCUS);
@@ -909,59 +1044,6 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(SHORTCUT_CARDS_SORTABLE);
 
         addPreferenceHandlerFor(PREF_WATCHFACE);
-
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_AMBIENT_SOUND_CONTROL);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_NOISE_CANCELLING_STRENGTH);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_TRANSPARENCY_STRENGTH);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_ADAPTIVE_NOISE_CANCELLING);
-//        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_PERSONALIZED_NOISE_CANCELLING);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_SINGLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_SINGLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_DOUBLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_DOUBLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_TRIPLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_TRIPLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_LONG_TAP_MODE_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_LONG_TAP_MODE_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_LONG_TAP_SETTINGS_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_CONTROL_LONG_TAP_SETTINGS_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_WEARING_DETECTION);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_AUTO_REPLY_PHONECALL);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_DOUBLE_CONNECTION);
-//        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_SURROUND_SOUND);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_ADAPTIVE_SOUND);
-//        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_SURROUND_SOUND_MODE);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_PRESET);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_62);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_125);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_250);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_500);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_1k);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_2k);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_4k);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_8k);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_12k);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_5_PRO_EQUALIZER_BAND_16k);
-
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_CONTROL_SINGLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_CONTROL_SINGLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_CONTROL_DOUBLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_CONTROL_DOUBLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_CONTROL_TRIPLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_CONTROL_TRIPLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_CONTROL_LONG_TAP_MODE_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_CONTROL_LONG_TAP_MODE_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_6_ACTIVE_EQUALIZER_PRESET);
-
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_CONTROL_SINGLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_CONTROL_SINGLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_CONTROL_DOUBLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_CONTROL_DOUBLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_CONTROL_TRIPLE_TAP_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_CONTROL_TRIPLE_TAP_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_CONTROL_LONG_TAP_MODE_LEFT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_CONTROL_LONG_TAP_MODE_RIGHT);
-        addPreferenceHandlerFor(PREF_REDMI_BUDS_8_ACTIVE_EQUALIZER_PRESET);
 
         addPreferenceHandlerFor(PREF_SONY_AMBIENT_SOUND_CONTROL_BUTTON_MODE);
         addPreferenceHandlerFor(PREF_SONY_AMBIENT_SOUND_LEVEL);
@@ -1027,6 +1109,9 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(PREF_SOUNDCORE_EQUALIZER_BAND8_VALUE);
         addPreferenceHandlerFor(PREF_SOUNDCORE_EQUALIZER_BAND9_FREQ);
         addPreferenceHandlerFor(PREF_SOUNDCORE_EQUALIZER_BAND9_VALUE);
+        addPreferenceHandlerFor(PREF_SOUNDCORE_A30I_DISABLE_OPTION_AMBIENT_MODE);
+        addPreferenceHandlerFor(PREF_SOUNDCORE_A30I_DISABLE_OPTION_AMBIENT_SOUND_LEVEL);
+        addPreferenceHandlerFor(PREF_SOUNDCORE_A30I_DISABLE_OPTION_WIND_NOISE_REDUCTION);
 
         addPreferenceHandlerFor(PREF_MOONDROP_EQUALIZER_PRESET);
         addPreferenceHandlerFor(PREF_MOONDROP_ANC_MODE);
@@ -1056,8 +1141,6 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
 
         addPreferenceHandlerFor(PREF_MOYOUNG_WATCH_FACE);
         addPreferenceHandlerFor(PREF_MOYOUNG_DEVICE_VERSION);
-
-        addPreferenceHandlerFor(PREF_DUAL_DEVICE_SUPPORT);
 
         addPreferenceHandlerFor(PREF_DEVICE_LOGS_TOGGLE);
 
@@ -1150,17 +1233,6 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
 
         final Preference syncCalendarPreference = findPreference(PREF_SYNC_CALENDAR);
         if (syncCalendarPreference != null) {
-            if (requireContext().checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) {
-                syncCalendarPreference.setEnabled(false);
-                syncCalendarPreference.setSummary(R.string.permission_not_granted_calendar);
-            }
-            if (requireContext().checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
-                final Preference syncBirthdaysPreference = findPreference(PREF_SYNC_BIRTHDAYS);
-                if (syncBirthdaysPreference != null) {
-                    syncBirthdaysPreference.setEnabled(false);
-                    syncBirthdaysPreference.setSummary(R.string.permission_not_granted_contacts);
-                }
-            }
             addPreferenceHandlerFor(PREF_SYNC_CALENDAR);
             addPreferenceHandlerFor(PREF_SYNC_BIRTHDAYS);
             addPreferenceHandlerFor(PREF_CALENDAR_LOOKAHEAD_DAYS);
@@ -1377,6 +1449,19 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             });
         }
 
+        final Preference workoutTemplates = findPreference(PREF_WORKOUT_TEMPLATES);
+        if (workoutTemplates != null) {
+            workoutTemplates.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                @Override
+                public boolean onPreferenceClick(Preference preference) {
+                    final Intent intent = new Intent(getContext(), WorkoutTemplateListActivity.class);
+                    intent.putExtra(GBDevice.EXTRA_DEVICE, device);
+                    startActivity(intent);
+                    return true;
+                }
+            });
+        }
+
         final Preference contacts = findPreference(PREF_CONTACTS);
         if (contacts != null) {
             contacts.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
@@ -1451,8 +1536,8 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                         }
                     }
                     CannedMessagesSpec cannedMessagesSpec = new CannedMessagesSpec();
-                    cannedMessagesSpec.type = CannedMessagesSpec.TYPE_REJECTEDCALLS;
-                    cannedMessagesSpec.cannedMessages = messages.toArray(new String[0]);
+                    cannedMessagesSpec.setType(CannedMessagesSpec.TYPE_REJECTEDCALLS);
+                    cannedMessagesSpec.setCannedMessages(messages.toArray(new String[0]));
                     GBApplication.deviceService(device).onSetCannedMessages(cannedMessagesSpec);
                     return true;
                 }
@@ -1481,8 +1566,8 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                         }
                     }
                     final CannedMessagesSpec cannedMessagesSpec = new CannedMessagesSpec();
-                    cannedMessagesSpec.type = CannedMessagesSpec.TYPE_GENERIC;
-                    cannedMessagesSpec.cannedMessages = messages.toArray(new String[0]);
+                    cannedMessagesSpec.setType(CannedMessagesSpec.TYPE_GENERIC);
+                    cannedMessagesSpec.setCannedMessages(messages.toArray(new String[0]));
                     GBApplication.deviceService().onSetCannedMessages(cannedMessagesSpec);
                     return true;
                 }
@@ -1517,6 +1602,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_DEVICE_GPS_UPDATE_INTERVAL, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_BANGLEJS_TEXT_BITMAP_SIZE, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(DeviceSettingsPreferenceConst.PREF_AUTO_REPLY_INCOMING_CALL_DELAY, InputType.TYPE_CLASS_NUMBER);
+        setInputTypeFor(DeviceSettingsPreferenceConst.PREF_NAVIGATION_UPDATE_RATE, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor("hplus_screentime", InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(PREF_CALENDAR_SYNC_EVENTS_AMOUNT, InputType.TYPE_CLASS_NUMBER);
         setInputTypeFor(PREF_CALENDAR_MAX_TITLE_LENGTH, InputType.TYPE_CLASS_NUMBER);
@@ -1606,7 +1692,10 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         final Preference activityInDeviceSteps = findPreference(PREFS_ACTIVITY_IN_DEVICE_CARD_STEPS);
         final Preference activityInDeviceSleep = findPreference(PREFS_ACTIVITY_IN_DEVICE_CARD_SLEEP);
         final Preference activityInDeviceDistance = findPreference(PREFS_ACTIVITY_IN_DEVICE_CARD_DISTANCE);
-        final Preference chartsTabsOrderSelection = findPreference(PREFS_DEVICE_CHARTS_TABS);
+        final DragSortListPreference chartsTabsOrderSelection = findPreference(PREFS_DEVICE_CHARTS_TABS);
+        if (chartsTabsOrderSelection != null) {
+            ChartsTabsPreference.setup(chartsTabsOrderSelection, device);
+        }
 
         Preference.OnPreferenceClickListener sendIntentRefreshDeviceListListener = new Preference.OnPreferenceClickListener() {
             @Override
@@ -1622,13 +1711,42 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                 activityInDeviceSteps,
                 activityInDeviceSleep,
                 activityInDeviceDistance,
-                chartsTabsOrderSelection,
         };
 
         for (Preference preferenceInControlCenter : preferencesInControlCenter) {
             if (preferenceInControlCenter != null) {
                 preferenceInControlCenter.setOnPreferenceClickListener(sendIntentRefreshDeviceListListener);
             }
+        }
+
+        final String[] deviceCardPrefKeys = {
+            PREF_DEVICE_CARD_SHOW_ITEMS,
+            PREF_DEVICE_CARD_SHOW_QUICK_CONTROLS
+        };
+        for (final String deviceCardPrefKey : deviceCardPrefKeys) {
+            final Preference deviceCardPref = findPreference(deviceCardPrefKey);
+            if (deviceCardPref != null) {
+                deviceCardPref.setOnPreferenceChangeListener((preference, newValue) -> {
+                    LocalBroadcastManager.getInstance(requireContext()).sendBroadcast(new Intent(DeviceManager.ACTION_REFRESH_DEVICELIST));
+                    return true;
+                });
+            }
+        }
+
+        final Preference deviceCardItems = findPreference(PREF_DEVICE_CARD_ITEMS);
+        if (deviceCardItems != null) {
+            deviceCardItems.setOnPreferenceClickListener(preference -> {
+                DeviceCardItemsActivity.start(requireContext(), device, DeviceCardLayout.ITEMS);
+                return true;
+            });
+        }
+
+        final Preference deviceCardQuickControls = findPreference(PREF_DEVICE_CARD_QUICK_CONTROLS);
+        if (deviceCardQuickControls != null) {
+            deviceCardQuickControls.setOnPreferenceClickListener(preference -> {
+                DeviceCardItemsActivity.start(requireContext(), device, DeviceCardLayout.QUICK_CONTROLS);
+                return true;
+            });
         }
 
         // Replace the PAI with the device-specific name
@@ -1643,6 +1761,14 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                 }
             }
             chartsTabsListPref.setEntries(entries);
+        }
+
+        final Preference permissions = findPreference(PREF_DEVICE_PERMISSIONS);
+        if (permissions != null) {
+            permissions.setOnPreferenceClickListener(preference -> {
+                startActivity(DevicePermissionsActivity.newIntent(requireContext(), getDevice()));
+                return true;
+            });
         }
 
         final Preference loyaltyCards = findPreference(LoyaltyCardsSettingsConst.PREF_KEY_LOYALTY_CARDS);
@@ -1685,6 +1811,16 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             });
         }
 
+        final Preference ftpBrowse = findPreference(FTP_SERVER_BROWSE);
+        if (ftpBrowse != null) {
+            ftpBrowse.setOnPreferenceClickListener(preference -> {
+                final Intent intent = new Intent(getContext(), FtpFileBrowserActivity.class);
+                intent.putExtra(GBDevice.EXTRA_DEVICE, getDevice());
+                startActivity(intent);
+                return true;
+            });
+        }
+
         final Preference notificationSettings = findPreference(PREFS_PER_APP_NOTIFICATION_SETTINGS);
         if (notificationSettings != null) {
             notificationSettings.setOnPreferenceClickListener(preference -> {
@@ -1700,7 +1836,14 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         }
     }
 
-    static DeviceSpecificSettingsFragment newInstance(GBDevice device, DeviceSettingsActivity.MENU_ENTRY_POINTS applicationSpecificSettings) {
+    /**
+     * Builds the set of root/sub XML preference screens for a device: the generic screens
+     * (authentication, connection, battery, activity info, developer, experimental) that are
+     * unconditionally added alongside the coordinator's own settings, plus - for coordinators
+     * not yet migrated to {@link DeviceCoordinator#getDeviceSettings} - the legacy
+     * {@link DeviceCoordinator#getDeviceSpecificSettings} screens.
+     */
+    static DeviceSpecificSettings buildDeviceSpecificSettings(GBDevice device, DeviceSettingsActivity.MENU_ENTRY_POINTS applicationSpecificSettings) {
         final DeviceCoordinator coordinator = device.getDeviceCoordinator();
 
         final DeviceSpecificSettings deviceSpecificSettings = new DeviceSpecificSettings();
@@ -1718,6 +1861,16 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                                 xmlScreen.getScreen(),
                                 xmlScreen.getSubScreens().stream().mapToInt(Integer::intValue).toArray()
                         );
+                    } else if (item instanceof ScreenSetting screenSetting && !screenSetting.getXmlSubScreens().isEmpty()) {
+                        final DeviceSpecificSettingsScreen enumScreen = DeviceSpecificSettingsScreen.fromKey(screenSetting.getKey());
+                        if (enumScreen != null) {
+                            deviceSpecificSettings.addRootScreen(
+                                    enumScreen,
+                                    screenSetting.getXmlSubScreens().stream().mapToInt(Integer::intValue).toArray()
+                            );
+                        } else {
+                            LOG.warn("Screen {} declares xml sub-screens but is not a known screen", screenSetting.getKey());
+                        }
                     }
                 }
                 deviceSpecificSettings.addConnectedPreferences(modelSpec.collectConnectedKeys());
@@ -1758,12 +1911,27 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                         R.xml.devicesettings_chartstabs
                 );
             }
-            if (coordinator.supportsActivityTracking(device)) {
+
+            if (coordinator.supportsRecordedActivities(device)) {
                 deviceSpecificSettings.addRootScreen(
-                        DeviceSpecificSettingsScreen.ACTIVITY_INFO,
-                        R.xml.devicesettings_device_card_activity_card_preferences
+                        DeviceSpecificSettingsScreen.WORKOUT,
+                        R.xml.devicesettings_elevation_correction
                 );
             }
+
+            final List<Integer> deviceCardSubScreens = new ArrayList<>();
+            deviceCardSubScreens.add(R.xml.devicesettings_device_card);
+            if (!coordinator.getQuickControls(device).isEmpty()) {
+                deviceCardSubScreens.add(R.xml.devicesettings_device_card_quick_controls);
+            }
+            if (coordinator.supportsActivityTracking(device)) {
+                deviceCardSubScreens.add(R.xml.devicesettings_device_card_activity_card_preferences);
+            }
+            deviceSpecificSettings.addRootScreen(
+                    DeviceSpecificSettingsScreen.DEVICE_CARD,
+                    deviceCardSubScreens
+            );
+            deviceSpecificSettings.addRootScreen(R.xml.devicesettings_permissions);
 
             if (coordinator.getConnectionType() != DeviceCoordinator.ConnectionType.USB) {
                 // USB devices do not support it (and should not need it)
@@ -1781,6 +1949,9 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             );
             if (coordinator.getAlarmSlotCount(device) > 0) {
                 intentApiSubScreens.add(R.xml.devicesettings_alarms_third_party_apps);
+            }
+            if (coordinator.supportsWatchAppMessages(device)) {
+                intentApiSubScreens.add(R.xml.devicesettings_watch_app_messages_third_party_apps);
             }
             deviceSpecificSettings.addRootScreen(
                     DeviceSpecificSettingsScreen.DEVELOPER,
@@ -1830,6 +2001,13 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
                 }
             }
         }
+
+        return deviceSpecificSettings;
+    }
+
+    static DeviceSpecificSettingsFragment newInstance(GBDevice device, DeviceSettingsActivity.MENU_ENTRY_POINTS applicationSpecificSettings) {
+        final DeviceCoordinator coordinator = device.getDeviceCoordinator();
+        final DeviceSpecificSettings deviceSpecificSettings = buildDeviceSpecificSettings(device, applicationSpecificSettings);
 
         final DeviceSpecificSettingsCustomizer deviceSpecificSettingsCustomizer = coordinator.getDeviceSpecificSettingsCustomizer(device);
         final String settingsFileSuffix = device.getAddress();
@@ -1881,6 +2059,39 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
     }
 
     @Override
+    public void onNavigateToScreen(@NonNull final PreferenceScreen preferenceScreen) {
+        if (DeviceSpecificSettingsScreen.DEVELOPER.getKey().equals(preferenceScreen.getKey()) &&
+            !GBApplication.getPrefs().getBoolean(PREF_DEVELOPER_SETTINGS_WARNING_ACCEPTED, false)) {
+            showDeveloperSettingsWarning(preferenceScreen);
+            return;
+        }
+        super.onNavigateToScreen(preferenceScreen);
+    }
+
+    private void showDeveloperSettingsWarning(@NonNull final PreferenceScreen preferenceScreen) {
+        final View view = LayoutInflater.from(requireContext()).inflate(R.layout.dialog_developer_settings_warning, null);
+        final CheckBox understandCheckBox = view.findViewById(R.id.developer_settings_warning_understand);
+
+        final AlertDialog dialog = new MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.pref_title_developer_settings)
+            .setIcon(R.drawable.ic_developer_mode)
+            .setMessage(R.string.developer_settings_warning_message)
+            .setView(view)
+            .setPositiveButton(android.R.string.ok, (d, which) -> {
+                GBApplication.getPrefs().getPreferences().edit()
+                        .putBoolean(PREF_DEVELOPER_SETTINGS_WARNING_ACCEPTED, true)
+                        .apply();
+                super.onNavigateToScreen(preferenceScreen);
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+
+        final Button okButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+        okButton.setEnabled(false);
+        understandCheckBox.setOnCheckedChangeListener((buttonView, isChecked) -> okButton.setEnabled(isChecked));
+    }
+
+    @Override
     public void addXmlPreferences(final int resId) {
         addPreferencesFromResource(resId);
     }
@@ -1903,6 +2114,9 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
 
     @Override
     protected void onSharedPreferenceChanged(Preference preference) {
+        if (permissionHints != null) {
+            permissionHints.update();
+        }
         if (deviceSpecificSettingsCustomizer != null) {
             deviceSpecificSettingsCustomizer.onPreferenceChange(preference, DeviceSpecificSettingsFragment.this);
         }

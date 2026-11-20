@@ -26,13 +26,12 @@ import androidx.annotation.Nullable;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-import de.greenrobot.dao.AbstractDao;
-import de.greenrobot.dao.Property;
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateDialog;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettings;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability;
@@ -56,12 +55,6 @@ import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.settings.MoyoungSett
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.settings.MoyoungSettingTimeRange;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.settings.MoyoungSettingUserInfo;
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession;
-import nodomain.freeyourgadget.gadgetbridge.entities.MoyoungActivitySampleDao;
-import nodomain.freeyourgadget.gadgetbridge.entities.MoyoungBloodPressureSampleDao;
-import nodomain.freeyourgadget.gadgetbridge.entities.MoyoungHeartRateSampleDao;
-import nodomain.freeyourgadget.gadgetbridge.entities.MoyoungSleepStageSampleDao;
-import nodomain.freeyourgadget.gadgetbridge.entities.MoyoungSpo2SampleDao;
-import nodomain.freeyourgadget.gadgetbridge.entities.MoyoungStressSampleDao;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser;
@@ -72,16 +65,48 @@ import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.moyoung.MoyoungDeviceSupport;
 
 public abstract class AbstractMoyoungDeviceCoordinator extends AbstractBLEDeviceCoordinator {
+    /** Asks the watch to take a one-off blood oxygen measurement. */
+    public static final String CONFIG_SPO2_MEASURE = "spo2_measure";
+    /** Holds the most recent blood oxygen reading, for as long as the device stays connected. */
+    public static final String EXTRA_SPO2 = "spo2";
+
     @Override
-    public Map<AbstractDao<?, ?>, Property> getAllDeviceDao( @NonNull final DaoSession session) {
-        return new HashMap<>() {{
-            put(session.getMoyoungActivitySampleDao(), MoyoungActivitySampleDao.Properties.DeviceId);
-            put(session.getMoyoungHeartRateSampleDao(), MoyoungHeartRateSampleDao.Properties.DeviceId);
-            put(session.getMoyoungSpo2SampleDao(), MoyoungSpo2SampleDao.Properties.DeviceId);
-            put(session.getMoyoungBloodPressureSampleDao(), MoyoungBloodPressureSampleDao.Properties.DeviceId);
-            put(session.getMoyoungSleepStageSampleDao(), MoyoungSleepStageSampleDao.Properties.DeviceId);
-            put(session.getMoyoungStressSampleDao(), MoyoungStressSampleDao.Properties.DeviceId);
-        }};
+    public List<DeviceCardAction> getCustomActions() {
+        return Collections.singletonList(new DeviceCardAction() {
+            @NonNull
+            @Override
+            public String getId() {
+                return "moyoung_spo2";
+            }
+
+            @Override
+            public int getIcon(@NonNull final GBDevice device) {
+                return R.drawable.ic_spo2;
+            }
+
+            @NonNull
+            @Override
+            public String getDescription(@NonNull final GBDevice device, @NonNull final Context context) {
+                return context.getString(R.string.controlcenter_get_spo2_measurement);
+            }
+
+            @Nullable
+            @Override
+            public String getLabel(@NonNull final GBDevice device, @NonNull final Context context) {
+                return (String) device.getExtraInfo(EXTRA_SPO2);
+            }
+
+            @Override
+            public boolean isVisible(@NonNull final GBDevice device) {
+                return device.isInitialized();
+            }
+
+            @Override
+            public void onClick(@NonNull final GBDevice device, @NonNull final Context context) {
+                GBApplication.deviceService(device).onSendConfiguration(CONFIG_SPO2_MEASURE);
+                new HeartRateDialog(device, context, HeartRateDialog.Measurement.SPO2).show();
+            }
+        });
     }
 
     @NonNull
@@ -94,8 +119,8 @@ public abstract class AbstractMoyoungDeviceCoordinator extends AbstractBLEDevice
 
     @NonNull
     @Override
-    public Class<? extends DeviceSupport> getDeviceSupportClass(GBDevice device) {
-        return MoyoungDeviceSupport.class;
+    public DeviceSupport createDeviceSupport(@NonNull final GBDevice device) {
+        return new MoyoungDeviceSupport();
     }
 
     @Override
@@ -168,6 +193,21 @@ public abstract class AbstractMoyoungDeviceCoordinator extends AbstractBLEDevice
 
     @Override
     public boolean supportsWeather(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsAppNotifications(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsPhoneCalls(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsCallControl(@NonNull final GBDevice device) {
         return true;
     }
 
@@ -293,6 +333,10 @@ public abstract class AbstractMoyoungDeviceCoordinator extends AbstractBLEDevice
 
     public int getMtu() {
         return 20;
+    }
+
+    public boolean newAlarmProtocol() {
+        return false;
     }
 
     @Override

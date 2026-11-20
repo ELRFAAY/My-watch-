@@ -116,6 +116,22 @@ public class DBHelper {
         return false;
     }
 
+
+    /// @returns {@code false} if the column already exists
+    public static boolean addColumnIfNotExist(@NonNull String tableName,
+                                              @NonNull String columName,
+                                              @NonNull String columnSpec,
+                                              @NonNull SQLiteDatabase db) {
+        if (existsColumn(tableName, columName, db)) {
+            return false;
+        }
+
+        final String statement = "ALTER TABLE \"" + tableName + "\" ADD COLUMN \""
+            + columName + "\" " + columnSpec + ";";
+        db.execSQL(statement);
+        return true;
+    }
+
     /**
      * Looks up the user entity in the database. If a user exists already, it will
      * be updated with the current preferences values. If no user exists yet, it will
@@ -148,6 +164,47 @@ public class DBHelper {
             throw new IllegalStateException("user has no attributes");
         }
         return list.get(0);
+    }
+
+    /**
+     * Returns the attributes (height, weight, goals) that were in effect at the given time, so
+     * that values derived from a historical measurement use the profile of that time rather
+     * than the current one. Timestamps before the first recorded attributes fall back to the
+     * earliest known ones.
+     *
+     * @return the matching attributes, or null when the user has none at all
+     */
+    @Nullable
+    public static UserAttributes getUserAttributesAt(@NonNull final User user, final long timestampMillis) {
+        return selectAttributesAt(user.getUserAttributesList(), new Date(timestampMillis));
+    }
+
+    @Nullable
+    static UserAttributes selectAttributesAt(@Nullable final List<UserAttributes> attributes, @NonNull final Date when) {
+        if (attributes == null || attributes.isEmpty()) {
+            return null;
+        }
+        UserAttributes latestBefore = null;
+        UserAttributes earliest = null;
+        for (final UserAttributes attr : attributes) {
+            final Date from = attr.getValidFromUTC();
+            if (from == null || !when.before(from)) {
+                if (isValid(attr, when)) {
+                    return attr;
+                }
+                // In effect before "when" but already superseded: the closest earlier record
+                // covers the minute between one record ending and the next one starting.
+                if (latestBefore == null || from == null || latestBefore.getValidFromUTC() == null
+                        || from.after(latestBefore.getValidFromUTC())) {
+                    latestBefore = attr;
+                }
+            }
+            if (earliest == null || from == null || earliest.getValidFromUTC() == null
+                    || from.before(earliest.getValidFromUTC())) {
+                earliest = attr;
+            }
+        }
+        return latestBefore != null ? latestBefore : earliest;
     }
 
     @NonNull
@@ -244,7 +301,7 @@ public class DBHelper {
     private static boolean isValid(ValidByDate element, Date nowUTC) {
         Date validFromUTC = element.getValidFromUTC();
         Date validToUTC = element.getValidToUTC();
-        if (nowUTC.before(validFromUTC)) {
+        if (validFromUTC != null && nowUTC.before(validFromUTC)) {
             return false;
         }
         if (validToUTC != null && nowUTC.after(validToUTC)) {
@@ -300,6 +357,15 @@ public class DBHelper {
             return devices.get(0);
         }
         return null;
+    }
+
+    @Nullable
+    public static User findUser(@NonNull final DaoSession session) {
+        final List<User> users = session.getUserDao().loadAll();
+        if (users.isEmpty()) {
+            return null;
+        }
+        return users.get(0);
     }
 
     public static void updateDeviceMacAddress(final DaoSession session, final String oldAddress, final String newAddress) {

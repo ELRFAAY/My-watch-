@@ -26,13 +26,13 @@ import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import androidx.annotation.RequiresApi
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.QuickSettingType
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl.QuickSettings
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.util.kotlin.getDevice
 import org.slf4j.LoggerFactory
 
 /**
@@ -43,7 +43,6 @@ import org.slf4j.LoggerFactory
  * setting through [QuickSettings.apply]. When unassigned, tapping opens
  * [QuickSettingsTilesActivity] so the user can configure this tile slot.
  */
-@RequiresApi(Build.VERSION_CODES.N)
 abstract class AbstractDeviceTileService : TileService() {
 
     private var deviceAddress: String? = null
@@ -54,12 +53,7 @@ abstract class AbstractDeviceTileService : TileService() {
     // Refreshes the tile whenever device connection state changes while the panel is open.
     private val deviceStateReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
-            val changedDevice = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                intent.getParcelableExtra(GBDevice.EXTRA_DEVICE, GBDevice::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                intent.getParcelableExtra(GBDevice.EXTRA_DEVICE)
-            }
+            val changedDevice = intent.getDevice()
 
             if (changedDevice == null || changedDevice.address != deviceAddress) {
                 return
@@ -135,7 +129,7 @@ abstract class AbstractDeviceTileService : TileService() {
                 tile.icon = Icon.createWithResource(this, descriptor.icon)
                 when (descriptor.type) {
                     QuickSettingType.TOGGLE -> {
-                        val value = QuickSettings.currentBool(address, key)
+                        val value = QuickSettings.currentBool(descriptor)
                         tile.state = if (value) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                             tile.subtitle = device.aliasOrName
@@ -150,11 +144,13 @@ abstract class AbstractDeviceTileService : TileService() {
                         }
                     }
                 }
-                if (!device.isInitialized) {
+                if (descriptor.connectedOnly && !device.isInitialized) {
                     tile.state = Tile.STATE_UNAVAILABLE
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                         tile.subtitle = getString(R.string.qs_tile_not_connected, device.aliasOrName)
                     }
+                } else if (!descriptor.visible) {
+                    tile.state = Tile.STATE_UNAVAILABLE
                 }
             }
         }

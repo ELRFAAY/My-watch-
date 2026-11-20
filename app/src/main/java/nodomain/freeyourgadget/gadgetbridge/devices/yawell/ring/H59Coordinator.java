@@ -26,7 +26,7 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 public class H59Coordinator extends AbstractYawellRingCoordinator {
     @Override
     protected Pattern getSupportedDeviceName() {
-        return Pattern.compile("^H59_.*");
+        return Pattern.compile("^H59(MAX)?_.*");
     }
 
     @Override
@@ -62,5 +62,20 @@ public class H59Coordinator extends AbstractYawellRingCoordinator {
     @Override
     public int getAlarmTitleLimit(@NonNull final GBDevice device) {
         return 28; // bytes, not characters
+    }
+
+    @Override
+    public boolean hasButton(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsAppNotifications(@NonNull final GBDevice device) {
+        return true;
+    }
+
+    @Override
+    public boolean supportsPhoneCalls(@NonNull final GBDevice device) {
+        return true;
     }
 }

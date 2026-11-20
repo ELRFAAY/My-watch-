@@ -18,12 +18,12 @@ package nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.dsl
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.text.InputType
 import androidx.annotation.ArrayRes
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity
-import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsHandler
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs
@@ -47,8 +47,10 @@ class DeviceSettingsScope {
         @StringRes title: Int,
         @StringRes summary: Int = 0,
         @DrawableRes icon: Int = 0,
+        xmlSubScreens: List<Int> = emptyList(),
         connectedOnly: Boolean = false,
         visibleWhen: ((Prefs) -> Boolean)? = null,
+        enabled: ((Prefs) -> Boolean)? = null,
         block: DeviceSettingsScope.() -> Unit,
     ) {
         items.add(
@@ -57,10 +59,33 @@ class DeviceSettingsScope {
                 title = title,
                 summary = summary,
                 icon = icon,
+                xmlSubScreens = xmlSubScreens,
                 connectedOnly = connectedOnly,
                 visibleWhen = visibleWhen,
+                enabled = enabled,
                 children = DeviceSettingsScope().apply(block).build(),
             )
+        )
+    }
+
+    /**
+     * A [ScreenSetting] for one of the standard [DeviceSpecificSettingsScreen] entries.
+     */
+    fun DeviceSpecificSettingsScreen.screen(
+        @DrawableRes icon: Int = this.icon,
+        xmlSubScreens: List<Int> = emptyList(),
+        connectedOnly: Boolean = false,
+        visibleWhen: ((Prefs) -> Boolean)? = null,
+        block: DeviceSettingsScope.() -> Unit,
+    ) {
+        this@DeviceSettingsScope.screen(
+            key = key,
+            title = title,
+            icon = icon,
+            xmlSubScreens = xmlSubScreens,
+            connectedOnly = connectedOnly,
+            visibleWhen = visibleWhen,
+            block = block,
         )
     }
 
@@ -72,11 +97,13 @@ class DeviceSettingsScope {
         @StringRes summaryOff: Int = 0,
         @DrawableRes icon: Int = 0,
         defaultValue: Boolean = false,
+        enabled: Boolean = true,
         dependency: String? = null,
         disableDependentsState: Boolean = false,
         @StringRes confirmationMessage: Int = 0,
         connectedOnly: Boolean = true,
         visibleWhen: ((Prefs) -> Boolean)? = null,
+        onSharedPreferenceChanged: ((Boolean) -> Unit)? = null,
     ) {
         items.add(
             SwitchSetting(
@@ -87,11 +114,13 @@ class DeviceSettingsScope {
                 summaryOff = summaryOff,
                 icon = icon,
                 defaultValue = defaultValue,
+                enabled = enabled,
                 dependency = dependency,
                 disableDependentsState = disableDependentsState,
                 confirmationMessage = confirmationMessage,
                 connectedOnly = connectedOnly,
                 visibleWhen = visibleWhen,
+                onSharedPreferenceChanged = onSharedPreferenceChanged,
             )
         )
     }
@@ -176,16 +205,79 @@ class DeviceSettingsScope {
         )
     }
 
+    fun multiSelect(
+        key: String,
+        @StringRes title: Int,
+        @StringRes summary: Int = 0,
+        @DrawableRes icon: Int = 0,
+        entries: List<ListEntry> = emptyList(),
+        entriesProvider: ((Prefs) -> List<ListEntry>)? = null,
+        defaultValue: Set<String> = emptySet(),
+        dependency: String? = null,
+        connectedOnly: Boolean = true,
+        visibleWhen: ((Prefs) -> Boolean)? = null,
+        onSharedPreferenceChanged: ((Set<String>) -> Unit)? = null,
+        entryGroups: List<ListEntryGroup> = emptyList(),
+    ) {
+        items.add(
+            MultiSelectSetting(
+                key = key,
+                title = title,
+                summary = summary,
+                icon = icon,
+                entries = entries,
+                entriesProvider = entriesProvider,
+                defaultValue = defaultValue,
+                dependency = dependency,
+                connectedOnly = connectedOnly,
+                visibleWhen = visibleWhen,
+                onSharedPreferenceChanged = onSharedPreferenceChanged,
+                entryGroups = entryGroups,
+            )
+        )
+    }
+
+    fun sortableList(
+        key: String,
+        @StringRes title: Int,
+        @StringRes summary: Int = 0,
+        @DrawableRes icon: Int = 0,
+        entries: List<ListEntry>,
+        defaultValue: List<String> = emptyList(),
+        dependency: String? = null,
+        connectedOnly: Boolean = true,
+        visibleWhen: ((Prefs) -> Boolean)? = null,
+    ) {
+        items.add(
+            SortableListSetting(
+                key = key,
+                title = title,
+                summary = summary,
+                icon = icon,
+                entries = entries,
+                defaultValue = defaultValue,
+                dependency = dependency,
+                connectedOnly = connectedOnly,
+                visibleWhen = visibleWhen,
+            )
+        )
+    }
+
     fun seekbar(
         key: String,
         @StringRes title: Int,
         @StringRes summary: Int = 0,
         @DrawableRes icon: Int = 0,
+        min: Int = 0,
         max: Int,
         defaultValue: Int,
+        step: Int = 1,
+        scale: Double = 1.0,
         showValue: Boolean = true,
+        @StringRes valueFormat: Int = 0,
         dependency: String? = null,
         connectedOnly: Boolean = true,
+        onSharedPreferenceChanged: ((Int) -> Unit)? = null,
         visibleWhen: ((Prefs) -> Boolean)? = null,
     ) {
         items.add(
@@ -194,11 +286,16 @@ class DeviceSettingsScope {
                 title = title,
                 summary = summary,
                 icon = icon,
+                min = min,
                 max = max,
                 defaultValue = defaultValue,
+                step = step,
+                scale = scale,
                 showValue = showValue,
+                valueFormat = valueFormat,
                 dependency = dependency,
                 connectedOnly = connectedOnly,
+                onSharedPreferenceChanged = onSharedPreferenceChanged,
                 visibleWhen = visibleWhen,
             )
         )
@@ -206,7 +303,10 @@ class DeviceSettingsScope {
 
     fun category(
         key: String,
-        @StringRes title: Int,
+        @StringRes title: Int = 0,
+        titleText: String? = null,
+        @DrawableRes icon: Int = 0,
+        iconSpaceReserved: Boolean = true,
         connectedOnly: Boolean = false,
         visibleWhen: ((Prefs) -> Boolean)? = null,
         block: DeviceSettingsScope.() -> Unit = {},
@@ -215,6 +315,9 @@ class DeviceSettingsScope {
             CategorySetting(
                 key = key,
                 title = title,
+                titleText = titleText,
+                icon = icon,
+                iconSpaceReserved = iconSpaceReserved,
                 children = DeviceSettingsScope().apply(block).build(),
                 connectedOnly = connectedOnly,
                 visibleWhen = visibleWhen,
@@ -238,6 +341,7 @@ class DeviceSettingsScope {
         onBindEditText: ((android.widget.EditText) -> Unit)? = null,
         defaultSummary: ((Context) -> String)? = null,
         @StringRes summaryTemplate: Int = 0,
+        summaryProvider: ((Context, Prefs) -> CharSequence?)? = null,
     ) {
         items.add(
             TextSetting(
@@ -256,6 +360,7 @@ class DeviceSettingsScope {
                 onBindEditText = onBindEditText,
                 defaultSummary = defaultSummary,
                 summaryTemplate = summaryTemplate,
+                summaryProvider = summaryProvider,
             )
         )
     }
@@ -265,9 +370,13 @@ class DeviceSettingsScope {
      */
     fun info(
         key: String,
-        @StringRes title: Int,
+        @StringRes title: Int = 0,
+        titleText: String? = null,
+        @StringRes summary: Int = 0,
         @DrawableRes icon: Int = 0,
+        iconSpaceReserved: Boolean = true,
         defaultValue: String = "",
+        summaryProvider: ((Context, Prefs) -> CharSequence?)? = null,
         dependency: String? = null,
         connectedOnly: Boolean = true,
         visibleWhen: ((Prefs) -> Boolean)? = null,
@@ -276,8 +385,12 @@ class DeviceSettingsScope {
             InfoSetting(
                 key = key,
                 title = title,
+                titleText = titleText,
+                summary = summary,
                 icon = icon,
+                iconSpaceReserved = iconSpaceReserved,
                 defaultValue = defaultValue,
+                summaryProvider = summaryProvider,
                 dependency = dependency,
                 connectedOnly = connectedOnly,
                 visibleWhen = visibleWhen,
@@ -288,21 +401,25 @@ class DeviceSettingsScope {
     fun action(
         key: String,
         @StringRes title: Int = 0,
+        titleText: String? = null,
         @StringRes summary: Int = 0,
         @DrawableRes icon: Int = 0,
+        summaryProvider: ((Context, Prefs) -> CharSequence?)? = null,
         dependency: String? = null,
         enabled: Boolean = true,
         @StringRes confirmationMessage: Int = 0,
         connectedOnly: Boolean = true,
         visibleWhen: ((Prefs) -> Boolean)? = null,
-        onClick: ((DeviceSpecificSettingsHandler) -> Boolean)? = null,
+        onClick: ((Context, GBDevice?) -> Boolean)? = null,
     ) {
         items.add(
             ActionSetting(
                 key = key,
                 title = title,
+                titleText = titleText,
                 summary = summary,
                 icon = icon,
+                summaryProvider = summaryProvider,
                 dependency = dependency,
                 enabled = enabled,
                 confirmationMessage = confirmationMessage,
@@ -313,11 +430,68 @@ class DeviceSettingsScope {
         )
     }
 
+    fun time(
+        key: String,
+        @StringRes title: Int,
+        @StringRes summary: Int = 0,
+        @DrawableRes icon: Int = 0,
+        defaultValue: String = "",
+        dependency: String? = null,
+        connectedOnly: Boolean = true,
+        visibleWhen: ((Prefs) -> Boolean)? = null,
+        onSharedPreferenceChanged: ((String) -> Unit)? = null,
+    ) {
+        items.add(
+            TimeSetting(
+                key = key,
+                title = title,
+                summary = summary,
+                icon = icon,
+                defaultValue = defaultValue,
+                dependency = dependency,
+                connectedOnly = connectedOnly,
+                visibleWhen = visibleWhen,
+                onSharedPreferenceChanged = onSharedPreferenceChanged,
+            )
+        )
+    }
+
+    fun date(
+        key: String,
+        @StringRes title: Int,
+        @StringRes summary: Int = 0,
+        @DrawableRes icon: Int = 0,
+        defaultValue: String = "",
+        minDate: Long = 0L,
+        maxDate: Long = Long.MAX_VALUE,
+        dependency: String? = null,
+        connectedOnly: Boolean = true,
+        visibleWhen: ((Prefs) -> Boolean)? = null,
+        onSharedPreferenceChanged: ((String) -> Unit)? = null,
+    ) {
+        items.add(
+            DateSetting(
+                key = key,
+                title = title,
+                summary = summary,
+                icon = icon,
+                defaultValue = defaultValue,
+                minDate = minDate,
+                maxDate = maxDate,
+                dependency = dependency,
+                connectedOnly = connectedOnly,
+                visibleWhen = visibleWhen,
+                onSharedPreferenceChanged = onSharedPreferenceChanged,
+            )
+        )
+    }
+
     fun externalSettings(
         key: String,
         @StringRes title: Int,
         @StringRes summary: Int = 0,
         @DrawableRes icon: Int = 0,
+        dependency: String? = null,
         connectedOnly: Boolean = false,
         visibleWhen: ((Prefs) -> Boolean)? = null,
         activityClass: Class<out AbstractGBActivity>,
@@ -327,14 +501,65 @@ class DeviceSettingsScope {
             title = title,
             summary = summary,
             icon = icon,
+            dependency = dependency,
             connectedOnly = connectedOnly,
             visibleWhen = visibleWhen,
-        ) { handler ->
-            val intent = Intent(handler.context, activityClass)
-            intent.putExtra(GBDevice.EXTRA_DEVICE, handler.device)
-            handler.context.startActivity(intent)
+        ) { context, device ->
+            val intent = Intent(context, activityClass)
+            device?.let { intent.putExtra(GBDevice.EXTRA_DEVICE, it) }
+            context.startActivity(intent)
             true
         }
+    }
+
+    fun filePicker(
+        key: String,
+        @StringRes title: Int,
+        @StringRes summary: Int = 0,
+        @DrawableRes icon: Int = 0,
+        mimeTypes: List<String> = listOf("*/*"),
+        dependency: String? = null,
+        connectedOnly: Boolean = true,
+        visibleWhen: ((Prefs) -> Boolean)? = null,
+        onPicked: (Context, GBDevice?, List<Uri>) -> Unit,
+    ) {
+        items.add(
+            FilePickerSetting(
+                key = key,
+                title = title,
+                summary = summary,
+                icon = icon,
+                mimeTypes = mimeTypes,
+                dependency = dependency,
+                connectedOnly = connectedOnly,
+                visibleWhen = visibleWhen,
+                onPicked = onPicked,
+            )
+        )
+    }
+
+    fun folderPicker(
+        key: String,
+        @StringRes title: Int,
+        @DrawableRes icon: Int = 0,
+        persistUriPermission: Boolean = true,
+        dependency: String? = null,
+        connectedOnly: Boolean = true,
+        visibleWhen: ((Prefs) -> Boolean)? = null,
+        onPicked: ((Context, GBDevice?, Uri) -> Unit)? = null,
+    ) {
+        items.add(
+            FolderPickerSetting(
+                key = key,
+                title = title,
+                icon = icon,
+                persistUriPermission = persistUriPermission,
+                dependency = dependency,
+                connectedOnly = connectedOnly,
+                visibleWhen = visibleWhen,
+                onPicked = onPicked,
+            )
+        )
     }
 
     fun xmlScreen(

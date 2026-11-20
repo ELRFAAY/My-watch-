@@ -8,13 +8,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
-import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
+import nodomain.freeyourgadget.gadgetbridge.activities.ActivitySummariesFilter
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummary
 import nodomain.freeyourgadget.gadgetbridge.entities.BaseActivitySummaryDao
+import nodomain.freeyourgadget.gadgetbridge.entities.Device
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryEntries
 import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryJsonSummary
-import nodomain.freeyourgadget.gadgetbridge.model.ActivitySummaryParser
+import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectWorkoutSync
 import org.slf4j.LoggerFactory
 import java.util.Date
 
@@ -35,8 +36,17 @@ class WorkoutListViewModel : ViewModel() {
     private val _isDashboardLoading = MutableLiveData<Boolean>()
     val isDashboardLoading: LiveData<Boolean> = _isDashboardLoading
 
+    private val _uploadStatuses = MutableLiveData<Map<Long, WorkoutUploadStatus>>(emptyMap())
+
+    /** Upload state per summary id, for the indicator on each row of the list. */
+    val uploadStatuses: LiveData<Map<Long, WorkoutUploadStatus>> = _uploadStatuses
+
+    private val _healthConnectFailures = MutableLiveData<Set<Long>>(emptySet())
+
+    /** Ids of the summaries whose Health Connect sync failed, for the indicator on each row of the list. */
+    val healthConnectFailures: LiveData<Set<Long>> = _healthConnectFailures
+
     fun loadSummaries(
-        gbDevice: GBDevice,
         activityKindFilter: Int,
         dateFromFilter: Long,
         dateToFilter: Long,
@@ -59,7 +69,6 @@ class WorkoutListViewModel : ViewModel() {
             try {
                 val summaries = withContext(Dispatchers.IO) {
                     loadSummariesFromDatabase(
-                        gbDevice,
                         activityKindFilter,
                         dateFromFilter,
                         dateToFilter,
@@ -67,6 +76,13 @@ class WorkoutListViewModel : ViewModel() {
                         deviceFilter,
                         itemsFilter
                     )
+                }
+
+                _uploadStatuses.value = withContext(Dispatchers.IO) {
+                    resolveUploadStatuses(summaries)
+                }
+                _healthConnectFailures.value = withContext(Dispatchers.IO) {
+                    HealthConnectWorkoutSync.failedIn(summaries)
                 }
 
                 val allSummaries: MutableList<BaseActivitySummary> = mutableListOf()
@@ -81,7 +97,7 @@ class WorkoutListViewModel : ViewModel() {
 
                 _summaries.value = allSummaries
 
-                loadDashboardStats(gbDevice, summaries, silent)
+                loadDashboardStats(summaries, silent)
             } catch (e: Exception) {
                 LOG.error("Error loading summaries", e)
                 _error.value = "Error loading summaries: ${e.localizedMessage}"
@@ -93,7 +109,7 @@ class WorkoutListViewModel : ViewModel() {
         }
     }
 
-    private fun loadDashboardStats(gbDevice: GBDevice, summaries: List<BaseActivitySummary>, silent: Boolean) {
+    private fun loadDashboardStats(summaries: List<BaseActivitySummary>, silent: Boolean) {
         if (!silent) {
             _isDashboardLoading.value = true
         }
@@ -101,8 +117,7 @@ class WorkoutListViewModel : ViewModel() {
         viewModelScope.launch {
             try {
                 val stats = withContext(Dispatchers.Default) {
-                    val parser = gbDevice.deviceCoordinator.getActivitySummaryParser(gbDevice, GBApplication.app())
-                    DashboardStats.from(parser, summaries)
+                    DashboardStats.from(summaries)
                 }
                 _dashboardStats.value = stats
             } catch (e: Exception) {
@@ -116,8 +131,30 @@ class WorkoutListViewModel : ViewModel() {
         }
     }
 
+    /**
+     * Upload state of every summary in [summaries], keyed by summary id and skipping those with
+     * nothing to show. Reads the upload table and the stored summary data once each, then stats
+     * the files each fingerprint covers, so it belongs on the IO dispatcher rather than a row bind.
+     */
+    private fun resolveUploadStatuses(
+        summaries: List<BaseActivitySummary>
+    ): Map<Long, WorkoutUploadStatus> {
+        val context = GBApplication.getContext()
+        val targets = WorkoutUploadTargets.active(context, GBApplication.getPrefs())
+        val summaryIds = summaries.mapNotNull { it.id }
+        val rowsBySummary = WorkoutUploadStore.rowsForSummaries(summaryIds)
+        if (targets.isEmpty() && rowsBySummary.isEmpty()) {
+            return emptyMap()
+        }
+        val storedSummaryData = WorkoutUploadStore.storedSummaryData(summaryIds)
+        return summaries.mapNotNull { summary ->
+            val id = summary.id ?: return@mapNotNull null
+            workoutUploadStatus(summary, rowsBySummary[id].orEmpty(), targets, storedSummaryData[id])
+                ?.let { id to it }
+        }.toMap()
+    }
+
     private fun loadSummariesFromDatabase(
-        gbDevice: GBDevice,
         activityKindFilter: Int,
         dateFromFilter: Long,
         dateToFilter: Long,
@@ -127,17 +164,13 @@ class WorkoutListViewModel : ViewModel() {
     ): List<BaseActivitySummary> {
         return GBApplication.acquireDbReadOnly().use { dbHandler ->
             val summaryDao = dbHandler.daoSession.baseActivitySummaryDao
-            val dbDevice = DBHelper.findDevice(gbDevice, dbHandler.daoSession)
 
             val queryBuilder = summaryDao.queryBuilder()
 
             // Apply device filter
             when {
-                deviceFilter != 0L && deviceFilter != ALL_DEVICES -> {
+                deviceFilter != 0L && deviceFilter != ActivitySummariesFilter.ALL_DEVICES -> {
                     queryBuilder.where(BaseActivitySummaryDao.Properties.DeviceId.eq(deviceFilter))
-                }
-                dbDevice != null -> {
-                    queryBuilder.where(BaseActivitySummaryDao.Properties.DeviceId.eq(dbDevice.id))
                 }
             }
             queryBuilder.orderDesc(BaseActivitySummaryDao.Properties.StartTime)
@@ -175,7 +208,12 @@ class WorkoutListViewModel : ViewModel() {
         val activityIcon: Int
     ) {
         companion object {
-            fun from(summaryParser: ActivitySummaryParser, activities: List<BaseActivitySummary>): DashboardStats {
+            private fun getGBDevice(device: Device): GBDevice {
+                return GBApplication.app().deviceManager.devices
+                    .first { it.address.equals(device.identifier, ignoreCase = true) }
+            }
+
+            fun from(activities: List<BaseActivitySummary>): DashboardStats {
                 var durationSum = 0L
                 var caloriesBurntSum = 0.0
                 var distanceSum = 0.0
@@ -186,6 +224,11 @@ class WorkoutListViewModel : ViewModel() {
                 var activitySame = true
 
                 for (summary in activities) {
+                    if (summary.device == null) continue // skip invalid data
+                    // FIXME: this is probably inefficient, but we need the correct parser for every summary
+                    val gbDevice = getGBDevice(summary.device)
+                    val summaryParser = gbDevice.deviceCoordinator.getActivitySummaryParser(gbDevice, GBApplication.app())
+
                     // first and last items are empty, for dashboard
                     if (summary.id == Long.MIN_VALUE || summary.id == Long.MAX_VALUE) continue
 

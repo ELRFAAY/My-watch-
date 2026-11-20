@@ -67,8 +67,10 @@ import nodomain.freeyourgadget.gadgetbridge.util.XTimePreference;
 import nodomain.freeyourgadget.gadgetbridge.util.XTimePreferenceFragment;
 import nodomain.freeyourgadget.gadgetbridge.util.dialogs.MaterialEditTextPreferenceDialogFragment;
 import nodomain.freeyourgadget.gadgetbridge.util.dialogs.MaterialListPreferenceDialogFragment;
+import nodomain.freeyourgadget.gadgetbridge.util.dialogs.MaterialGroupedMultiSelectListPreferenceDialogFragment;
 import nodomain.freeyourgadget.gadgetbridge.util.dialogs.MaterialMultiSelectListPreferenceDialogFragment;
 import nodomain.freeyourgadget.gadgetbridge.util.dialogs.MaterialSubtitleListPreferenceDialogFragment;
+import nodomain.freeyourgadget.gadgetbridge.util.preferences.GroupedMultiSelectListPreference;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.MinMaxTextWatcher;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.SubtitleListPreference;
 
@@ -173,6 +175,8 @@ public abstract class AbstractPreferenceFragment extends PreferenceFragmentCompa
             dialogFragment = MaterialEditTextPreferenceDialogFragment.newInstance(preference.getKey());
         } else if (preference instanceof ListPreference) {
             dialogFragment = MaterialListPreferenceDialogFragment.newInstance(preference.getKey());
+        } else if (preference instanceof GroupedMultiSelectListPreference) {
+            dialogFragment = new MaterialGroupedMultiSelectListPreferenceDialogFragment();
         } else if (preference instanceof MultiSelectListPreference) {
             dialogFragment = MaterialMultiSelectListPreferenceDialogFragment.newInstance(preference.getKey());
         } else {
@@ -222,6 +226,22 @@ public abstract class AbstractPreferenceFragment extends PreferenceFragmentCompa
     }
 
     protected void index(@XmlRes final int preferencesResId, final int breadcrumb) {
+        final SearchConfiguration searchConfiguration = getSearchConfiguration();
+        if (searchConfiguration != null) {
+            final SearchConfiguration.SearchIndexItem indexItem = searchConfiguration.index(preferencesResId);
+            if (breadcrumb != 0) {
+                indexItem.addBreadcrumb(breadcrumb);
+            }
+        }
+    }
+
+    /**
+     * Returns the {@link SearchConfiguration} for this fragment's "searchPreference" preference,
+     * lazily creating it the first time it is needed. Returns null if the current preference
+     * screen does not declare a "searchPreference" preference.
+     */
+    @Nullable
+    protected SearchConfiguration getSearchConfiguration() {
         if (mSearchConfiguration == null) {
             final SearchPreference searchPreference = findPreference("searchPreference");
             if (searchPreference != null) {
@@ -232,12 +252,7 @@ public abstract class AbstractPreferenceFragment extends PreferenceFragmentCompa
             }
         }
 
-        if (mSearchConfiguration != null) {
-            final SearchConfiguration.SearchIndexItem indexItem = mSearchConfiguration.index(preferencesResId);
-            if (breadcrumb != 0) {
-                indexItem.addBreadcrumb(breadcrumb);
-            }
-        }
+        return mSearchConfiguration;
     }
 
     /**
@@ -295,6 +310,11 @@ public abstract class AbstractPreferenceFragment extends PreferenceFragmentCompa
             final Preference preference = findPreference(key);
             if (preference == null) {
                 LOG.warn("Preference {} not found", key);
+                return;
+            }
+
+            if (preference.getPreferenceDataStore() != null) {
+                LOG.trace("Preference {} is not stored in these shared preferences, ignoring", key);
                 return;
             }
 

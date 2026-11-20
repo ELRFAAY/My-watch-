@@ -24,6 +24,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.PowerManager;
+import android.provider.Telephony;
 import android.telephony.SmsMessage;
 
 import java.util.ArrayList;
@@ -32,6 +33,10 @@ import java.util.Map;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.CompiledNotificationAppConfig;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppConfig;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppRepository;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.NotificationAppRules;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationType;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
@@ -52,7 +57,7 @@ public class SMSReceiver extends BroadcastReceiver {
         }
 
         NotificationSpec notificationSpec = new NotificationSpec();
-        notificationSpec.type = NotificationType.GENERIC_SMS;
+        notificationSpec.setType(NotificationType.GENERIC_SMS);
 
         Bundle bundle = intent.getExtras();
         if (bundle != null) {
@@ -69,24 +74,32 @@ public class SMSReceiver extends BroadcastReceiver {
                     }
                     messageMap.get(originatingAddress).append(messages[i].getMessageBody());
                 }
+                final String smsPackage = Telephony.Sms.getDefaultSmsPackage(context);
+                notificationSpec.setSourceAppId(smsPackage);
+                final CompiledNotificationAppConfig appConfig = NotificationAppRepository.INSTANCE.get(smsPackage);
+                final CompiledNotificationAppConfig allAppsConfig = NotificationAppRepository.INSTANCE.get(NotificationAppConfig.ALL_APPS);
                 for (Map.Entry<String, StringBuilder> entry : messageMap.entrySet()) {
                     String originatingAddress = entry.getKey();
                     if (originatingAddress != null) {
-                        notificationSpec.body = entry.getValue().toString();
-                        notificationSpec.phoneNumber = originatingAddress;
-                        notificationSpec.attachedActions = new ArrayList<>();
+                        final String body = entry.getValue().toString();
+                        if (!NotificationAppRules.INSTANCE.passesFilters(allAppsConfig, appConfig, null, body)) {
+                            continue;
+                        }
+                        notificationSpec.setBody(NotificationAppRules.INSTANCE.applyReplacements(allAppsConfig, appConfig, null, body).getBody());
+                        notificationSpec.setPhoneNumber(originatingAddress);
+                        notificationSpec.setAttachedActions(new ArrayList<>());
 
                         // REPLY action
                         NotificationSpec.Action replyAction = new NotificationSpec.Action();
-                        replyAction.title = context.getString(R.string._pebble_watch_reply);
-                        replyAction.type = NotificationSpec.Action.TYPE_SYNTHETIC_REPLY_PHONENR;
-                        notificationSpec.attachedActions.add(replyAction);
+                        replyAction.setTitle(context.getString(R.string._pebble_watch_reply));
+                        replyAction.setType(NotificationSpec.Action.TYPE_SYNTHETIC_REPLY_PHONENR);
+                        notificationSpec.getAttachedActions().add(replyAction);
 
                         // DISMISS ALL action
                         NotificationSpec.Action dismissAllAction = new NotificationSpec.Action();
-                        dismissAllAction.title = context.getString(R.string.notifications_dismiss_all);
-                        dismissAllAction.type = NotificationSpec.Action.TYPE_SYNTHETIC_DISMISS_ALL;
-                        notificationSpec.attachedActions.add(dismissAllAction);
+                        dismissAllAction.setTitle(context.getString(R.string.notifications_dismiss_all));
+                        dismissAllAction.setType(NotificationSpec.Action.TYPE_SYNTHETIC_DISMISS_ALL);
+                        notificationSpec.getAttachedActions().add(dismissAllAction);
 
                         int dndSuppressed = 0;
                         switch (GBApplication.getGrantedInterruptionFilter()) {
@@ -97,7 +110,7 @@ public class SMSReceiver extends BroadcastReceiver {
                                 dndSuppressed = 1;
                                 break;
                             case NotificationManager.INTERRUPTION_FILTER_PRIORITY:
-                                if (GBApplication.isPriorityNumber(Policy.PRIORITY_CATEGORY_MESSAGES, notificationSpec.phoneNumber)) {
+                                if (GBApplication.isPriorityNumber(Policy.PRIORITY_CATEGORY_MESSAGES, notificationSpec.getPhoneNumber())) {
                                     break;
                                 }
                                 dndSuppressed = 1;
@@ -105,7 +118,7 @@ public class SMSReceiver extends BroadcastReceiver {
                         if (prefs.getBoolean("notification_filter", false) && dndSuppressed == 1) {
                             return;
                         }
-                        notificationSpec.dndSuppressed = dndSuppressed;
+                        notificationSpec.setDndSuppressed(dndSuppressed);
                         GBApplication.deviceService().onNotification(notificationSpec);
                     }
                 }

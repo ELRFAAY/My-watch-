@@ -38,9 +38,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
-import net.e175.klaus.solarpositioning.DeltaT;
-import net.e175.klaus.solarpositioning.SPA;
-import net.e175.klaus.solarpositioning.SunriseResult;
+import net.e175.klaus.solarpositioning.SolarEvents;
 
 import org.apache.commons.lang3.ArrayUtils;
 import org.slf4j.Logger;
@@ -52,6 +50,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -69,11 +68,8 @@ import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.sql.Timestamp;
-import java.nio.ByteOrder;
-import java.nio.ByteBuffer;
 
-import cyanogenmod.weather.util.WeatherUtils;
+import lineageos.weather.util.TemperatureUtils;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.Logging;
 import nodomain.freeyourgadget.gadgetbridge.R;
@@ -172,7 +168,6 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.operations.ini
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huami.operations.update.UpdateFirmwareOperation;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.miband.NotificationStrategy;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.miband.RealtimeSamplesSupport;
-import nodomain.freeyourgadget.gadgetbridge.service.serial.GBDeviceProtocol;
 import nodomain.freeyourgadget.gadgetbridge.util.AlarmUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.NotificationUtils;
@@ -277,7 +272,7 @@ import static nodomain.freeyourgadget.gadgetbridge.model.ActivityUser.PREF_USER_
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivityUser.PREF_USER_HEIGHT_CM;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivityUser.PREF_USER_NAME;
 import static nodomain.freeyourgadget.gadgetbridge.model.ActivityUser.PREF_USER_WEIGHT_KG;
-import static nodomain.freeyourgadget.gadgetbridge.service.btle.GattCharacteristic.UUID_CHARACTERISTIC_ALERT_LEVEL;
+import static nodomain.freeyourgadget.gadgetbridge.service.btle.GattCharacteristic.CHARACTERISTIC_ALERT_LEVEL;
 
 public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         implements Huami2021Handler, HuamiFetcher.HuamiFetchSupport {
@@ -346,12 +341,12 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     public HuamiSupport(Logger logger) {
         super(logger);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ACCESS);
-        addSupportedService(GattService.UUID_SERVICE_GENERIC_ATTRIBUTE);
-        addSupportedService(GattService.UUID_SERVICE_HEART_RATE);
-        addSupportedService(GattService.UUID_SERVICE_IMMEDIATE_ALERT);
-        addSupportedService(GattService.UUID_SERVICE_DEVICE_INFORMATION);
-        addSupportedService(GattService.UUID_SERVICE_ALERT_NOTIFICATION);
+        addSupportedService(GattService.SERVICE_GAP.uuid);
+        addSupportedService(GattService.SERVICE_GATT.uuid);
+        addSupportedService(GattService.SERVICE_HEART_RATE.uuid);
+        addSupportedService(GattService.SERVICE_IMMEDIATE_ALERT.uuid);
+        addSupportedService(GattService.SERVICE_DEVICE_INFORMATION.uuid);
+        addSupportedService(GattService.SERVICE_ALERT_NOTIFICATION.uuid);
 
         addSupportedService(MiBandService.UUID_SERVICE_MIBAND_SERVICE);
         addSupportedService(MiBandService.UUID_SERVICE_MIBAND2_SERVICE);
@@ -439,7 +434,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             } else {
                 new InitOperation(authenticate, authFlags, cryptFlags, this, builder).perform();
             }
-            characteristicHRControlPoint = getCharacteristic(GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_CONTROL_POINT);
+            characteristicHRControlPoint = getCharacteristic(GattCharacteristic.CHARACTERISTIC_HEART_RATE_CONTROL_POINT.uuid);
             characteristicChunked = getCharacteristic(HuamiService.UUID_CHARACTERISTIC_CHUNKEDTRANSFER);
         } catch (IOException e) {
             GB.toast(getContext(), "Initializing Huami device failed", Toast.LENGTH_SHORT, GB.ERROR, e);
@@ -528,7 +523,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     public void setCurrentTime(TransactionBuilder builder) {
         final Calendar now = createCalendar();
         byte[] bytes = getTimeBytes(now, TimeUnit.SECONDS);
-        builder.write(GattCharacteristic.UUID_CHARACTERISTIC_CURRENT_TIME, bytes);
+        builder.write(GattCharacteristic.CHARACTERISTIC_CURRENT_TIME.uuid, bytes);
     }
 
     /**
@@ -916,7 +911,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
      */
     public String getNotificationBody(NotificationSpec notificationSpec) {
         final StringBuilder sb = new StringBuilder();
-        final String senderOrTitle = StringUtils.getFirstOf(notificationSpec.sender, notificationSpec.title);
+        final String senderOrTitle = StringUtils.getFirstOf(notificationSpec.getSender(), notificationSpec.getTitle());
         if (!senderOrTitle.isEmpty()) {
             sb.append(StringUtils.truncate(senderOrTitle, 32));
         } else {
@@ -924,13 +919,13 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             sb.append(" ");
         }
         sb.append("\0");
-        if (!StringUtils.isNullOrEmpty(notificationSpec.subject)) {
-            sb.append(StringUtils.truncate(notificationSpec.subject, 128)).append("\n\n");
+        if (!StringUtils.isNullOrEmpty(notificationSpec.getSubject())) {
+            sb.append(StringUtils.truncate(notificationSpec.getSubject(), 128)).append("\n\n");
         }
-        if (!StringUtils.isNullOrEmpty(notificationSpec.body)) {
-            sb.append(StringUtils.truncate(notificationSpec.body, 512)).append("\n\n");
+        if (!StringUtils.isNullOrEmpty(notificationSpec.getBody())) {
+            sb.append(StringUtils.truncate(notificationSpec.getBody(), 512)).append("\n\n");
         }
-        if (StringUtils.isNullOrEmpty(notificationSpec.subject) && StringUtils.isNullOrEmpty(notificationSpec.body)) {
+        if (StringUtils.isNullOrEmpty(notificationSpec.getSubject()) && StringUtils.isNullOrEmpty(notificationSpec.getBody())) {
             // if we have no body we have to send at least something on some devices, else they reboot (Bip S)
             sb.append(" ");
         }
@@ -942,8 +937,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
      * #2987 / #4419 - Some devices do not show the sender / title for certain notification types
      */
     public String getNotificationBodyCheckAcceptsSender(NotificationSpec notificationSpec) {
-        String senderOrTitle = StringUtils.getFirstOf(notificationSpec.sender, notificationSpec.title);
-        byte customIconId = HuamiIcon.mapToIconId(notificationSpec.type);
+        String senderOrTitle = StringUtils.getFirstOf(notificationSpec.getSender(), notificationSpec.getTitle());
+        byte customIconId = HuamiIcon.mapToIconId(notificationSpec.getType());
         boolean acceptsSender = HuamiIcon.acceptsSender(customIconId);
         String message;
 
@@ -952,22 +947,22 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
            we will repeat the subject as part of the notification body, but only if the app name
            is different from the subject. That way it's aesthetically pleasing.
          */
-        if (!acceptsSender && !senderOrTitle.equals(notificationSpec.sourceName)) {
+        if (!acceptsSender && !senderOrTitle.equals(notificationSpec.getSourceName())) {
             message = "-\0"; //if the sender is not accepted, whatever goes in this field is ignored
             message += senderOrTitle + "\n";
         } else {
             message = senderOrTitle + "\0";
         }
 
-        if (notificationSpec.subject != null) {
-            message += StringUtils.truncate(notificationSpec.subject, 128) + "\n\n";
+        if (notificationSpec.getSubject() != null) {
+            message += StringUtils.truncate(notificationSpec.getSubject(), 128) + "\n\n";
         }
 
-        if (notificationSpec.body != null) {
-            message += StringUtils.truncate(notificationSpec.body, 512);
+        if (notificationSpec.getBody() != null) {
+            message += StringUtils.truncate(notificationSpec.getBody(), 512);
         }
 
-        if (notificationSpec.body == null && notificationSpec.subject == null) {
+        if (notificationSpec.getBody() == null && notificationSpec.getSubject() == null) {
             message += " ";
         }
 
@@ -984,11 +979,11 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         try {
             TransactionBuilder builder = performInitialized("new notification");
 
-            byte customIconId = HuamiIcon.mapToIconId(notificationSpec.type);
+            byte customIconId = HuamiIcon.mapToIconId(notificationSpec.getType());
             AlertCategory alertCategory = AlertCategory.CustomHuami;
 
             // The SMS icon for AlertCategory.SMS is unique and not available as iconId
-            if (notificationSpec.type == NotificationType.GENERIC_SMS) {
+            if (notificationSpec.getType() == NotificationType.GENERIC_SMS) {
                 alertCategory = AlertCategory.SMS;
             }
             // EMAIL icon does not work in FW 0.0.8.74, it did in 0.0.7.90
@@ -1004,7 +999,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                 int suffixlength = appSuffix.length;
 
                 if (alertCategory == AlertCategory.CustomHuami) {
-                    String appName = "\0" + StringUtils.getFirstOf(notificationSpec.sourceName, "UNKNOWN") + "\0";
+                    String appName = "\0" + StringUtils.getFirstOf(notificationSpec.getSourceName(), "UNKNOWN") + "\0";
                     prefixlength = 3;
 
                     appSuffix = appName.getBytes();
@@ -1241,9 +1236,9 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     @Override
     public void onSetCallState(CallSpec callSpec) {
-        if (callSpec.command == CallSpec.CALL_INCOMING) {
+        if (callSpec.getCommand() == CallSpec.CALL_INCOMING) {
             telephoneRinging = true;
-            StopNotificationAction abortAction = new StopNotificationAction(getCharacteristic(UUID_CHARACTERISTIC_ALERT_LEVEL)) {
+            StopNotificationAction abortAction = new StopNotificationAction(getCharacteristic(CHARACTERISTIC_ALERT_LEVEL.uuid)) {
                 @Override
                 protected boolean shouldAbort() {
                     return !isTelephoneRinging();
@@ -1252,14 +1247,14 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             String message = NotificationUtils.getPreferredTextFor(callSpec);
             SimpleNotification simpleNotification = new SimpleNotification(message, AlertCategory.IncomingCall, null);
             performPreferredNotification("incoming call", MiBandConst.ORIGIN_INCOMING_CALL, simpleNotification, HuamiService.ALERT_LEVEL_PHONE_CALL, abortAction);
-        } else if ((callSpec.command == CallSpec.CALL_START) || (callSpec.command == CallSpec.CALL_END)) {
+        } else if ((callSpec.getCommand() == CallSpec.CALL_START) || (callSpec.getCommand() == CallSpec.CALL_END)) {
             telephoneRinging = false;
             stopCurrentCallNotification();
         }
     }
 
     public void onSetCallStateNew(CallSpec callSpec) {
-        if (callSpec.command == CallSpec.CALL_INCOMING) {
+        if (callSpec.getCommand() == CallSpec.CALL_INCOMING) {
             byte[] message = NotificationUtils.getPreferredTextFor(callSpec).getBytes();
             int length = 10 + message.length;
             ByteBuffer buf = ByteBuffer.allocate(length);
@@ -1274,7 +1269,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             } catch (IOException e) {
                 LOG.error("Unable to send incoming call");
             }
-        } else if ((callSpec.command == CallSpec.CALL_START) || (callSpec.command == CallSpec.CALL_END)) {
+        } else if ((callSpec.getCommand() == CallSpec.CALL_START) || (callSpec.getCommand() == CallSpec.CALL_END)) {
             try {
                 TransactionBuilder builder = performInitialized("end call");
                 writeToChunked(builder, 0, new byte[]{3, 3, 0, 0, 0, 0});
@@ -1297,7 +1292,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     @Override
     public void onSetCannedMessages(CannedMessagesSpec cannedMessagesSpec) {
-        if (cannedMessagesSpec.type == CannedMessagesSpec.TYPE_REJECTEDCALLS) {
+        if (cannedMessagesSpec.getType() == CannedMessagesSpec.TYPE_REJECTEDCALLS) {
             try {
                 TransactionBuilder builder = performInitialized("Set canned messages");
                 int handle = 0x12345678;
@@ -1308,7 +1303,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                     handle++;
                 }
                 handle = 0x12345678;
-                for (String cannedMessage : cannedMessagesSpec.cannedMessages) {
+                for (String cannedMessage : cannedMessagesSpec.getCannedMessages()) {
                     int length = cannedMessage.getBytes().length + 6;
                     ByteBuffer buf = ByteBuffer.allocate(length);
                     buf.order(ByteOrder.LITTLE_ENDIAN);
@@ -1437,9 +1432,9 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         }
 
         if (musicSpec != null) {
-            artist = StringUtils.truncate(musicSpec.artist, 80);
-            album = StringUtils.truncate(musicSpec.album, 80);
-            track = StringUtils.truncate(musicSpec.track, 80);
+            artist = StringUtils.truncate(musicSpec.getArtist(), 80);
+            album = StringUtils.truncate(musicSpec.getAlbum(), 80);
+            track = StringUtils.truncate(musicSpec.getTrack(), 80);
 
             if (artist.getBytes().length > 0) {
                 length += artist.getBytes().length + 1;
@@ -1453,7 +1448,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                 length += track.getBytes().length + 1;
                 flags |= MUSIC_FLAG_TRACK;
             }
-            if (musicSpec.duration != 0) {
+            if (musicSpec.getDuration() != 0) {
                 length += 2;
                 flags |= MUSIC_FLAG_DURATION;
             }
@@ -1465,7 +1460,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
         if (musicStateSpec != null) {
             byte state;
-            switch (musicStateSpec.state) {
+            switch (musicStateSpec.getState()) {
                 case MusicStateSpec.STATE_PLAYING:
                     state = 1;
                     break;
@@ -1475,7 +1470,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
             buf.put(state);
             buf.put((byte) 0);
-            buf.putShort((short) musicStateSpec.position);
+            buf.putShort((short) musicStateSpec.getPosition());
         }
 
         if (musicSpec != null) {
@@ -1491,8 +1486,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                 buf.put(track.getBytes());
                 buf.put((byte) 0);
             }
-            if (musicSpec.duration != 0) {
-                buf.putShort((short) musicSpec.duration);
+            if (musicSpec.getDuration() != 0) {
+                buf.putShort((short) musicSpec.getDuration());
             }
         }
 
@@ -1573,7 +1568,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     protected void enableNotifyHeartRateMeasurements(boolean enable, TransactionBuilder builder) {
         if (heartRateNotifyEnabled != enable) {
-            BluetoothGattCharacteristic heartrateCharacteristic = getCharacteristic(GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_MEASUREMENT);
+            BluetoothGattCharacteristic heartrateCharacteristic = getCharacteristic(GattCharacteristic.CHARACTERISTIC_HEART_RATE_MEASUREMENT.uuid);
             if (heartrateCharacteristic != null) {
                 builder.notify(heartrateCharacteristic, enable);
                 heartRateNotifyEnabled = enable;
@@ -1605,7 +1600,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void sendFindDeviceCommand(boolean start) {
-        BluetoothGattCharacteristic characteristic = getCharacteristic(UUID_CHARACTERISTIC_ALERT_LEVEL);
+        BluetoothGattCharacteristic characteristic = getCharacteristic(CHARACTERISTIC_ALERT_LEVEL.uuid);
         try {
             TransactionBuilder builder = performInitialized("find huami");
             builder.write(characteristic, start ? new byte[] {3} : new byte[] {0});
@@ -1646,7 +1641,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
     // this could go though onion code with preferred notification, but I this should work on all huami devices
     private void vibrateOnce() {
-        BluetoothGattCharacteristic characteristic = getCharacteristic(UUID_CHARACTERISTIC_ALERT_LEVEL);
+        BluetoothGattCharacteristic characteristic = getCharacteristic(CHARACTERISTIC_ALERT_LEVEL.uuid);
         try {
             TransactionBuilder builder = performInitialized("Vibrate once");
             builder.write(characteristic,new byte[] {3});
@@ -2107,7 +2102,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         } else if (MiBandService.UUID_CHARACTERISTIC_REALTIME_STEPS.equals(characteristicUUID)) {
             handleRealtimeSteps(value);
             return true;
-        } else if (GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_MEASUREMENT.equals(characteristicUUID)) {
+        } else if (GattCharacteristic.CHARACTERISTIC_HEART_RATE_MEASUREMENT.uuid.equals(characteristicUUID)) {
             handleHeartrate(value);
             return true;
         } else if (HuamiService.UUID_CHARACTERISTIC_AUTH.equals(characteristicUUID)) {
@@ -2156,13 +2151,13 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
         }
 
         UUID characteristicUUID = characteristic.getUuid();
-        if (GattCharacteristic.UUID_CHARACTERISTIC_DEVICE_NAME.equals(characteristicUUID)) {
+        if (GattCharacteristic.CHARACTERISTIC_DEVICE_NAME.uuid.equals(characteristicUUID)) {
             handleDeviceName(value, status);
             return true;
         } else if (HuamiService.UUID_CHARACTERISTIC_6_BATTERY_INFO.equals(characteristicUUID)) {
             handleBatteryInfo(value, status);
             return true;
-        } else if (GattCharacteristic.UUID_CHARACTERISTIC_HEART_RATE_MEASUREMENT.equals(characteristicUUID)) {
+        } else if (GattCharacteristic.CHARACTERISTIC_HEART_RATE_MEASUREMENT.uuid.equals(characteristicUUID)) {
             logHeartrate(value, status);
             return true;
         } else if (HuamiService.UUID_CHARACTERISTIC_7_REALTIME_STEPS.equals(characteristicUUID)) {
@@ -2935,7 +2930,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
 
             int currentTemp = weatherSpec.getCurrentTemp() - 273;
             if (temperatureUnit == TemperatureUnit.FAHRENHEIT) {
-                currentTemp = (int) WeatherUtils.celsiusToFahrenheit(currentTemp);
+                currentTemp = (int) TemperatureUtils.celsiusToFahrenheit(currentTemp);
             }
             buf.put((byte) currentTemp);
 
@@ -3020,8 +3015,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             int todayMaxTemp = weatherSpec.getTodayMaxTemp() - 273;
             int todayMinTemp = weatherSpec.getTodayMinTemp() - 273;
             if (temperatureUnit == TemperatureUnit.FAHRENHEIT) {
-                todayMaxTemp = (int) WeatherUtils.celsiusToFahrenheit(todayMaxTemp);
-                todayMinTemp = (int) WeatherUtils.celsiusToFahrenheit(todayMinTemp);
+                todayMaxTemp = (int) TemperatureUtils.celsiusToFahrenheit(todayMaxTemp);
+                todayMinTemp = (int) TemperatureUtils.celsiusToFahrenheit(todayMinTemp);
             }
             buf.put((byte) todayMaxTemp);
             buf.put((byte) todayMinTemp);
@@ -3039,8 +3034,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                 int forecastMaxTemp = forecast.getMaxTemp() - 273;
                 int forecastMinTemp = forecast.getMinTemp() - 273;
                 if (temperatureUnit == TemperatureUnit.FAHRENHEIT) {
-                    forecastMaxTemp = (int) WeatherUtils.celsiusToFahrenheit(forecastMaxTemp);
-                    forecastMinTemp = (int) WeatherUtils.celsiusToFahrenheit(forecastMinTemp);
+                    forecastMaxTemp = (int) TemperatureUtils.celsiusToFahrenheit(forecastMaxTemp);
+                    forecastMinTemp = (int) TemperatureUtils.celsiusToFahrenheit(forecastMinTemp);
                 }
                 buf.put((byte) forecastMaxTemp);
                 buf.put((byte) forecastMinTemp);
@@ -3114,16 +3109,11 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             float longitude = longlat[0];
             float latitude = longlat[1];
             if (longitude != 0 && latitude != 0) {
-                final GregorianCalendar dateTimeToday = new GregorianCalendar();
+                final SolarEvents.Day solarDay = WeatherSpec.solarDay(ZonedDateTime.now(), latitude, longitude);
 
-                final SunriseResult sunriseResult = SPA.calculateSunriseTransitSet(
-                        dateTimeToday.toZonedDateTime(),
-                        latitude,
-                        longitude,
-                        DeltaT.estimate(dateTimeToday.toZonedDateTime().toLocalDate())
-                );
-
-                if (sunriseResult instanceof SunriseResult.RegularDay regularDay) {
+                if (!solarDay.rises().isEmpty() && !solarDay.sets().isEmpty()) {
+                    final ZonedDateTime sunrise = solarDay.rises().get(0);
+                    final ZonedDateTime sunset = solarDay.sets().get(0);
                     try {
                         TransactionBuilder builder;
                         builder = performInitialized("Sending sunrise/sunset");
@@ -3133,10 +3123,10 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                         buf.put((byte) 16);
                         buf.putInt(weatherSpec.getTimestamp());
                         buf.put((byte) (tz_offset_hours * 4));
-                        buf.put((byte) regularDay.sunrise().getHour());
-                        buf.put((byte) regularDay.sunrise().getMinute());
-                        buf.put((byte) regularDay.sunset().getHour());
-                        buf.put((byte) regularDay.sunset().getMinute());
+                        buf.put((byte) sunrise.getHour());
+                        buf.put((byte) sunrise.getMinute());
+                        buf.put((byte) sunset.getHour());
+                        buf.put((byte) sunset.getMinute());
 
                         writeToChunked(builder, 1, buf.array());
                         builder.queue();
@@ -3709,7 +3699,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                 // sometimes country is null, no idea why, guess it.
                 country = language;
             }
-            localeString = language + "_" + country.toUpperCase();
+            localeString = language + "_" + country.toUpperCase(Locale.ROOT);
         }
         LOG.info("Setting device to locale: " + localeString);
         final byte[] command_new = HuamiService.COMMAND_SET_LANGUAGE_NEW_TEMPLATE.clone();
@@ -4072,20 +4062,23 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
             LOG.warn("Raw sensor value too short: {}", value == null ? -1 : value.length);
             return;
         }
-        // The g values seem to vary between -4100 and 4100, so we scale them
-        final float scaleFactor = 4100f;
         final float gravity = -9.81f;
 
         final ByteBuffer buf = ByteBuffer.wrap(value).order(ByteOrder.LITTLE_ENDIAN);
         final byte type = buf.get();
         final int index = buf.get() & 0xff; // always incrementing, for each type
 
-        if (type == 0x00) {
-            // g-sensor x y z values, per second
+        if (type == 0x00 || type == 0x01) {
+            // g-sensor x y z values. Type 0 is sent once per second.
+            // Type 1 is what the Mi Band 4 (fw V1.0.9.70) sends: 10 or 11 samples per packet at ~25 Hz.
             if ((value.length - 2) % 6 != 0) {
-                LOG.warn("Raw sensor value for type 0 not divisible by 6");
+                LOG.warn("Raw sensor value for type {} not divisible by 6", type);
                 return;
             }
+
+            // Type 0 g values seem to vary between -4100 and 4100, so we scale them.
+            // Type 1 is ~256 per g, measured on a Mi Band 4 at rest; other bands may need their own value.
+            final float scaleFactor = type == 0x00 ? 4100f : 256f;
 
             for (int i = 2; i < value.length; i += 6) {
                 final int x = (BLETypeConversions.toUint16(value, i) << 16) >> 16;
@@ -4102,18 +4095,9 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                     LOG.debug("Raw sensor g: x={} y={} z={}", gx, gy, gz);
                 }
             }
-        } else if (type == 0x01) {
-            // TODO not sure what this is?
-            if ((value.length - 2) % 4 != 0) {
-                LOG.warn("Raw sensor value for type 1 not divisible by 4");
-                return;
-            }
-            for (int i = 2; i < value.length; i += 4) {
-                int val = BLETypeConversions.toUint32(value, i);
-                if (LOG.isDebugEnabled()) {
-                    LOG.debug("Raw sensor type 1: {}", val);
-                }
-            }
+        } else if (type == 0x02 || type == (byte) 0x80) {
+            // 0x02 looks like raw PPG, 0x80 like a timestamp; not used
+            LOG.debug("Ignoring raw sensor type {}", type & 0xff);
         } else if (type == 0x07) {
             // Timestamp for the targetType, sent in intervals of ~10 seconds
             final int targetType = buf.get() & 0xff;
@@ -4140,9 +4124,11 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                 sleepAsAndroidSender.confirmConnected();
                 break;
             case SleepAsAndroidAction.START_TRACKING:
-                onEnableRealtimeHeartRateMeasurement(true);
+                sleepAsAndroidSender.startTracking(extras);
+                if (sleepAsAndroidSender.isHeartRateRequested()) {
+                    onEnableRealtimeHeartRateMeasurement(true);
+                }
                 setRawSensor(true);
-                sleepAsAndroidSender.startTracking();
                 break;
             case SleepAsAndroidAction.STOP_TRACKING:
                 onEnableRealtimeHeartRateMeasurement(false);
@@ -4170,8 +4156,8 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
                 break;
             case SleepAsAndroidAction.SHOW_NOTIFICATION: {
                 NotificationSpec spec = new NotificationSpec();
-                spec.title = extras.getString("TITLE");
-                spec.body = extras.getString("TEXT");
+                spec.setTitle(extras.getString("TITLE"));
+                spec.setBody(extras.getString("TEXT"));
                 onNotification(spec);
                 break;
             }
@@ -4191,9 +4177,7 @@ public abstract class HuamiSupport extends AbstractBTLESingleDeviceSupport
     }
 
     protected void setSleepAsAndroidAlarm(long alarmTimestamp) {
-        Calendar calendar = Calendar.getInstance();
-        calendar.setTimeInMillis(new Timestamp(alarmTimestamp).getTime());
-        Alarm alarm = AlarmUtils.createSingleShot(SleepAsAndroidSender.getAlarmSlot(), false, false, calendar);
+        Alarm alarm = SleepAsAndroidSender.createAlarm(SleepAsAndroidSender.getAlarmSlot(), alarmTimestamp, Calendar.getInstance());
         ArrayList<Alarm> alarms = new ArrayList<>(1);
         alarms.add(alarm);
         GBApplication.deviceService(gbDevice).onSetAlarms(alarms);

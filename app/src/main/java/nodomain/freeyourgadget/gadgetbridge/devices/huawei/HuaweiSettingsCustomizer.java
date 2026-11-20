@@ -37,6 +37,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.heartratezones.HeartRateS
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.ui.HuaweiStressCalibrationActivity;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiWorkoutGbParser;
+import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutUploadWorker;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.util.XTimePreference;
@@ -60,6 +61,7 @@ import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstant
 import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_STRESS_SWITCH;
 import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_TRUSLEEP;
 import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_WORKMODE;
+import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_WHEELCHAIR_MODE;
 import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_ARTERIAL_STIFFNESS_DETECTION_SWITCH;
 
 public class HuaweiSettingsCustomizer implements DeviceSpecificSettingsCustomizer {
@@ -96,6 +98,10 @@ public class HuaweiSettingsCustomizer implements DeviceSpecificSettingsCustomize
                 GB.toast("Starting workout reparse", Toast.LENGTH_SHORT, 0);
                 new HuaweiWorkoutGbParser(handler.getDevice(), handler.getContext()).parseAllWorkouts();
                 GB.toast("Workout reparse is complete", Toast.LENGTH_SHORT, 0);
+                // A reparse can enrich workouts that were already uploaded to an online fitness
+                // tracker. Unlike the other devices, this path emits no ACTION_NEW_DATA, so the
+                // upload worker has to be told directly.
+                WorkoutUploadWorker.enqueue(handler.getContext(), handler.getDevice().getAddress());
 
                 ((SwitchPreferenceCompat) preference).setChecked(false);
             }
@@ -148,6 +154,7 @@ public class HuaweiSettingsCustomizer implements DeviceSpecificSettingsCustomize
         handler.addPreferenceHandlerFor(PREF_HUAWEI_ARRHYTHMIA_ALERT);
 
         handler.addPreferenceHandlerFor(PREF_HUAWEI_ARTERIAL_STIFFNESS_DETECTION_SWITCH);
+        handler.addPreferenceHandlerFor(PREF_HUAWEI_WHEELCHAIR_MODE);
 
 
         final Preference forceOptions = handler.findPreference(PREF_FORCE_OPTIONS);
@@ -169,6 +176,11 @@ public class HuaweiSettingsCustomizer implements DeviceSpecificSettingsCustomize
             final SwitchPreferenceCompat forceSpO2 = handler.findPreference(PREF_FORCE_ENABLE_SPO2_SUPPORT);
             if(forceSpO2 != null)
                 forceSpO2.setVisible(!supportsSpO2);
+        }
+
+        final SwitchPreferenceCompat truSleep = handler.findPreference(PREF_HUAWEI_TRUSLEEP);
+        if (truSleep != null && !deviceState.supportsTruSleep()) {
+            truSleep.setVisible(false);
         }
 
         final SwitchPreferenceCompat sleepBreath = handler.findPreference(PREF_HUAWEI_SLEEP_BREATH);

@@ -99,8 +99,10 @@ public final class BtBRQueue {
                         break;
                     }
 
-                    LOG.debug("Received {} bytes on {}: {}", nRead,
-                            mIsAux ? "aux ch " + mRfcommChannel : "main", GB.hexdump(buffer, 0, nRead));
+                    if (LOG.isDebugEnabled()) {
+                        LOG.debug("Received {} bytes on {}: {}", nRead,
+                                mIsAux ? "aux ch " + mRfcommChannel : "main", GB.hexdump(buffer, 0, nRead));
+                    }
 
                     try {
                         // Tag the data with the channel this socket was opened on, so it matches
@@ -372,6 +374,21 @@ public final class BtBRQueue {
         mBtSocket = null;
         if (!mIsAux)
             setDeviceConnectionState(GBDevice.State.NOT_CONNECTED);
+    }
+
+    /**
+     * Closes the socket and leaves the device state alone. The read thread then ends the
+     * connection exactly as if the remote side had dropped it, so auto-reconnect applies.
+     */
+    public void closeSocket() {
+        final BluetoothSocket socket = mBtSocket;
+        if (socket != null) {
+            try {
+                socket.close();
+            } catch (final IOException e) {
+                LOG.error("IO exception while closing socket in closeSocket(): ", e);
+            }
+        }
     }
 
     /**

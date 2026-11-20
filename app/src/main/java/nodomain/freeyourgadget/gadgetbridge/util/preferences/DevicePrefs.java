@@ -73,7 +73,7 @@ public class DevicePrefs extends Prefs {
     }
 
     public boolean getFetchUnknownFiles() {
-        return getBoolean("fetch_unknown_files", false);
+        return getBoolean(PREF_FETCH_UNKNOWN_FILES, false);
     }
 
     @NonNull
@@ -163,8 +163,8 @@ public class DevicePrefs extends Prefs {
     }
 
     public Language getLanguage(final Language defaultLanguage) {
-        String localeString = getString(PREF_LANGUAGE, defaultLanguage.name().toLowerCase(Locale.ROOT));
-        if (localeString == null || localeString.equals(Language.AUTO.name().toLowerCase(Locale.ROOT))) {
+        String localeString = getString(PREF_LANGUAGE, defaultLanguage.getCode());
+        if (localeString == null || localeString.equals(Language.AUTO.getCode())) {
             String language = Locale.getDefault().getLanguage();
             String country = Locale.getDefault().getCountry();
 
@@ -173,12 +173,9 @@ public class DevicePrefs extends Prefs {
                 // sometimes country is null, no idea why, guess it.
                 country = language;
             }
-            localeString = language + "_" + country.toUpperCase();
+            localeString = language + "_" + country.toUpperCase(Locale.ROOT);
         }
-        try {
-            return Language.valueOf(localeString);
-        } catch (final Exception e) {
-            return defaultLanguage;
-        }
+        final Language language = Language.fromCode(localeString);
+        return language != null ? language : defaultLanguage;
     }
 }

@@ -13,7 +13,8 @@ import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
 
-import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import com.google.android.material.color.MaterialColors;
+
 import nodomain.freeyourgadget.gadgetbridge.R;
 
 public class JoystickView extends SurfaceView implements SurfaceHolder.Callback, View.OnTouchListener {
@@ -59,7 +60,7 @@ public class JoystickView extends SurfaceView implements SurfaceHolder.Callback,
         if (getHolder().getSurface().isValid()) {
             Canvas myCanvas = this.getHolder().lockCanvas();
             Paint colors = new Paint();
-            myCanvas.drawColor(GBApplication.getWindowBackgroundColor(getContext()));
+            myCanvas.drawColor(MaterialColors.getColor(this, android.R.attr.colorBackground));
 
             float hypotenuse = (float) Math.sqrt(Math.pow(newX - centerX, 2) + Math.pow(newY - centerY, 2));
             float sin = (newY - centerY) / hypotenuse; //sin = o/h
@@ -73,7 +74,7 @@ public class JoystickView extends SurfaceView implements SurfaceHolder.Callback,
             myCanvas.drawCircle(newX - cos * hypotenuse * (ratio / baseRadius) * 30,
                     newY - sin * hypotenuse * (ratio / baseRadius) * 30, 100, colors);
 
-            colors.setColor(this.getResources().getColor(R.color.accent));
+            colors.setColor(MaterialColors.getColor(this, R.attr.accent_color));
             myCanvas.drawCircle(newX, newY, hatRadius, colors);
 
             getHolder().unlockCanvasAndPost(myCanvas);

@@ -53,4 +53,14 @@ public class GarminInstinctCoordinator extends GarminWatchCoordinator {
     public boolean supportsSleepScore(@NonNull final GBDevice device) {
         return false;
     }
+
+    @Override
+    public boolean supportsRacePrediction(@NonNull final GBDevice device) {
+        return false;
+    }
+
+    @Override
+    public boolean supportsTrainingStatus(@NonNull final GBDevice device) {
+        return false;
+    }
 }

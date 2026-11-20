@@ -18,15 +18,14 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util;
 
-import android.annotation.SuppressLint;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
+import android.content.ClipData;
 import android.content.ContentUris;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
-import android.content.res.TypedArray;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
@@ -36,16 +35,16 @@ import android.os.Parcelable;
 import android.os.PowerManager;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.text.TextUtils;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.core.content.FileProvider;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
-import com.google.android.material.color.DynamicColors;
+import com.google.android.material.color.MaterialColors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -54,6 +53,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.net.URISyntaxException;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -119,67 +120,12 @@ public class AndroidUtils {
     }
 
     /**
-     * Returns the theme dependent text color as a css-style hex string.
-     * @param context the context to access the colour
+     * Returns the text color of the context's theme as a css-style hex string.
+     * @param context a context with the activity theme; the application context has none
      */
     public static String getTextColorHex(Context context) {
-        int color;
-        if (DynamicColors.isDynamicColorAvailable() && GBApplication.areDynamicColorsEnabled()) {
-            Context dynamicColorContext;
-            if (GBApplication.isDarkThemeEnabled()) {
-                dynamicColorContext = DynamicColors.wrapContextIfAvailable(context, R.style.GadgetbridgeThemeDynamicDark);
-            } else {
-                dynamicColorContext = DynamicColors.wrapContextIfAvailable(context, R.style.GadgetbridgeThemeDynamicLight);
-            }
-            int[] attrsToResolve = {com.google.android.material.R.attr.colorOnSurface};
-            @SuppressLint("ResourceType")
-            TypedArray ta = dynamicColorContext.obtainStyledAttributes(attrsToResolve);
-            color = ta.getColor(0, 0);
-            ta.recycle();
-        } else if (GBApplication.isDarkThemeEnabled()) {
-            color = ContextCompat.getColor(context, R.color.primarytext_dark);
-        } else {
-            color = ContextCompat.getColor(context, R.color.primarytext_light);
-        }
-        return colorToHex(color);
+        return colorToHex(MaterialColors.getColor(context, R.attr.textColorPrimary, Color.BLACK));
     }
-
-    /**
-     * Returns the theme dependent background color as a css-style hex string.
-     * @param context the context to access the colour
-     */
-    public static String getBackgroundColorHex(Context context) {
-        int color;
-        if (DynamicColors.isDynamicColorAvailable() && GBApplication.areDynamicColorsEnabled()) {
-            Context dynamicColorContext;
-            if (GBApplication.isDarkThemeEnabled()) {
-                dynamicColorContext = DynamicColors.wrapContextIfAvailable(context, R.style.GadgetbridgeThemeDynamicDark);
-            } else {
-                dynamicColorContext = DynamicColors.wrapContextIfAvailable(context, R.style.GadgetbridgeThemeDynamicLight);
-            }
-            int[] attrsToResolve = {com.google.android.material.R.attr.colorSurface};
-            @SuppressLint("ResourceType")
-            TypedArray ta = dynamicColorContext.obtainStyledAttributes(attrsToResolve);
-            color = ta.getColor(0, 0);
-            ta.recycle();
-        } else if (GBApplication.isDarkThemeEnabled()) {
-            color = ContextCompat.getColor(context, androidx.cardview.R.color.cardview_dark_background);
-        } else {
-            color = ContextCompat.getColor(context, androidx.cardview.R.color.cardview_light_background);
-        }
-        return colorToHex(color);
-    }
-
-    public static int getBackgroundColor(Context context) {
-        int color;
-        if (GBApplication.isDarkThemeEnabled()) {
-            color = ContextCompat.getColor(context, androidx.cardview.R.color.cardview_dark_background);
-        } else {
-            color = ContextCompat.getColor(context, androidx.cardview.R.color.cardview_light_background);
-        }
-        return color;
-    }
-
 
     private static String colorToHex(int color) {
         return "#"
@@ -328,6 +274,41 @@ public class AndroidUtils {
         }
     }
 
+    /**
+     * Shares several files in one {@link Intent#ACTION_SEND_MULTIPLE}, or a single file through
+     * {@link #shareFile}. The files must lie under a path exposed in {@code shared_paths.xml}.
+     */
+    public static void shareFiles(final Context context, final List<File> files, final String type) throws IOException {
+        if (files.size() == 1) {
+            shareFile(context, files.get(0), type);
+            return;
+        }
+
+        final String authority = context.getApplicationContext().getPackageName() + ".screenshot_provider";
+        final ArrayList<Uri> uris = new ArrayList<>(files.size());
+        for (final File file : files) {
+            uris.add(FileProvider.getUriForFile(context, authority, file));
+        }
+        if (uris.isEmpty()) {
+            return;
+        }
+
+        final Intent intent = new Intent(Intent.ACTION_SEND_MULTIPLE);
+        intent.setType(type);
+        intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris);
+        final ClipData clipData = ClipData.newRawUri(null, uris.get(0));
+        for (int i = 1; i < uris.size(); i++) {
+            clipData.addItem(new ClipData.Item(uris.get(i)));
+        }
+        intent.setClipData(clipData);
+        intent.setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try {
+            context.startActivity(Intent.createChooser(intent, "Share files"));
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(context, R.string.activity_error_share_failed, Toast.LENGTH_LONG).show();
+        }
+    }
+
     public static void openWebsite(String url){
         Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
         i.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -363,5 +344,9 @@ public class AndroidUtils {
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
+    }
+
+    public static boolean areAnimationsEnabled(final Context context) {
+        return Settings.Global.getFloat(context.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
     }
 }

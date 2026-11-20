@@ -30,14 +30,12 @@ import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.app.ActivityCompat;
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceFragmentCompat;
@@ -46,16 +44,24 @@ import androidx.preference.SwitchPreferenceCompat;
 import com.bytehamster.lib.preferencesearch.SearchPreferenceResult;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.jaredrummler.android.colorpicker.ColorPickerDialog;
+import com.jaredrummler.android.colorpicker.ColorPickerDialogListener;
+import com.jaredrummler.android.colorpicker.MaterialColorPickerDialog;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import dagger.hilt.android.AndroidEntryPoint;
+
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+
+import javax.inject.Inject;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -64,7 +70,8 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.automations.AutomationsSettingsActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.ChartsPreferencesActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.discovery.DiscoveryPairingPreferenceActivity;
-import nodomain.freeyourgadget.gadgetbridge.activities.endurain.OnlineFitnessTrackersPreferencesActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.elevation.ElevationSettingsActivity;
+import nodomain.freeyourgadget.gadgetbridge.activities.externalservices.OnlineFitnessTrackersPreferencesActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.maps.MapsSettingsActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.preferences.HealthConnectPreferencesActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.QuickSettingsPreferencesActivity;
@@ -75,9 +82,14 @@ import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.util.NotificationUtils;
-import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.SubtitleListPreference;
+import nodomain.freeyourgadget.gadgetbridge.util.ui.AccentColors;
+import nodomain.freeyourgadget.gadgetbridge.util.ui.data.AccentColor;
+import nodomain.freeyourgadget.gadgetbridge.util.ui.data.AppTheme;
+import nodomain.freeyourgadget.gadgetbridge.util.ui.data.ThemeRepository;
+import nodomain.freeyourgadget.gadgetbridge.util.ui.data.ThemeSettingsDataSource;
 
+@AndroidEntryPoint
 public class SettingsActivity extends AbstractSettingsActivityV2 implements ActivityCompat.OnRequestPermissionsResultCallback {
     public static final String PREF_LANGUAGE = "language";
     public static final String PREF_UNIT_WEIGHT = "unit_weight";
@@ -107,6 +119,8 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
             open(NotificationManagementActivity.class, result);
         } else if (result.getResourceFile() == R.xml.map_settings) {
             open(MapsSettingsActivity.class, result);
+        } else if (result.getResourceFile() == R.xml.elevation_settings) {
+            open(ElevationSettingsActivity.class, result);
         } else if (result.getResourceFile() == R.xml.automations_settings) {
             open(AutomationsSettingsActivity.class, result);
         } else if (result.getResourceFile() == R.xml.internethelper_preferences) {
@@ -132,8 +146,17 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
         }
     }
 
+    @AndroidEntryPoint
     public static class SettingsFragment extends AbstractPreferenceFragment {
         private static final Logger LOG = LoggerFactory.getLogger(SettingsActivity.class);
+
+        @Inject
+        ThemeRepository themeRepository;
+
+        /** Whether this screen is themed dark, under this activity's own configuration. */
+        private boolean isDark() {
+            return themeRepository.getThemeSettings().getValue().isDark(getResources().getConfiguration());
+        }
 
         @Override
         public void onCreatePreferences(final Bundle savedInstanceState, final String rootKey) {
@@ -146,6 +169,7 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
             index(R.xml.discovery_pairing_preferences, R.string.activity_prefs_discovery_pairing);
             index(R.xml.notifications_preferences, R.string.pref_header_notifications);
             index(R.xml.map_settings, R.string.maps_settings);
+            index(R.xml.elevation_settings, R.string.elevation_correction);
             index(R.xml.automations_settings, R.string.pref_header_automations);
             if (!GBApplication.hasDirectInternetAccess())
                 index(R.xml.internethelper_preferences, R.string.prefs_internet_helper_title);
@@ -154,7 +178,6 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
             setInputTypeFor("location_latitude", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED | InputType.TYPE_NUMBER_FLAG_DECIMAL);
             setInputTypeFor("location_longitude", InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_FLAG_SIGNED  | InputType.TYPE_NUMBER_FLAG_DECIMAL);
 
-            Prefs prefs = GBApplication.getPrefs();
             Preference pref = findPreference("pref_category_activity_personal");
             if (pref != null) {
                 pref.setOnPreferenceClickListener(preference -> {
@@ -246,21 +269,6 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                                 GB.ERROR,
                                 ex);
                     }
-                    return true;
-                });
-            }
-
-            pref = findPreference("display_add_device_fab");
-            if (pref != null) {
-                pref.setOnPreferenceChangeListener((preference, newValue) -> {
-                    sendThemeChangeIntent();
-                    return true;
-                });
-            }
-            pref = findPreference("display_bottom_navigation_bar");
-            if (pref != null) {
-                pref.setOnPreferenceChangeListener((preference, newVal) -> {
-                    sendThemeChangeIntent();
                     return true;
                 });
             }
@@ -419,6 +427,14 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                 });
             }
 
+            pref = findPreference("pref_category_elevation_correction");
+            if (pref != null) {
+                pref.setOnPreferenceClickListener(preference -> {
+                    startActivity(new Intent(requireContext(), ElevationSettingsActivity.class));
+                    return true;
+                });
+            }
+
             pref = findPreference("pref_screen_automations");
             if (pref != null) {
                 pref.setOnPreferenceClickListener(preference -> {
@@ -430,15 +446,11 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
 
             pref = findPreference("pref_screen_quick_settings");
             if (pref != null) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    pref.setOnPreferenceClickListener(preference -> {
-                        Intent enableIntent = new Intent(requireContext(), QuickSettingsPreferencesActivity.class);
-                        startActivity(enableIntent);
-                        return true;
-                    });
-                } else {
-                    pref.setVisible(false);
-                }
+                pref.setOnPreferenceClickListener(preference -> {
+                    Intent enableIntent = new Intent(requireContext(), QuickSettingsPreferencesActivity.class);
+                    startActivity(enableIntent);
+                    return true;
+                });
             }
 
             pref = findPreference("pref_category_sleepasandroid");
@@ -490,21 +502,32 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                 });
             }
 
-            final Preference theme = findPreference("pref_key_theme");
-            final Preference amoled_black = findPreference("pref_key_theme_amoled_black");
+            final Preference theme = findPreference(ThemeSettingsDataSource.PREF_THEME);
+            final Preference amoled_black = findPreference(ThemeSettingsDataSource.PREF_AMOLED_BLACK);
+            final Preference accentColor = findPreference(ThemeSettingsDataSource.PREF_ACCENT_COLOR);
+            final SwitchPreferenceCompat contrastingSurfaces = findPreference(ThemeSettingsDataSource.PREF_CONTRASTING_SURFACES);
 
             if (amoled_black != null) {
-                String selectedTheme = prefs.getString("pref_key_theme", requireContext().getString(R.string.pref_theme_value_system));
-                if (selectedTheme.equals("light"))
+                if (themeRepository.getSelectedTheme() == AppTheme.LIGHT)
                     amoled_black.setEnabled(false);
                 else
                     amoled_black.setEnabled(true);
-                amoled_black.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
-                    @Override
-                    public boolean onPreferenceChange(Preference preference, Object newVal) {
-                        sendThemeChangeIntent();
-                        return true;
-                    }
+            }
+
+            if (accentColor != null) {
+                accentColor.setEnabled(!themeRepository.areDynamicColorsEnabled());
+                updateAccentColorSummary(accentColor);
+                accentColor.setOnPreferenceClickListener(preference -> {
+                    showAccentColorPicker(accentColor);
+                    return true;
+                });
+            }
+
+            if (contrastingSurfaces != null) {
+                contrastingSurfaces.setChecked(themeRepository.areContrastingSurfacesEnabled(isDark()));
+                contrastingSurfaces.setOnPreferenceChangeListener((preference, newVal) -> {
+                    themeRepository.setContrastingSurfacesEnabled((Boolean) newVal);
+                    return true;
                 });
             }
 
@@ -512,25 +535,31 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                 theme.setOnPreferenceChangeListener(new Preference.OnPreferenceChangeListener() {
                     @Override
                     public boolean onPreferenceChange(Preference preference, Object newVal) {
-                        final String val = newVal.toString();
-                        if (amoled_black != null) {
-                            if (val.equals("light"))
-                                amoled_black.setEnabled(false);
-                            else
-                                amoled_black.setEnabled(true);
-                        }
-                        // Warn user if dynamic colors are not available
-                        if (val.equals(requireContext().getString(R.string.pref_theme_value_dynamic)) && !DynamicColors.isDynamicColorAvailable()) {
+                        final AppTheme val = AppTheme.fromValue(newVal.toString());
+                        // Warn user if dynamic colors are not available, and only apply the theme once they confirm.
+                        // Storing it now would recreate the activity and dismiss the warning.
+                        if (val == AppTheme.DYNAMIC && !DynamicColors.isDynamicColorAvailable()) {
                             new MaterialAlertDialogBuilder(requireContext())
                                     .setTitle(R.string.warning)
                                     .setMessage(R.string.pref_theme_dynamic_colors_not_available_warning)
                                     .setIcon(R.drawable.ic_warning)
-                                    .setPositiveButton(R.string.ok, (dialog, whichButton) -> {
-                                        sendThemeChangeIntent();
-                                    })
+                                    .setPositiveButton(R.string.ok, (dialog, whichButton) ->
+                                            themeRepository.setSelectedTheme(AppTheme.DYNAMIC))
                                     .show();
-                        } else {
-                            sendThemeChangeIntent();
+                            return false;
+                        }
+                        if (amoled_black != null) {
+                            if (val == AppTheme.LIGHT)
+                                amoled_black.setEnabled(false);
+                            else
+                                amoled_black.setEnabled(true);
+                        }
+                        if (accentColor != null) {
+                            accentColor.setEnabled(val != AppTheme.DYNAMIC);
+                            if (val == AppTheme.LIGHT && !themeRepository.getAccentColor().isAvailable(false)) {
+                                themeRepository.setAccentColor(AccentColor.DEFAULT);
+                            }
+                            updateAccentColorSummary(accentColor);
                         }
                         return true;
                     }
@@ -605,6 +634,17 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                     return neededPermissions.size() < allPermissions.size();
                 });
             }
+
+            pref = findPreference(GBPrefs.DEPRECATED_SMS_RECEIVER);
+            if (pref != null) {
+                pref.setOnPreferenceChangeListener((preference, newValue) -> {
+                    if ((boolean) newValue && ActivityCompat.checkSelfPermission(requireContext(), Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
+                        ActivityCompat.requestPermissions(requireActivity(), new String[]{Manifest.permission.RECEIVE_SMS}, 0);
+                        return false;
+                    }
+                    return true;
+                });
+            }
         }
 
         /*
@@ -626,13 +666,60 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                     .apply();
         }
 
-        /**
-         * Signal running activities that the theme has changed
-         */
-        private void sendThemeChangeIntent() {
-            Intent intent = new Intent();
-            intent.setAction(GBApplication.ACTION_THEME_CHANGE);
-            LocalBroadcastManager.getInstance(requireContext()).sendBroadcast(intent);
+        private void showAccentColorPicker(final Preference accentColor) {
+            final boolean dark = isDark();
+            final List<AccentColor> available = new ArrayList<>();
+            for (final AccentColor color : AccentColor.getEntries()) {
+                if (color.isAvailable(dark)) {
+                    available.add(color);
+                }
+            }
+            final int[] swatches = new int[available.size()];
+            for (int i = 0; i < swatches.length; i++) {
+                swatches[i] = AccentColors.swatch(available.get(i), dark);
+            }
+            final int currentIndex = Math.max(0, available.indexOf(themeRepository.getAccentColor()));
+            final ColorPickerDialog.Builder builder = ColorPickerDialog.newBuilder();
+            builder.setDialogTitle(R.string.pref_title_accent_color);
+            builder.setColor(swatches[currentIndex]);
+            builder.setShowAlphaSlider(false);
+            builder.setShowColorShades(false);
+            builder.setAllowCustom(false);
+            builder.setAllowPresets(true);
+            builder.setPresets(swatches);
+
+            final ColorPickerDialog dialog = MaterialColorPickerDialog.create(builder);
+            dialog.setColorPickerDialogListener(new ColorPickerDialogListener() {
+                @Override
+                public void onColorSelected(int dialogId, int color) {
+                    int index = -1;
+                    for (int i = 0; i < swatches.length; i++) {
+                        if (swatches[i] == color) {
+                            index = i;
+                            break;
+                        }
+                    }
+                    if (index == -1) {
+                        return;
+                    }
+                    themeRepository.setAccentColor(available.get(index));
+                    updateAccentColorSummary(accentColor);
+                }
+
+                @Override
+                public void onDialogDismissed(int dialogId) {
+                    // Nothing to do
+                }
+            });
+            dialog.show(getParentFragmentManager(), "accent-color-picker-dialog");
+        }
+
+        private void updateAccentColorSummary(final Preference accentColor) {
+            if (!accentColor.isEnabled()) {
+                accentColor.setSummary(R.string.pref_accent_color_dynamic_disabled_summary);
+                return;
+            }
+            accentColor.setSummary(AccentColors.nameRes(themeRepository.getAccentColor()));
         }
     }
 }

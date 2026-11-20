@@ -64,12 +64,13 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.fit.FitFile;
 public class FileUtils {
     private static final Logger LOG = LoggerFactory.getLogger(FileUtils.class);
 
-    private static final List<String> KNOWN_PACKAGES = Arrays.asList(
+    public static final List<String> KNOWN_PACKAGES = Arrays.asList(
             "nodomain.freeyourgadget.gadgetbridge",
             "nodomain.freeyourgadget.gadgetbridge.nightly",
             "nodomain.freeyourgadget.gadgetbridge.nightly_nopebble",
             "com.espruino.gadgetbridge.banglejs",
-            "com.espruino.gadgetbridge.banglejs.nightly"
+            "com.espruino.gadgetbridge.banglejs.nightly",
+            "com.espruino.gadgetbridge.banglejs.nightly_nopebble"
     );
 
     /**
@@ -97,10 +98,10 @@ public class FileUtils {
      */
     public static void copyStreamToFile(InputStream inputStream, File destFile) throws IOException {
         try (FileOutputStream fout = new FileOutputStream(destFile)) {
-            byte[] buf = new byte[4096];
-            while (inputStream.available() > 0) {
-                int bytes = inputStream.read(buf);
-                fout.write(buf, 0, bytes);
+            final byte[] buf = new byte[4096];
+            int read;
+            while ((read = inputStream.read(buf)) > 0) {
+                fout.write(buf, 0, read);
             }
         }
     }
@@ -312,9 +313,9 @@ public class FileUtils {
      * @return the bytes read from the InputStream
      * @throws IOException when reading failed or when maxLen was exceeded
      */
-    public static byte[] readAll(InputStream in, long maxLen) throws IOException {
-        ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(8192, in.available()));
-        byte[] buf = new byte[8192];
+    public static byte[] readAll(final InputStream in, final long maxLen) throws IOException {
+        final ByteArrayOutputStream out = new ByteArrayOutputStream(Math.max(8192, (int) maxLen));
+        final byte[] buf = new byte[8192];
         int read;
         long totalRead = 0;
         while ((read = in.read(buf)) > 0) {
@@ -325,6 +326,10 @@ public class FileUtils {
             }
         }
         return out.toByteArray();
+    }
+
+    public static byte[] readAll(final InputStream in) throws IOException {
+        return readAll(in, 64 * 1024 * 1024);
     }
 
     public static byte[] readAll(final File inputFile) throws IOException {
@@ -353,19 +358,61 @@ public class FileUtils {
         }
     }
 
-    public static boolean deleteRecursively(File dir) {
+    /**
+     * Returns the total number of files and directories in a file tree, including the root.
+     */
+    public static int countFilesRecursively(final File file) {
+        if (!file.exists()) {
+            return 0;
+        }
+        int count = 1;
+        final File[] children = file.listFiles();
+        if (children != null) {
+            for (final File child : children) {
+                count += countFilesRecursively(child);
+            }
+        }
+        return count;
+    }
+
+    /**
+     * Deletes a file tree. Calls onFileDeleted after each file or directory is deleted.
+     */
+    public static boolean deleteRecursively(final File dir, @Nullable final Runnable onFileDeleted) {
         if (!dir.exists()) {
             return true;
         }
-        if (dir.isFile()) {
-            return dir.delete();
-        }
-        for (File sub : dir.listFiles()) {
-            if (!deleteRecursively(sub)) {
-                return false;
+        if (dir.isDirectory()) {
+            for (final File sub : dir.listFiles()) {
+                if (!deleteRecursively(sub, onFileDeleted)) {
+                    return false;
+                }
             }
         }
-        return dir.delete();
+        if (!dir.delete()) {
+            return false;
+        }
+        if (onFileDeleted != null) {
+            onFileDeleted.run();
+        }
+        return true;
+    }
+
+    @Nullable
+    public static byte[] getHeader(final File file, final int bytes) {
+        final byte[] header = new byte[bytes];
+
+        try (InputStream is = new FileInputStream(file)) {
+            if (is.read(header) != header.length) {
+                LOG.warn("Read unexpected number of header bytes");
+                return null;
+            }
+        } catch (final IOException e) {
+            LOG.error("Error while reading header bytes", e);
+            return null;
+        }
+
+        return header;
     }
 
     public static File createTempDir(String prefix) throws IOException {
@@ -382,7 +429,7 @@ public class FileUtils {
 
     /**
      * Replaces some wellknown invalid characters in the given filename
-     * to underscrores.
+     * to underscores.
      * @param name the file name to make valid
      * @return the valid file name
      */
@@ -502,6 +549,13 @@ public class FileUtils {
         }
         if (data.length > 13 && BLETypeConversions.toUint32(data, 8) == FitFile.Header.MAGIC) {
             return "fit";
+        }
+        if (ArrayUtils.equals(data, new byte[]{'{', '"'}, 0)) {
+            // plain JSON
+            return "json";
+        } else if (ArrayUtils.equals(data, new byte[]{(byte) 0xEF, (byte) 0xBB, (byte) 0xBF, '{', '"'}, 0)) {
+            // JSON with leading UTF-8 Byte Order Mark (BOM)
+            return "json";
         }
         return null;
     }
