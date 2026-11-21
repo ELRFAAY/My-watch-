@@ -35,6 +35,7 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
 
     private static final short ENDPOINT = 0x000e;
 
+    private static final byte CMD_SET_CURRENT_LOCATION = 0x07;
     private static final byte CMD_SET_DEFAULT_LOCATION = 0x09;
     private static final byte CMD_DEFAULT_LOCATION_ACK = 0x0a;
 
@@ -49,6 +50,7 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
 
     @Override
     public void handlePayload(final byte[] payload) {
+        LOG.info("Weather payload: {}", toHex(payload));
         //noinspection SwitchStatementWithTooFewBranches
         switch (payload[0]) {
             case CMD_DEFAULT_LOCATION_ACK:
@@ -57,6 +59,17 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
             default:
                 LOG.warn("Unexpected weather byte {}", String.format("0x%02x", payload[0]));
         }
+    }
+
+    private static String toHex(final byte[] data) {
+        final StringBuilder sb = new StringBuilder(data.length * 3);
+        for (final byte b : data) {
+            if (sb.length() > 0) {
+                sb.append(' ');
+            }
+            sb.append(String.format("%02x", b & 0xff));
+        }
+        return sb.toString();
     }
 
     public void onSendWeather() {
@@ -84,18 +97,32 @@ public class ZeppOsWeatherService extends AbstractZeppOsService {
         final String locationName = Objects.requireNonNullElse(weatherSpec.getLocation(), "Unknown");
 
         try {
-            final ByteArrayOutputStream baos = new ByteArrayOutputStream();
-            baos.write(CMD_SET_DEFAULT_LOCATION);
-            baos.write((byte) 0x02); // ? 2 for current, 4 for default
-            baos.write((byte) 0x00); // ?
-            baos.write((byte) 0x00); // ?
-            baos.write((byte) 0x00); // ?
-            baos.write(locationKey.getBytes(StandardCharsets.UTF_8));
-            baos.write((byte) 0x00); // ?
-            baos.write(locationName.getBytes(StandardCharsets.UTF_8));
-            baos.write((byte) 0x00); // ?
+            final byte[] keyBytes = locationKey.getBytes(StandardCharsets.UTF_8);
+            final byte[] nameBytes = locationName.getBytes(StandardCharsets.UTF_8);
 
-            write("set weather location", baos.toByteArray());
+            // Zepp sends the current location first, then the default location. GB used to
+            // send only the default command with type 0x02, which the watch acknowledged but
+            // did not use to refresh the weather. Replicate the observed Zepp sequence.
+            final ByteArrayOutputStream currentLocation = new ByteArrayOutputStream();
+            currentLocation.write(CMD_SET_CURRENT_LOCATION);
+            currentLocation.write(keyBytes);
+            currentLocation.write((byte) 0x00);
+            currentLocation.write(nameBytes);
+            currentLocation.write((byte) 0x00);
+            currentLocation.write((byte) 0x01);
+            write("set current weather location", currentLocation.toByteArray());
+
+            final ByteArrayOutputStream defaultLocation = new ByteArrayOutputStream();
+            defaultLocation.write(CMD_SET_DEFAULT_LOCATION);
+            defaultLocation.write((byte) 0x04); // 4 for default, 2 for current
+            defaultLocation.write((byte) 0x00);
+            defaultLocation.write((byte) 0x00);
+            defaultLocation.write((byte) 0x00);
+            defaultLocation.write(keyBytes);
+            defaultLocation.write((byte) 0x00);
+            defaultLocation.write(nameBytes);
+            defaultLocation.write((byte) 0x00);
+            write("set default weather location", defaultLocation.toByteArray());
         } catch (final Exception e) {
             LOG.error("Failed to set weather location", e);
         }
