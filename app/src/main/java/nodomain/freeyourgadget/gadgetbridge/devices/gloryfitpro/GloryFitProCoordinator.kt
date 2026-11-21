@@ -21,7 +21,12 @@ import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpec
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.GenericSpo2SampleProvider
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.SleepSessionProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.TimeSampleProvider
+import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.GloryFitSleepSessionProvider
+import nodomain.freeyourgadget.gadgetbridge.model.Spo2Sample
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.GloryFitActivitySampleProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.AbstractActivitySample
 import nodomain.freeyourgadget.gadgetbridge.entities.DaoSession
@@ -32,7 +37,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.gloryfitpro.GloryFit
 /**
  * Base coordinator for watches speaking the "GloryFit Pro" BLE dialect (com.yc.gloryfitpro).
  * Concrete per-model coordinators (e.g. [nodomain.freeyourgadget.gadgetbridge.devices.gloryfitpro.watches.DM58Coordinator])
- * only supply the advertised-name pattern, manufacturer and display name. MVP: connect + firmware + time.
+ * only supply the advertised-name pattern, manufacturer and display name.
  */
 abstract class GloryFitProCoordinator : AbstractBLEDeviceCoordinator() {
     override fun getDefaultIconResource(): Int {
@@ -53,6 +58,34 @@ abstract class GloryFitProCoordinator : AbstractBLEDeviceCoordinator() {
 
     override fun supportsActivityTracking(device: GBDevice): Boolean {
         return true
+    }
+
+    override fun supportsHeartRateMeasurement(device: GBDevice): Boolean {
+        return true
+    }
+
+    override fun supportsSpo2(device: GBDevice): Boolean {
+        return true
+    }
+
+    override fun supportsActiveCalories(device: GBDevice): Boolean {
+        return true
+    }
+
+    override fun supportsRemSleep(device: GBDevice): Boolean {
+        return true
+    }
+
+    override fun supportsAwakeSleep(device: GBDevice): Boolean {
+        return true
+    }
+
+    override fun getSleepSessionProvider(device: GBDevice, session: DaoSession): SleepSessionProvider {
+        return GloryFitSleepSessionProvider(device, session)
+    }
+
+    override fun getSpo2SampleProvider(device: GBDevice, session: DaoSession): TimeSampleProvider<out Spo2Sample>? {
+        return GenericSpo2SampleProvider(device, session)
     }
 
     override fun supportsMusicInfo(device: GBDevice): Boolean {

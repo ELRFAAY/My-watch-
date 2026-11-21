@@ -112,7 +112,7 @@ public class GBDaoGenerator {
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(163, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(164, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -1559,6 +1559,9 @@ public class GBDaoGenerator {
         sleepStageSample.addIntProperty("walkingStart").notNull();
         sleepStageSample.addIntProperty("walkingEnd").notNull();
         sleepStageSample.addIntProperty("walkingSteps").notNull();
+        // Per-minute active calories and distance (GloryFit Pro history); null for classic GloryFit.
+        sleepStageSample.addIntProperty("activeCalories");
+        sleepStageSample.addIntProperty("distanceCm");
         return sleepStageSample;
     }
 

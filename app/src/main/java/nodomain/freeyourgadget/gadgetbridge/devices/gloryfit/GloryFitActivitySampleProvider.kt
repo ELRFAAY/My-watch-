@@ -61,6 +61,8 @@ open class GloryFitActivitySampleProvider(private val device: GBDevice, private 
             activitySample.provider = this
             activitySample.timestamp = (stepsSample.timestamp / 1000L).toInt()
             activitySample.steps = stepsSample.totalSteps
+            stepsSample.activeCalories?.let { activitySample.activeCalories = it }
+            stepsSample.distanceCm?.let { activitySample.distanceCm = it }
             ret.add(activitySample)
             byTimestamp[activitySample.timestamp] = activitySample
         }

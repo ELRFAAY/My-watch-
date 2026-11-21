@@ -21,8 +21,11 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
+import android.os.Handler
+import android.os.Looper
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventFindPhone
@@ -37,6 +40,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.DeviceService
 import nodomain.freeyourgadget.gadgetbridge.model.Contact
 import nodomain.freeyourgadget.gadgetbridge.model.MusicSpec
 import nodomain.freeyourgadget.gadgetbridge.model.MusicStateSpec
+import nodomain.freeyourgadget.gadgetbridge.util.GB
 import nodomain.freeyourgadget.gadgetbridge.util.MediaManager
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec
@@ -130,8 +134,23 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
             return
         }
         val cmd = value[1]
-        // Continuation/terminator packet: 01 CMD MODE fd <cksum>
-        if (value.size >= 4 && value[3] == PKT_TERMINATOR) {
+        if (fetching) {
+            // Any traffic from the watch during a fetch pushes the timeout back.
+            handler.removeCallbacks(fetchTimeout)
+            handler.postDelayed(fetchTimeout, FETCH_TIMEOUT_MS)
+        }
+        // History packets carry a sequence byte where other commands have the terminator.
+        if (historyFetcher.handlePacket(value)) {
+            return
+        }
+        // Terminator: "01 CMD MODE fd <cksum>", or for get-all requests "01 CMD aa aa fd <cksum>".
+        val isTerminator = (value.size >= 4 && value[3] == PKT_TERMINATOR) ||
+            (value.size >= 5 && value[3] == value[2] && value[4] == PKT_TERMINATOR)
+        if (isTerminator) {
+            // The day summary is the last reply of a fetch; its terminator means the fetch is done.
+            if (cmd == CMD_ACTIVITY_DAY && fetching) {
+                finishFetch()
+            }
             return
         }
         when (cmd) {
@@ -171,6 +190,16 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
 
     private var lastMusicSpec: MusicSpec? = null
     private var lastMusicPlaying = false
+
+    // True while a user-triggered fetch (pull-to-refresh) is in progress; cleared on the watch's
+    // end-of-data packet or by [fetchTimeout], so the UI's busy spinner always stops.
+    private var fetching = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val historyFetcher = GloryFitProHistoryFetcher(this)
+    private val fetchTimeout = Runnable {
+        LOG.warn("Fetch timed out waiting for the watch, finishing anyway")
+        finishFetch()
+    }
 
     override fun onSetMusicInfo(musicSpec: MusicSpec) {
         lastMusicSpec = musicSpec
@@ -215,9 +244,45 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
     }
 
     override fun onFetchRecordedData(dataTypes: Int) {
-        val builder = createTransactionBuilder("fetch steps")
-        builder.write(UUID_CHARACTERISTIC_DATA_WRITE, *cmdGetAll(CMD_ACTIVITY_DAY))
+        if (fetching) {
+            LOG.debug("Fetch already in progress, ignoring new request")
+            return
+        }
+        fetching = true
+        device.setBusyTask(R.string.busy_task_fetch_activity_data, context)
+        device.sendDeviceUpdateIntent(context)
+        handler.postDelayed(fetchTimeout, FETCH_TIMEOUT_MS)
+
+        // Download stored history first; the day summary comes last so its live total only
+        // tops up whatever the per-minute history does not cover yet.
+        historyFetcher.start(HISTORY_DAYS) {
+            sendData("fetch day summary", cmdGetAll(CMD_ACTIVITY_DAY))
+        }
+    }
+
+    fun sendData(taskName: String, data: ByteArray) {
+        val builder = createTransactionBuilder(taskName)
+        builder.write(UUID_CHARACTERISTIC_DATA_WRITE, *data)
         builder.queue()
+    }
+
+    private fun finishFetch() {
+        handler.removeCallbacks(fetchTimeout)
+        if (!fetching) return
+        fetching = false
+        historyFetcher.abort()
+        GB.signalActivityDataFinish(device)
+        if (device.isBusy) {
+            device.unsetBusyTask()
+        }
+        device.sendDeviceUpdateIntent(context)
+    }
+
+    override fun dispose() {
+        handler.removeCallbacks(fetchTimeout)
+        historyFetcher.abort()
+        fetching = false
+        super.dispose()
     }
 
     /** Day summary reply "01 c3 aaaa 00 ... aa 0c <len> <inner sub-TLV>"; steps = inner subfield 0x05. */
@@ -260,9 +325,15 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
                 cal.set(Calendar.SECOND, 0)
                 cal.set(Calendar.MILLISECOND, 0)
                 val now = System.currentTimeMillis()
-                val recorded = provider.getAllSamples(cal.timeInMillis, now).sumOf { it.totalSteps }
+                val todays = provider.getAllSamples(cal.timeInMillis, now)
+                val recorded = todays.sumOf { it.totalSteps }
                 val delta = total - recorded
-                LOG.info("DM58 daily steps total={} recorded={} delta={}", total, recorded, delta)
+                LOG.info("Daily steps total={} recorded={} delta={}", total, recorded, delta)
+                if (total > 0 && todays.none { it.timestamp == cal.timeInMillis }) {
+                    // ActivityAnalysis only counts steps of samples that span time, so a lone
+                    // sample per day is dropped from the daily total. Anchor the day at midnight.
+                    provider.persistSamples(listOf(emptyStepsSample(cal.timeInMillis)), context)
+                }
                 if (delta <= 0) return
                 val sample = GloryFitStepsSample()
                 sample.timestamp = now
@@ -278,6 +349,19 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
         } catch (e: Exception) {
             LOG.error("Failed to store steps", e)
         }
+    }
+
+    private fun emptyStepsSample(timestamp: Long): GloryFitStepsSample {
+        val sample = GloryFitStepsSample()
+        sample.timestamp = timestamp
+        sample.totalSteps = 0
+        sample.runningStart = 0
+        sample.runningEnd = 0
+        sample.runningSteps = 0
+        sample.walkingStart = 0
+        sample.walkingEnd = 0
+        sample.walkingSteps = 0
+        return sample
     }
 
     private fun handleDeviceInfo(value: ByteArray) {
@@ -744,6 +828,9 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
         val UUID_SERVICE_DATA: UUID = UUID.fromString("000056ff-0000-1000-8000-00805f9b34fb")
         val UUID_CHARACTERISTIC_DATA_WRITE: UUID = UUID.fromString("000034f1-0000-1000-8000-00805f9b34fb")
         val UUID_CHARACTERISTIC_DATA_READ: UUID = UUID.fromString("000034f2-0000-1000-8000-00805f9b34fb")
+
+        const val FETCH_TIMEOUT_MS = 15_000L
+        const val HISTORY_DAYS = 7
 
         const val PKT_HEADER: Byte = 0x01
         const val PKT_TERMINATOR: Byte = 0xfd.toByte()

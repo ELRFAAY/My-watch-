@@ -299,6 +299,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.T70Coordina
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.Y66Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfit.watches.Y6Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfitpro.watches.DM58Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.gloryfitpro.watches.MotoWatch120Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.gree.GreeAcCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.hama.fit6900.HamaFit6900DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.huaweibanda2.HuaweiBandA2Coordinator;
@@ -1272,6 +1273,7 @@ public enum DeviceType {
     Y66(Y66Coordinator::new),
     T70(T70Coordinator::new),
     DM58(DM58Coordinator::new),
+    MOTO_WATCH_120(MotoWatch120Coordinator::new),
     REALME_BUDS_T110(RealmeBudsT110Coordinator::new),
     REALME_BUDS_T100(RealmeBudsT100Coordinator::new),
     REALME_BUDS_T200(RealmeBudsT200Coordinator::new),
