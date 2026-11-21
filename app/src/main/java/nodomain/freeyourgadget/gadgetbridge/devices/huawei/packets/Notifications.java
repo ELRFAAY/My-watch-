@@ -441,4 +441,41 @@ public class Notifications {
             }
         }
     }
+
+    /**
+     * Sent by the watch when the user presses an action button on a notification, e.g. the reject
+     * button of a VoIP call. The watch sends back the notification key and the action label that
+     * was sent in text element type 8.
+     */
+    public static class NotificationAction {
+        public static final byte id = 0x11;
+
+        /// Action label for the reject button of a VoIP call
+        public static final String REJECT_CALL = "REJECT_CALL";
+
+        public static class Response extends HuaweiPacket {
+            /// Key of the notification the action belongs to, as sent by us
+            public String key;
+            /// Unknown, 2 was seen for the reject button
+            public int actionType = -1;
+            /// Action label, as sent by us in text element type 8
+            public String action;
+
+            public Response(ParamsProvider paramsProvider) {
+                super(paramsProvider);
+                this.serviceId = Notifications.id;
+                this.commandId = id;
+            }
+
+            @Override
+            public void parseTlv() throws ParseException {
+                if (this.tlv.contains(0x01))
+                    this.key = this.tlv.getString(0x01);
+                if (this.tlv.contains(0x02))
+                    this.actionType = this.tlv.getAsInteger(0x02);
+                if (this.tlv.contains(0x03))
+                    this.action = this.tlv.getString(0x03);
+            }
+        }
+    }
 }

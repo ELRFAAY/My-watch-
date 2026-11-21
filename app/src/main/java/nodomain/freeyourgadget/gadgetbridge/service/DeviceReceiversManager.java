@@ -60,6 +60,7 @@ import nodomain.freeyourgadget.gadgetbridge.externalevents.DeviceSettingsReceive
 import nodomain.freeyourgadget.gadgetbridge.externalevents.GlobalSettingsReceiver;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.HrvCacheInvalidationReceiver;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.IntentApiReceiver;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.xdrip.XDripBroadcastBridge;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.KeyMissingReceiver;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.LineageOsWeatherReceiver;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.MusicPlaybackReceiver;
@@ -169,6 +170,7 @@ class DeviceReceiversManager {
     private HandlerThread mCoMapsHandlerThread = null;
 
     private SleepAsAndroidReceiver mSleepAsAndroidReceiver = null;
+    private XDripBroadcastBridge mXDripBridge = null;
 
     private final String[] mMusicActions = {
             "com.android.music.metachanged",
@@ -218,6 +220,16 @@ class DeviceReceiversManager {
 
         mHrvCacheInvalidationReceiver = new HrvCacheInvalidationReceiver();
         mHrvCacheInvalidationReceiver.registerReceiver(service);
+
+        updateXDripBridge();
+    }
+
+    private void updateXDripBridge() {
+        if (mXDripBridge != null) {
+            mXDripBridge.stop();
+            mXDripBridge = null;
+        }
+        mXDripBridge = XDripBroadcastBridge.startIfEnabled(service);
     }
 
     private boolean deviceHasCalendarReceiverRegistered(final GBDevice device) {
@@ -491,6 +503,10 @@ class DeviceReceiversManager {
     }
 
     public void onSharedPreferenceChanged(SharedPreferences sharedPreferences, String key) {
+        if (XDripBroadcastBridge.isBridgePreference(key)) {
+            updateXDripBridge();
+            return;
+        }
         switch (key) {
             case GBPrefs.SLEEP_AS_ANDROID_ENABLED, GBPrefs.SLEEP_AS_ANDROID_DEVICE -> updateSleepAsAndroidReceiver();
             case GBPrefs.DEPRECATED_SMS_RECEIVER -> updateSmsReceiver();
@@ -547,6 +563,11 @@ class DeviceReceiversManager {
 
     void onDestroy() {
         setReceiversEnableState(false, false, null, null); // disable BroadcastReceivers
+
+        if (mXDripBridge != null) {
+            mXDripBridge.stop();
+            mXDripBridge = null;
+        }
 
         while (!globalReceivers.isEmpty()) {
             final BroadcastReceiver receiver = globalReceivers.pop();

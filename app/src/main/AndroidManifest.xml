@@ -1503,6 +1503,11 @@
 
     <queries>
         <package android:name="com.google.android.apps.healthdata" />
+        <!-- Glucose apps for the xDrip+ Broadcast Service bridge (XDripBroadcastBridge) -->
+        <package android:name="com.eveningoutpost.dexdrip" />
+        <package android:name="tk.glucodata" />
+        <package android:name="tk.glucodata.ng" />
+        <package android:name="tk.glucodata.ng.debug" />
 
         <!--
              This is required such that the app can query and resolve packages that have written

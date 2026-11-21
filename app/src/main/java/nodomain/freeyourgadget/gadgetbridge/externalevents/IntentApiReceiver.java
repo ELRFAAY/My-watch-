@@ -59,6 +59,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.NotificationType;
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
+import nodomain.freeyourgadget.gadgetbridge.service.AlarmCallManager;
 import nodomain.freeyourgadget.gadgetbridge.util.BundleUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
@@ -83,6 +84,12 @@ public class IntentApiReceiver extends BroadcastReceiver {
     public static final String COMMAND_DEBUG_SET_DEVICE_TYPE = "nodomain.freeyourgadget.gadgetbridge.command.DEBUG_SET_DEVICE_TYPE";
     public static final String COMMAND_DEBUG_TEST_NEW_FUNCTION = "nodomain.freeyourgadget.gadgetbridge.command.DEBUG_TEST_NEW_FUNCTION";
     public static final String COMMAND_DEBUG_HEAP_DUMP = "nodomain.freeyourgadget.gadgetbridge.command.DEBUG_HEAP_DUMP";
+
+    public static final String COMMAND_ALARM_CALL_START = "nodomain.freeyourgadget.gadgetbridge.command.ALARM_CALL_START";
+    public static final String COMMAND_ALARM_CALL_STOP = "nodomain.freeyourgadget.gadgetbridge.command.ALARM_CALL_STOP";
+    /// Sent only to the {@code reply_package} given in {@link #COMMAND_ALARM_CALL_START}
+    public static final String ACTION_ALARM_CALL_RESULT = "nodomain.freeyourgadget.gadgetbridge.ALARM_CALL_RESULT";
+    public static final String INTENT_API_ALLOW_ALARM_CALLS = "intent_api_allow_alarm_calls";
 
     public static final String INTENT_API_ALLOW_DEBUG_COMMANDS = "intent_api_allow_debug_commands";
     public static final String THIRD_PARTY_APPS_WATCH_APP_MESSAGES = "third_party_apps_watch_app_messages";
@@ -278,6 +285,50 @@ public class IntentApiReceiver extends BroadcastReceiver {
                 }
                 break;
             }
+            case COMMAND_ALARM_CALL_START: {
+                if (!prefs.getBoolean(INTENT_API_ALLOW_ALARM_CALLS, false)) {
+                    LOG.warn("Intent API alarm calls not allowed");
+                    return;
+                }
+                final String alarmId = intent.getStringExtra("alarm_id");
+                final String text = intent.getStringExtra("text");
+                if (alarmId == null || text == null) {
+                    LOG.warn("{} needs the alarm_id and text extras", COMMAND_ALARM_CALL_START);
+                    return;
+                }
+                final String replyPackage = intent.getStringExtra("reply_package");
+                String sourceAppId = intent.getStringExtra("source_app_id");
+                if (sourceAppId == null) {
+                    sourceAppId = replyPackage != null ? replyPackage : context.getPackageName();
+                }
+                final String sourceName = intent.getStringExtra("source_name");
+                final long timeoutMillis = intent.getIntExtra("timeout_seconds",
+                        (int) (AlarmCallManager.DEFAULT_TIMEOUT_MILLIS / 1000)) * 1000L;
+                final Context appContext = context.getApplicationContext();
+                AlarmCallManager.getInstance().start(alarmId, sourceAppId, sourceName, text, timeoutMillis,
+                        (id, result) -> {
+                            if (replyPackage == null) {
+                                return;
+                            }
+                            final Intent reply = new Intent(ACTION_ALARM_CALL_RESULT);
+                            reply.setPackage(replyPackage);
+                            reply.putExtra("alarm_id", id);
+                            reply.putExtra("result", result.name());
+                            appContext.sendBroadcast(reply);
+                        });
+                break;
+            }
+            case COMMAND_ALARM_CALL_STOP: {
+                if (!prefs.getBoolean(INTENT_API_ALLOW_ALARM_CALLS, false)) {
+                    LOG.warn("Intent API alarm calls not allowed");
+                    return;
+                }
+                final String alarmId = intent.getStringExtra("alarm_id");
+                if (alarmId != null) {
+                    AlarmCallManager.getInstance().stop(alarmId);
+                }
+                break;
+            }
             case COMMAND_DEBUG_SET_DEVICE_ADDRESS:
                 if (!prefs.getBoolean(INTENT_API_ALLOW_DEBUG_COMMANDS, false)) {
                     LOG.warn(msgDebugNotAllowed, COMMAND_DEBUG_SET_DEVICE_ADDRESS);
@@ -371,6 +422,8 @@ public class IntentApiReceiver extends BroadcastReceiver {
         intentFilter.addAction(COMMAND_TRIGGER_DATABASE_EXPORT);
         intentFilter.addAction(COMMAND_TRIGGER_ZIP_EXPORT);
         intentFilter.addAction(COMMAND_SEND_WATCH_APP_MESSAGE);
+        intentFilter.addAction(COMMAND_ALARM_CALL_START);
+        intentFilter.addAction(COMMAND_ALARM_CALL_STOP);
         intentFilter.addAction(COMMAND_DEBUG_SEND_NOTIFICATION);
         intentFilter.addAction(COMMAND_DEBUG_INCOMING_CALL);
         intentFilter.addAction(COMMAND_DEBUG_END_CALL);

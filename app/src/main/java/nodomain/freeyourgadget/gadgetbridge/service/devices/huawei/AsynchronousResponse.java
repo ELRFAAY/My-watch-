@@ -66,6 +66,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.P2P;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.Watchface;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.Weather;
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryState;
+import nodomain.freeyourgadget.gadgetbridge.model.CallSpec;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.GetBatteryLevelRequest;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.GetPhoneInfoRequest;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.Request;
@@ -777,7 +778,38 @@ public class AsynchronousResponse {
             }
             LOG.info("Notification response");
             support.getHuaweiNotificationsManager().onReplyResponse((Notifications.NotificationReply.ReplyResponse) response);
+        } else if (response.serviceId == Notifications.id && response.commandId == Notifications.NotificationAction.id) {
+            handleNotificationAction(response);
         }
+    }
+
+    /**
+     * The watch reports an action button press on a notification, e.g. reject on a VoIP call.
+     */
+    private void handleNotificationAction(HuaweiPacket response) {
+        if (!(response instanceof Notifications.NotificationAction.Response action)) {
+            LOG.error("Notification action is not of type NotificationAction.Response");
+            return;
+        }
+        LOG.info("Notification action from watch: key={} type={} action={}", action.key, action.actionType, action.action);
+
+        if (!Notifications.NotificationAction.REJECT_CALL.equals(action.action)) {
+            LOG.warn("Unknown notification action {}", action.action);
+            return;
+        }
+
+        SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(support.getDevice().getAddress());
+        if (!prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_ENABLE_CALL_REJECT, true)) {
+            LOG.info("Disabled rejecting calls, ignoring notification action");
+            return;
+        }
+
+        support.evaluateGBDeviceEvent(new GBDeviceEventCallControl(GBDeviceEventCallControl.Event.REJECT));
+
+        // Make sure the watch stops ringing
+        final CallSpec endCall = new CallSpec();
+        endCall.setCommand(CallSpec.CALL_END);
+        support.onSetCallState(endCall);
     }
 
     private void handlePermissionCheck(HuaweiPacket response) {

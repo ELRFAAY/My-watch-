@@ -26,6 +26,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.service.AlarmCallManager;
 import nodomain.freeyourgadget.gadgetbridge.service.receivers.GBCallControlReceiver;
 
 public class GBDeviceEventCallControl extends GBDeviceEvent {
@@ -43,6 +44,10 @@ public class GBDeviceEventCallControl extends GBDeviceEvent {
     @Override
     public void evaluate(final Context context, final GBDevice device) {
         LOG.info("Got event for CALL_CONTROL");
+        if (AlarmCallManager.getInstance().onCallControl(event)) {
+            // The watch was ringing an alarm, not a real call: don't touch telephony
+            return;
+        }
         if (event == GBDeviceEventCallControl.Event.IGNORE) {
             LOG.info("Sending intent for mute");
             final Intent broadcastIntent = new Intent("nodomain.freeyourgadget.gadgetbridge.MUTE_CALL");

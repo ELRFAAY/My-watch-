@@ -5361,4 +5361,24 @@
         <item>repebble</item>
     </string-array>
 
+    <string-array name="xdrip_bridge_source_names">
+        <item>xDrip+</item>
+        <item>JugglucoNG</item>
+        <item>JugglucoNG (debug)</item>
+        <item>Juggluco</item>
+    </string-array>
+    <string-array name="xdrip_bridge_watch_action_names">
+        <item>@string/xdrip_bridge_watch_action_snooze</item>
+        <item>@string/xdrip_bridge_watch_action_stop</item>
+    </string-array>
+    <string-array name="xdrip_bridge_watch_action_values" translatable="false">
+        <item>snooze</item>
+        <item>stop</item>
+    </string-array>
+    <string-array name="xdrip_bridge_source_values" translatable="false">
+        <item>com.eveningoutpost.dexdrip</item>
+        <item>tk.glucodata.ng</item>
+        <item>tk.glucodata.ng.debug</item>
+        <item>tk.glucodata</item>
+    </string-array>
 </resources>

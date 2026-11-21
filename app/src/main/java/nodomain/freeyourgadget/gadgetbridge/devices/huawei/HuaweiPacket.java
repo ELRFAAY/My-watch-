@@ -506,6 +506,8 @@ public class HuaweiPacket {
                         return new Notifications.NotificationCapabilities.Response(paramsProvider).fromPacket(this);
                     case Notifications.NotificationReply.id:
                         return new Notifications.NotificationReply.ReplyResponse(paramsProvider).fromPacket(this);
+                    case Notifications.NotificationAction.id:
+                        return new Notifications.NotificationAction.Response(paramsProvider).fromPacket(this);
                     default:
                         return this;
                 }

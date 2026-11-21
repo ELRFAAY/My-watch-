@@ -148,6 +148,7 @@ public class DeviceActionHandler {
             }
             case ACTION_CALLSTATE:
                 final CallSpec callSpec = intentCopy.getParcelableExtra(EXTRA_CALL_SPEC);
+                AlarmCallManager.getInstance().onCallStateSent(callSpec);
                 if (callSpec != null) {
                     deviceSupport.onSetCallState(callSpec.transliterated(deviceSupport, transliterator));
                 } else {

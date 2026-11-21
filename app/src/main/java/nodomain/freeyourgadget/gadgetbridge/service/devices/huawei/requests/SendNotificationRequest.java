@@ -187,13 +187,14 @@ public class SendNotificationRequest extends Request {
                                 (byte) supportProvider.getDeviceState().getContentFormat(),
                                 callSpec.getName())
                 );
-// TODO: Reject action, need to be parsed from the notification and added here. Then the watch send it back in the service id: 0x2  Command id: 0x11
-//                content.add(
-//                        new Notifications.NotificationActionRequest.TextElement(
-//                                (byte) 8,
-//                                (byte) supportProvider.getDeviceState().getContentFormat(),
-//                                "REJECT_CALL")
-//                );
+                // Reject action: the watch shows a reject button and sends this label back on
+                // service 0x02, command 0x11 (Notifications.NotificationAction) when it is pressed
+                content.add(
+                        new Notifications.NotificationActionRequest.TextElement(
+                                (byte) 8,
+                                (byte) supportProvider.getDeviceState().getContentFormat(),
+                                Notifications.NotificationAction.REJECT_CALL)
+                );
             }
         }
 

@@ -542,6 +542,63 @@
             </PreferenceCategory>
 
             <PreferenceCategory
+                android:key="pref_header_xdrip_bridge"
+                android:title="@string/xdrip_bridge_title"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreferenceCompat
+                    android:defaultValue="false"
+                    android:key="xdrip_bridge_enabled"
+                    android:layout="@layout/preference_checkbox"
+                    android:summary="@string/xdrip_bridge_enabled_summary"
+                    android:title="@string/xdrip_bridge_enabled_title"
+                    app:iconSpaceReserved="false" />
+
+                <ListPreference
+                    android:defaultValue="com.eveningoutpost.dexdrip"
+                    android:dependency="xdrip_bridge_enabled"
+                    android:entries="@array/xdrip_bridge_source_names"
+                    android:entryValues="@array/xdrip_bridge_source_values"
+                    android:key="xdrip_bridge_source"
+                    android:title="@string/xdrip_bridge_source_title"
+                    app:iconSpaceReserved="false"
+                    app:useSimpleSummaryProvider="true" />
+
+                <SwitchPreferenceCompat
+                    android:defaultValue="true"
+                    android:dependency="xdrip_bridge_enabled"
+                    android:key="xdrip_bridge_alarm_calls"
+                    android:layout="@layout/preference_checkbox"
+                    android:summary="@string/xdrip_bridge_alarm_calls_summary"
+                    android:title="@string/xdrip_bridge_alarm_calls_title"
+                    app:iconSpaceReserved="false" />
+
+                <ListPreference
+                    android:defaultValue="snooze"
+                    android:dependency="xdrip_bridge_alarm_calls"
+                    android:entries="@array/xdrip_bridge_watch_action_names"
+                    android:entryValues="@array/xdrip_bridge_watch_action_values"
+                    android:key="xdrip_bridge_watch_action"
+                    android:title="@string/xdrip_bridge_watch_action_title"
+                    app:iconSpaceReserved="false"
+                    app:useSimpleSummaryProvider="true" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
+                android:key="pref_header_alarm_calls"
+                android:title="@string/intent_api_alarm_calls_title"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreferenceCompat
+                    android:defaultValue="false"
+                    android:key="intent_api_allow_alarm_calls"
+                    android:layout="@layout/preference_checkbox"
+                    android:summary="@string/intent_api_allow_alarm_calls_summary"
+                    android:title="@string/intent_api_allow_alarm_calls_title"
+                    app:iconSpaceReserved="false" />
+            </PreferenceCategory>
+
+            <PreferenceCategory
                 android:key="pref_header_auto_export_db"
                 android:title="@string/pref_header_auto_export_db"
                 app:iconSpaceReserved="false">
