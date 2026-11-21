@@ -336,6 +336,9 @@ public class MoyoungConstants {
     public static final byte TRAINING_TYPE_FITNESS = 13;
     public static final byte TRAINING_TYPE_DANCING = 14;
     public static final byte TRAINING_TYPE_BASEBALL = 15;
+
+    // The following training types were added in Activity protocol version 3+.
+    // It is confirmed that type values >= 30 is treated as GPS-enabled activity.
     public static final byte TRAINING_TYPE_ELLIPTICAL = 16;
     public static final byte TRAINING_TYPE_INDOOR_CYCLING = 17;
     public static final byte TRAINING_TYPE_FREE_EXERCISE = 18;
