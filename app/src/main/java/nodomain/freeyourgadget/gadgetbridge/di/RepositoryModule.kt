@@ -6,6 +6,8 @@ import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import nodomain.freeyourgadget.gadgetbridge.activities.debug.data.DatabaseDebugRepository
 import nodomain.freeyourgadget.gadgetbridge.activities.debug.data.DatabaseDebugRepositoryImpl
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsRepository
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.DefaultConnectionSettingsRepository
 import nodomain.freeyourgadget.gadgetbridge.bluetooth.data.BluetoothAdapterRepository
 import nodomain.freeyourgadget.gadgetbridge.bluetooth.data.DefaultBluetoothAdapterRepository
 import nodomain.freeyourgadget.gadgetbridge.util.ui.data.ThemeRepository
@@ -24,4 +26,7 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindBluetoothAdapterRepository(impl: DefaultBluetoothAdapterRepository): BluetoothAdapterRepository
+
+    @Binds
+    abstract fun bindConnectionSettingsRepository(impl: DefaultConnectionSettingsRepository): ConnectionSettingsRepository
 }

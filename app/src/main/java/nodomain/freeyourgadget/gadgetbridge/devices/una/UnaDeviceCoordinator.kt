@@ -21,6 +21,7 @@ import androidx.core.content.edit
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator
 import nodomain.freeyourgadget.gadgetbridge.devices.SampleProvider
@@ -33,7 +34,6 @@ import nodomain.freeyourgadget.gadgetbridge.model.DeviceType
 import nodomain.freeyourgadget.gadgetbridge.model.FitActivityTrackProvider
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport
 import nodomain.freeyourgadget.gadgetbridge.service.devices.una.UnaDeviceSupport
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import java.util.regex.Pattern
 
 class UnaDeviceCoordinator : AbstractBLEDeviceCoordinator() {
@@ -61,8 +61,8 @@ class UnaDeviceCoordinator : AbstractBLEDeviceCoordinator() {
         val gbDevice = super.createDevice(candidate, deviceType)
         GBApplication.getDevicePrefs(gbDevice).preferences.edit {
             putBoolean(DeviceSettingsPreferenceConst.PREF_CONNECTION_PRIORITY_LOW_POWER, true)
-            putBoolean(GBPrefs.DEVICE_CONNECT_BACK, true)
-            putBoolean(GBPrefs.DEVICE_AUTO_RECONNECT, true)
+            putBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK, true)
+            putBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_AUTO_RECONNECT, true)
         }
         return gbDevice
     }

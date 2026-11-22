@@ -41,6 +41,8 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.ChartsHeartRateColor;
 import nodomain.freeyourgadget.gadgetbridge.activities.charts.ChartsRange;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsRepository;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.model.DistanceUnit;
 import nodomain.freeyourgadget.gadgetbridge.model.TemperatureUnit;
@@ -49,19 +51,83 @@ import nodomain.freeyourgadget.gadgetbridge.model.WeightUnit;
 public class GBPrefs extends Prefs {
     private static final Logger LOG = LoggerFactory.getLogger(GBPrefs.class);
 
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.PREF_DEVICE_AUTO_RECONNECT instead.
+     */
+    @Deprecated
+    public static final String DEVICE_AUTO_RECONNECT = ConnectionSettingsLocalDataSource.PREF_DEVICE_AUTO_RECONNECT;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK instead.
+     */
+    @Deprecated
+    public static final String DEVICE_CONNECT_BACK = ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BY_TRIGGER instead.
+     */
+    @Deprecated
+    public static final String DEVICE_CONNECT_BY_TRIGGER = ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BY_TRIGGER;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.PREF_AUTO_CONNECT_ON_BLUETOOTH instead.
+     */
+    @Deprecated
+    public static final String AUTO_CONNECT_BLUETOOTH = ConnectionSettingsLocalDataSource.PREF_AUTO_CONNECT_ON_BLUETOOTH;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.DEFAULT_AUTO_RECONNECT instead.
+     */
+    @Deprecated
+    public static final boolean AUTO_RECONNECT_DEFAULT = ConnectionSettingsLocalDataSource.DEFAULT_AUTO_RECONNECT;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.PREF_RECONNECT_BY_SCAN instead.
+     */
+    @Deprecated
+    public static final String RECONNECT_SCAN_KEY = ConnectionSettingsLocalDataSource.PREF_RECONNECT_BY_SCAN;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.DEFAULT_RECONNECT_BY_SCAN instead.
+     */
+    @Deprecated
+    public static final boolean RECONNECT_SCAN_DEFAULT = ConnectionSettingsLocalDataSource.DEFAULT_RECONNECT_BY_SCAN;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES instead.
+     */
+    @Deprecated
+    public static final String LAST_DEVICE_ADDRESSES = ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.PREF_LAST_RESTART_RECONNECT instead.
+     */
+    @Deprecated
+    public static final String LAST_RESTART_RECONNECT_TS = ConnectionSettingsLocalDataSource.PREF_LAST_RESTART_RECONNECT;
+    /**
+     * Any caller reads the key from {@link ConnectionSettingsLocalDataSource} instead.
+     *
+     * @deprecated Use ConnectionSettingsLocalDataSource.PREF_RECONNECT_ONLY_TO_CONNECTED instead.
+     */
+    @Deprecated
+    public static final String RECONNECT_ONLY_TO_CONNECTED = ConnectionSettingsLocalDataSource.PREF_RECONNECT_ONLY_TO_CONNECTED;
+
     public static final String PACKAGE_BLACKLIST = "package_blacklist";
     public static final String PACKAGE_PEBBLEMSG_BLACKLIST = "package_pebblemsg_blacklist";
     public static final String CALENDAR_BLACKLIST = "calendar_blacklist";
-    public static final String DEVICE_AUTO_RECONNECT = "prefs_key_device_auto_reconnect";
-    public static final String DEVICE_CONNECT_BACK = "prefs_key_device_reconnect_on_acl";
-    public static final String DEVICE_CONNECT_BY_TRIGGER = "prefs_key_device_connect_by_trigger";
-    private static final String AUTO_START = "general_autostartonboot";
-    public static final String AUTO_CONNECT_BLUETOOTH = "general_autoconnectonbluetooth";
     public static final String PING_TONE = "ping_tone";
-    private static final boolean AUTO_START_DEFAULT = true;
     public static final String RTL_SUPPORT = "rtl";
     public static final String RTL_CONTEXTUAL_ARABIC = "contextualArabic";
-    public static boolean AUTO_RECONNECT_DEFAULT = true;
     public static final String PREF_ALLOW_INTENT_API = "prefs_key_allow_bluetooth_intent_api";
     public static final String DEPRECATED_SMS_RECEIVER = "prefs_key_enable_deprecated_smsreceiver";
 
@@ -110,8 +176,6 @@ public class GBPrefs extends Prefs {
     public static final String INTENT_API_BROADCAST_EXPORT_DB = "intent_api_broadcast_export";
     public static final String INTENT_API_BROADCAST_EXPORT_ZIP = "intent_api_broadcast_zip_export";
 
-    public static final String RECONNECT_SCAN_KEY = "prefs_general_key_auto_reconnect_scan";
-    public static final boolean RECONNECT_SCAN_DEFAULT = false;
 
     public static final String USER_NAME = "mi_user_alias";
     public static final String USER_NAME_DEFAULT = "gadgetbridge-user";
@@ -122,11 +186,8 @@ public class GBPrefs extends Prefs {
     public static final String CHARTS_HEART_RATE_COLOR = "chart_heartrate_color_mode";
     public static final String CHARTS_RANGE = "charts_range_period";
 
-    public static final String LAST_DEVICE_ADDRESSES = "last_device_addresses";
     public static final String LAST_CONNECTED_TS = "last_connected_ts";
-    public static final String LAST_RESTART_RECONNECT_TS = "last_restart_reconnect_ts";
     public static final String SORT_BY_LAST_CONNECTED_TS_KEY = "general_prefs_key_sort_by_last_connected_ts";
-    public static final String RECONNECT_ONLY_TO_CONNECTED = "general_reconnectonlytoconnected";
     public static final String BLOCK_SCREENSHOTS = "block_screenshots";
 
     // HealthConnect
@@ -156,21 +217,51 @@ public class GBPrefs extends Prefs {
         super(sharedPrefs);
     }
 
+    /**
+     * The device's auto-reconnect setting.
+     * <p>
+     * A class Hilt builds, or an Android component Hilt injects, injects {@link ConnectionSettingsRepository} and
+     * reads {@code getAutoReconnect(address)} instead.
+     *
+     * @deprecated Use Hilt DI to inject ConnectionSettingsRepository instead.
+     */
+    @Deprecated
     public boolean getAutoReconnect(GBDevice device) {
-        SharedPreferences deviceSpecificPreferences = GBApplication.getDeviceSpecificSharedPrefs(device.getAddress());
-        return deviceSpecificPreferences.getBoolean(DEVICE_AUTO_RECONNECT, AUTO_RECONNECT_DEFAULT);
+        return connectionSettings().getAutoReconnect(device.getAddress());
     }
 
+    /**
+     * Whether devices are reconnected by scanning for them.
+     * <p>
+     * A class Hilt builds, or an Android component Hilt injects, injects {@link ConnectionSettingsRepository} and
+     * reads {@code settings} instead.
+     *
+     * @deprecated Use Hilt DI to inject ConnectionSettingsRepository instead.
+     */
+    @Deprecated
     public boolean getAutoReconnectByScan() {
-        return getBoolean(RECONNECT_SCAN_KEY, RECONNECT_SCAN_DEFAULT);
+        return connectionSettings().getReconnectByScan();
     }
 
     public boolean getSortByLastConnectedTs() {
         return getBoolean(SORT_BY_LAST_CONNECTED_TS_KEY, false);
     }
 
+    /**
+     * Whether Gadgetbridge starts when the phone boots.
+     * <p>
+     * A class Hilt builds, or an Android component Hilt injects, injects {@link ConnectionSettingsRepository} and
+     * reads {@code settings} instead.
+     *
+     * @deprecated Use Hilt DI to inject ConnectionSettingsRepository instead.
+     */
+    @Deprecated
     public boolean getAutoStart() {
-        return getBoolean(AUTO_START, AUTO_START_DEFAULT);
+        return connectionSettings().getAutoStartOnBoot();
+    }
+
+    private ConnectionSettingsLocalDataSource connectionSettings() {
+        return new ConnectionSettingsLocalDataSource(getPreferences(), GBApplication.app().getScopedPrefs());
     }
 
     public String getUserName() {

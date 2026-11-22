@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Set;
 
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminPreferences;
 import nodomain.freeyourgadget.gadgetbridge.devices.huami.HuamiConst;
 import nodomain.freeyourgadget.gadgetbridge.devices.test.TestDeviceConst;
@@ -138,7 +139,7 @@ public class ImportExportSharedPreferences {
                             case GarminPreferences.PREF_GARMIN_INSTALLED_APPS:
                             // mac addresses
                             case "dashboard_devices_multiselect":
-                            case GBPrefs.LAST_DEVICE_ADDRESSES:
+                            case ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES:
                             // display items
                             case "bip_display_items":
                             case "cor_display_items":

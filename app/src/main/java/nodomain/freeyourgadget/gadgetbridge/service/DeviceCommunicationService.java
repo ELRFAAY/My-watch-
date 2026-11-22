@@ -77,6 +77,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.GBException;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.CatimaManager;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.BluetoothConnectReceiver;
@@ -154,7 +155,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     private final PendingSleepAsAndroidAction pendingSleepAsAndroidAction = new PendingSleepAsAndroidAction();
     private boolean allowBluetoothIntentApi = false;
-    private boolean reconnectViaScan = GBPrefs.RECONNECT_SCAN_DEFAULT;
+    private boolean reconnectViaScan = ConnectionSettingsLocalDataSource.DEFAULT_RECONNECT_BY_SCAN;
     private boolean previousProcessFailed = false;
 
     private static final long RESTART_RECONNECT_MIN_INTERVAL_MS = 10 * 60 * 1000L;
@@ -312,9 +313,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     Prefs prefs = new Prefs(
                             GBApplication.getDeviceSpecificSharedPrefs(target.getAddress())
                     );
-                    long timeoutSeconds = prefs.getLong("devicesetting_scannable_debounce", 60);
-                    long minimumUnseenSeconds = prefs.getLong("devicesetting_scannable_unseen", 0);
-                    int thresholdRSSI = prefs.getInt("devicesetting_scannable_rssi", -100);
+                    long timeoutSeconds = prefs.getLong(ConnectionSettingsLocalDataSource.PREF_DEVICE_SCANNABLE_DEBOUNCE, 60);
+                    long minimumUnseenSeconds = prefs.getLong(ConnectionSettingsLocalDataSource.PREF_DEVICE_SCANNABLE_UNSEEN, 0);
+                    int thresholdRSSI = prefs.getInt(ConnectionSettingsLocalDataSource.PREF_DEVICE_SCANNABLE_RSSI, -100);
 
                     if (actualRSSI < thresholdRSSI) {
                         LOG.debug("ignoring {} since RSSI is too low ({} < {})", deviceAddress, actualRSSI, thresholdRSSI);
@@ -483,20 +484,20 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             return;
         }
         final GBPrefs prefs = getPrefs();
-        if (!prefs.getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, false)) {
+        if (!prefs.getBoolean(ConnectionSettingsLocalDataSource.PREF_AUTO_CONNECT_ON_BLUETOOTH, false)) {
             LOG.info("Not reconnecting after restart, auto-connect is disabled");
             return;
         }
         // Avoid crash -> restart loops
         final long now = System.currentTimeMillis();
-        final long lastReconnect = prefs.getLong(GBPrefs.LAST_RESTART_RECONNECT_TS, 0);
+        final long lastReconnect = prefs.getLong(ConnectionSettingsLocalDataSource.PREF_LAST_RESTART_RECONNECT, 0);
         if (lastReconnect <= now && now - lastReconnect < RESTART_RECONNECT_MIN_INTERVAL_MS) {
             LOG.warn("Not reconnecting after restart, the last restart reconnect was at {}", new Date(lastReconnect));
             return;
         }
-        prefs.getPreferences().edit().putLong(GBPrefs.LAST_RESTART_RECONNECT_TS, now).apply();
+        prefs.getPreferences().edit().putLong(ConnectionSettingsLocalDataSource.PREF_LAST_RESTART_RECONNECT, now).apply();
 
-        final Set<String> lastDeviceAddresses = prefs.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, Collections.emptySet());
+        final Set<String> lastDeviceAddresses = prefs.getStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, Collections.emptySet());
         for (final GBDevice device : GBApplication.app().getDeviceManager().getDevices()) {
             if (!lastDeviceAddresses.contains(device.getAddress())) {
                 continue;
@@ -553,8 +554,8 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             List<GBDevice> gbAllDevs = GBApplication.app().getDeviceManager().getDevices();
 
             if (gbAllDevs != null && !gbAllDevs.isEmpty()) {
-                if (prefs.getBoolean(GBPrefs.RECONNECT_ONLY_TO_CONNECTED, true)) {
-                    Set<String> lastDeviceAddresses = prefs.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, Collections.emptySet());
+                if (prefs.getBoolean(ConnectionSettingsLocalDataSource.PREF_RECONNECT_ONLY_TO_CONNECTED, true)) {
+                    Set<String> lastDeviceAddresses = prefs.getStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, Collections.emptySet());
 
                     if (lastDeviceAddresses != null && !lastDeviceAddresses.isEmpty()) {
                         for (final GBDevice gbDev : gbAllDevs) {
@@ -601,14 +602,14 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     continue;
                 }
 
-                final Set<String> lastDeviceAddresses = new HashSet<>(prefs.getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, Collections.emptySet()));
+                final Set<String> lastDeviceAddresses = new HashSet<>(prefs.getStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, Collections.emptySet()));
 
                 if (!lastDeviceAddresses.contains(deviceAddress)) {
                     lastDeviceAddresses.add(deviceAddress);
-                    prefs.getPreferences().edit().putStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, lastDeviceAddresses).apply();
+                    prefs.getPreferences().edit().putStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, lastDeviceAddresses).apply();
                 }
             } else {
-                autoReconnect = GBPrefs.AUTO_RECONNECT_DEFAULT;
+                autoReconnect = ConnectionSettingsLocalDataSource.DEFAULT_AUTO_RECONNECT;
             }
 
             if (!fromExtra && !autoReconnect) {
@@ -1091,7 +1092,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         if (key == null) return;
 
         switch (key) {
-            case GBPrefs.DEVICE_AUTO_RECONNECT -> {
+            case ConnectionSettingsLocalDataSource.PREF_DEVICE_AUTO_RECONNECT -> {
                 for (DeviceStruct deviceStruct : deviceStructs) {
                     boolean autoReconnect = getPrefs().getAutoReconnect(deviceStruct.getDevice());
                     deviceStruct.getDeviceSupport().setAutoReconnect(autoReconnect);

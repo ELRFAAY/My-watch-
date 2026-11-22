@@ -25,13 +25,13 @@ import java.util.regex.Pattern;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
 import nodomain.freeyourgadget.gadgetbridge.devices.garmin.GarminCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate;
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.garmin.GarminSupportHrm;
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
 
 public class GarminHrmProPlusCoordinator extends GarminCoordinator {
@@ -126,7 +126,7 @@ public class GarminHrmProPlusCoordinator extends GarminCoordinator {
             SharedPreferences preferences = devicePreferences.getPreferences();
             SharedPreferences.Editor editor = preferences.edit();
             editor.putBoolean(DeviceSettingsPreferenceConst.PREF_CONNECTION_PRIORITY_LOW_POWER, true);
-            editor.putBoolean(GBPrefs.DEVICE_CONNECT_BACK, true);
+            editor.putBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK, true);
             editor.apply();
         }
 

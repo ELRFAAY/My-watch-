@@ -42,6 +42,7 @@ import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.internet.InternetRequestType;
@@ -50,7 +51,6 @@ import nodomain.freeyourgadget.gadgetbridge.model.DeviceType;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.pebble.webview.JSInterface;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.webview.GBChromeClient;
 import nodomain.freeyourgadget.gadgetbridge.webview.GBWebClient;
 import nodomain.freeyourgadget.gadgetbridge.webview.RequestInterceptorInterface;
@@ -90,7 +90,7 @@ public class ExternalPebbleJSActivity extends AbstractGBActivity {
                 }
                 if (currentDevice == null) {
                     //then try to reconnect to one of last connected Pebble devices
-                    Set<String> lastDeviceAddresses = GBApplication.getPrefs().getStringSet(GBPrefs.LAST_DEVICE_ADDRESSES, Collections.emptySet());
+                    Set<String> lastDeviceAddresses = GBApplication.getPrefs().getStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, Collections.emptySet());
                     for (GBDevice device : deviceList) {
                         if (!device.isConnected() && device.getType() == DeviceType.PEBBLE && lastDeviceAddresses.contains(device.getAddress())) {
                             Intent intent = new Intent(this, DeviceCommunicationService.class)

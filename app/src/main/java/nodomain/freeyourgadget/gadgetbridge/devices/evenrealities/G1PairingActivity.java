@@ -31,6 +31,7 @@ import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity;
 import nodomain.freeyourgadget.gadgetbridge.activities.permissions.DevicePermissionsActivity;
 import nodomain.freeyourgadget.gadgetbridge.adapter.DeviceCandidateAdapter;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceCandidate;
@@ -40,7 +41,6 @@ import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.BondingInterface;
 import nodomain.freeyourgadget.gadgetbridge.util.DeviceHelper;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 
 /**
  * This class manages the pairing of both the left and right device for G1 glasses.
@@ -347,7 +347,7 @@ public class G1PairingActivity extends AbstractGBActivity
                                     rightDeviceCandidate.getName())
                          .putString(G1Constants.Side.RIGHT.getAddressKey(),
                                     rightDeviceCandidate.getDevice().getAddress())
-                         .putBoolean(GBPrefs.DEVICE_CONNECT_BACK, true).apply();
+                         .putBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK, true).apply();
 
 
                     // Add the left device info to the right device's pref and then mark it as the
@@ -360,7 +360,7 @@ public class G1PairingActivity extends AbstractGBActivity
                                     leftDeviceCandidate.getName())
                          .putString(G1Constants.Side.LEFT.getAddressKey(),
                                     leftDeviceCandidate.getDevice().getAddress())
-                         .putBoolean(GBPrefs.DEVICE_CONNECT_BACK, true).apply();
+                         .putBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK, true).apply();
 
                     GBDevice leftDevice =
                             DeviceHelper.getInstance().toSupportedDevice(leftDeviceCandidate);

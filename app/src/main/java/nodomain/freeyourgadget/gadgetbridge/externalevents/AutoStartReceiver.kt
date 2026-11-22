@@ -21,8 +21,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource
 import nodomain.freeyourgadget.gadgetbridge.database.PeriodicDbExporter
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import nodomain.freeyourgadget.gadgetbridge.util.backup.PeriodicZipExporter
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -43,7 +43,7 @@ class AutoStartReceiver : BroadcastReceiver() {
 
         LOG.info("Boot or reinstall completed, starting Gadgetbridge")
 
-        if (GBApplication.getPrefs().getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, false)) {
+        if (GBApplication.getPrefs().getBoolean(ConnectionSettingsLocalDataSource.PREF_AUTO_CONNECT_ON_BLUETOOTH, false)) {
             LOG.info("Auto-connect is enabled, attempting to connect")
             GBApplication.deviceService().connect()
         } else {

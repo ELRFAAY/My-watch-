@@ -30,6 +30,7 @@ import java.util.regex.Pattern;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettings;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
 import nodomain.freeyourgadget.gadgetbridge.devices.AbstractBLEDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.ComputedHrvSummarySampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction;
@@ -52,7 +53,6 @@ import nodomain.freeyourgadget.gadgetbridge.model.StressSample;
 import nodomain.freeyourgadget.gadgetbridge.model.TemperatureSample;
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.ultrahuman.UltrahumanDeviceSupport;
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
 
 public class UltrahumanDeviceCoordinator extends AbstractBLEDeviceCoordinator {
@@ -60,8 +60,8 @@ public class UltrahumanDeviceCoordinator extends AbstractBLEDeviceCoordinator {
     protected void applyDefaultPreferences(final DevicePrefs devicePreferences, final SharedPreferences.Editor editor) {
         // a low powered BLE gadget with gadget initiated connections
         editor.putBoolean(DeviceSettingsPreferenceConst.PREF_CONNECTION_PRIORITY_LOW_POWER, true);
-        editor.putBoolean(GBPrefs.DEVICE_CONNECT_BACK, true);
-        editor.putBoolean(GBPrefs.DEVICE_AUTO_RECONNECT, true);
+        editor.putBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK, true);
+        editor.putBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_AUTO_RECONNECT, true);
 
         // the gadget loses it's clock when the battery is low
         editor.putBoolean(DeviceSettingsPreferenceConst.PREF_TIME_SYNC, true);
