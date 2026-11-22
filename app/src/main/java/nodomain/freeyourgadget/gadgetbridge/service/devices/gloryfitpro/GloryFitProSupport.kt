@@ -289,9 +289,13 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
     /** Day summary reply "01 c3 aaaa 00 ... aa 0c <len> <inner sub-TLV>"; steps = inner subfield 0x05. */
     private fun handleDaySummary(value: ByteArray) {
         if (value.size < 5 || value[2] != MODE_GET) return
-        val metrics = parseTlv(value, 5)[FIELD_DAY_METRICS] ?: return
+        val fields = parseTlv(value, 5)
+        val metrics = fields[FIELD_DAY_METRICS] ?: return
         val steps = parseInnerInt(metrics, SUBFIELD_STEPS) ?: return
-        storeDailySteps(steps)
+        // Workout totals come in a separate block (09) with the same sub-fields; the watch's daily
+        // step count is the sum of both (verified: 0c steps + 09 steps = per-minute history).
+        val workoutSteps = fields[FIELD_DAY_WORKOUT]?.let { parseInnerInt(it, SUBFIELD_STEPS) } ?: 0
+        storeDailySteps(steps + workoutSteps)
     }
 
     /** Parse a variable-length big-endian integer [subfield] from an inner "<field><len><value>" TLV blob. */
@@ -877,6 +881,7 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
         const val FIELD_FIRMWARE: Byte = 0x15
         const val FIELD_BATTERY: Byte = 0x16
         const val FIELD_DAY_METRICS: Byte = 0x0c
+        const val FIELD_DAY_WORKOUT: Byte = 0x09
         const val SUBFIELD_STEPS: Int = 0x05
     }
 }
