@@ -33,6 +33,7 @@ import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventMusicContr
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventVersionInfo
 import nodomain.freeyourgadget.gadgetbridge.devices.GloryFitStepsSampleProvider
 import nodomain.freeyourgadget.gadgetbridge.entities.GloryFitStepsSample
+import nodomain.freeyourgadget.gadgetbridge.entities.GloryFitStepsSampleDao
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
 import nodomain.freeyourgadget.gadgetbridge.model.Alarm
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryState
@@ -329,6 +330,28 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
                 val recorded = todays.sumOf { it.totalSteps }
                 val delta = total - recorded
                 LOG.info("Daily steps total={} recorded={} delta={}", total, recorded, delta)
+                if (delta < 0) {
+                    // More steps stored than the watch reports: the watch was reset. The watch is the
+                    // source of truth, so replace today's steps with its own total; the next history
+                    // sync fills in its per-minute records again.
+                    LOG.warn("Watch reports fewer steps than stored ({} < {}), matching the watch", total, recorded)
+                    val dbDevice = DBHelper.findDevice(device, session)
+                    if (dbDevice != null) {
+                        session.database.execSQL(
+                            "DELETE FROM " + GloryFitStepsSampleDao.TABLENAME +
+                                " WHERE " + GloryFitStepsSampleDao.Properties.DeviceId.columnName + " = ?" +
+                                " AND " + GloryFitStepsSampleDao.Properties.Timestamp.columnName + " >= ?",
+                            arrayOf<Any>(dbDevice.id!!, cal.timeInMillis)
+                        )
+                        session.clear()
+                    }
+                    if (total > 0) {
+                        val sample = emptyStepsSample(now)
+                        sample.totalSteps = total
+                        provider.persistSamples(listOf(emptyStepsSample(cal.timeInMillis), sample), context)
+                    }
+                    return
+                }
                 if (total > 0 && todays.none { it.timestamp == cal.timeInMillis }) {
                     // ActivityAnalysis only counts steps of samples that span time, so a lone
                     // sample per day is dropped from the daily total. Anchor the day at midnight.

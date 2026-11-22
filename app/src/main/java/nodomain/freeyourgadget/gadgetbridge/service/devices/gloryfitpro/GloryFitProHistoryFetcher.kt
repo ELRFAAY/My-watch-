@@ -257,18 +257,20 @@ class GloryFitProHistoryFetcher(private val support: GloryFitProSupport) {
             val session = handler.daoSession
             val stepsProvider = GloryFitStepsSampleProvider(support.device, session)
             if (clearedDays.add(dayStart)) {
-                // Replace whatever was stored for this day (including the live daily-total delta)
-                // with the per-minute history, so steps are never counted twice.
+                // Drop only the live daily-total deltas of this day (stored at arbitrary times, never on a
+                // whole minute) so steps are not counted twice. Per-minute samples are kept: the watch may
+                // hold only part of the day (e.g. after it was reset), and its minutes simply replace or
+                // add to the stored ones.
                 val dbDevice = DBHelper.findDevice(support.device, session)
                 if (dbDevice != null) {
-                    val deleted = session.gloryFitStepsSampleDao.queryBuilder()
-                        .where(
-                            GloryFitStepsSampleDao.Properties.DeviceId.eq(dbDevice.id),
-                            GloryFitStepsSampleDao.Properties.Timestamp.ge(dayStart * 1000L),
-                            GloryFitStepsSampleDao.Properties.Timestamp.lt((dayStart + 86400L) * 1000L)
-                        )
-                        .buildDelete()
-                    deleted.executeDeleteWithoutDetachingEntities()
+                    session.database.execSQL(
+                        "DELETE FROM " + GloryFitStepsSampleDao.TABLENAME +
+                            " WHERE " + GloryFitStepsSampleDao.Properties.DeviceId.columnName + " = ?" +
+                            " AND " + GloryFitStepsSampleDao.Properties.Timestamp.columnName + " >= ?" +
+                            " AND " + GloryFitStepsSampleDao.Properties.Timestamp.columnName + " < ?" +
+                            " AND " + GloryFitStepsSampleDao.Properties.Timestamp.columnName + " % 60000 != 0",
+                        arrayOf<Any>(dbDevice.id!!, dayStart * 1000L, (dayStart + 86400L) * 1000L)
+                    )
                     session.clear()
                 }
             }
