@@ -8,6 +8,10 @@ import nodomain.freeyourgadget.gadgetbridge.activities.debug.data.DatabaseDebugR
 import nodomain.freeyourgadget.gadgetbridge.activities.debug.data.DatabaseDebugRepositoryImpl
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsRepository
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.DefaultConnectionSettingsRepository
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.InMemoryReconnectBackoffRepository
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.InMemorySightingRepository
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ReconnectBackoffRepository
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.SightingRepository
 import nodomain.freeyourgadget.gadgetbridge.bluetooth.data.BluetoothAdapterRepository
 import nodomain.freeyourgadget.gadgetbridge.bluetooth.data.DefaultBluetoothAdapterRepository
 import nodomain.freeyourgadget.gadgetbridge.util.ui.data.ThemeRepository
@@ -29,4 +33,10 @@ abstract class RepositoryModule {
 
     @Binds
     abstract fun bindConnectionSettingsRepository(impl: DefaultConnectionSettingsRepository): ConnectionSettingsRepository
+
+    @Binds
+    abstract fun bindSightingRepository(impl: InMemorySightingRepository): SightingRepository
+
+    @Binds
+    abstract fun bindReconnectBackoffRepository(impl: InMemoryReconnectBackoffRepository): ReconnectBackoffRepository
 }
