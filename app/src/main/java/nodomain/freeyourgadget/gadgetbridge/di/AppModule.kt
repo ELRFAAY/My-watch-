@@ -14,6 +14,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDeviceService
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceService
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
+import java.time.Clock
 import javax.inject.Singleton
 
 /**
@@ -58,4 +59,11 @@ object AppModule {
     @Singleton
     fun provideDeviceService(@ApplicationContext context: Context): DeviceService =
         GBDeviceService(context)
+
+    /**
+     * The wall clock, in UTC. Stored timestamps are epoch milliseconds, so readers compare them with
+     * [Clock.millis].
+     */
+    @Provides
+    fun provideClock(): Clock = Clock.systemUTC()
 }
