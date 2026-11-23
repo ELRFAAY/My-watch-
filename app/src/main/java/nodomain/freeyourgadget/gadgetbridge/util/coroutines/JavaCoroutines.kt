@@ -28,11 +28,4 @@ object JavaCoroutines {
         call: @JvmSuppressWildcards (Continuation<T>) -> Any?,
         then: Consumer<T>,
     ): Job = scope.launch { then.accept(suspendCoroutineUninterceptedOrReturn { call(it) }) }
-
-    /**
-     * Runs [call], which has no result, in [scope].
-     */
-    @JvmStatic
-    fun launch(scope: CoroutineScope, call: @JvmSuppressWildcards (Continuation<Unit>) -> Any?): Job =
-        launch(scope, call) { }
 }

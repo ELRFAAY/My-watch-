@@ -86,10 +86,13 @@ import nodomain.freeyourgadget.gadgetbridge.autoconnect.AutoConnectIntervalRecei
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.BluetoothConnectReceiver;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsRepository;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.EvaluateSightingUseCase;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.ExpireSightingUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToConnectUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToReconnectAfterRestartUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToScanOnServiceStartUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.ScanOnServiceStart;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.SightingDecision;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.CatimaManager;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.di.ApplicationScope;
@@ -98,7 +101,6 @@ import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLEScanService;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
-import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
 import nodomain.freeyourgadget.gadgetbridge.util.coroutines.JavaCoroutines;
 import nodomain.freeyourgadget.gadgetbridge.util.permissions.GBPermission;
 
@@ -170,6 +172,12 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     @Inject
     GetDevicesToScanOnServiceStartUseCase getDevicesToScanOnServiceStart;
 
+    @Inject
+    EvaluateSightingUseCase evaluateSighting;
+
+    @Inject
+    ExpireSightingUseCase expireSighting;
+
     private DeviceSupportFactory mFactory;
     private final ArrayList<DeviceStruct> deviceStructs = new ArrayList<>(1);
     private final HashMap<String, ArrayList<Intent>> cachedNotifications = new HashMap<>();
@@ -177,8 +185,6 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     private BluetoothConnectReceiver mBlueToothConnectReceiver = null;
     private AutoConnectIntervalReceiver mAutoConnectIntervalReceiver = null;
-
-    private final HashMap<String, Long> deviceLastScannedTimestamps = new HashMap<>();
 
     private final int NOTIFICATIONS_CACHE_MAX = 10;  // maximum amount of notifications to cache per device while disconnected
 
@@ -323,58 +329,28 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                     onPermissionsGranted(permissions);
                 }
             } else if (BLEScanService.EVENT_DEVICE_FOUND.equals(action)) {
-                String deviceAddress = intent.getStringExtra(BLEScanService.EXTRA_DEVICE_ADDRESS);
-
-                GBDevice target = GBApplication
-                        .app()
-                        .getDeviceManager()
-                        .getDeviceByAddress(deviceAddress);
-
-                if (target == null) {
-                    LOG.error("onReceive: device not found");
-                    return;
-                }
-
-                if (!target.getDeviceCoordinator().isConnectable()) {
-                    int actualRSSI = intent.getIntExtra(BLEScanService.EXTRA_RSSI, 0);
-                    Prefs prefs = new Prefs(
-                            GBApplication.getDeviceSpecificSharedPrefs(target.getAddress())
-                    );
-                    long timeoutSeconds = prefs.getLong(ConnectionSettingsLocalDataSource.PREF_DEVICE_SCANNABLE_DEBOUNCE, 60);
-                    long minimumUnseenSeconds = prefs.getLong(ConnectionSettingsLocalDataSource.PREF_DEVICE_SCANNABLE_UNSEEN, 0);
-                    int thresholdRSSI = prefs.getInt(ConnectionSettingsLocalDataSource.PREF_DEVICE_SCANNABLE_RSSI, -100);
-
-                    if (actualRSSI < thresholdRSSI) {
-                        LOG.debug("ignoring {} since RSSI is too low ({} < {})", deviceAddress, actualRSSI, thresholdRSSI);
-                        return;
-                    }
-
-                    Long lastSeenTimestamp = deviceLastScannedTimestamps.get(deviceAddress);
-                    deviceLastScannedTimestamps.put(deviceAddress, System.currentTimeMillis());
-
-                    if (lastSeenTimestamp != null) {
-                        long secondsSince = (System.currentTimeMillis() - lastSeenTimestamp) / 1000;
-                        if (secondsSince < minimumUnseenSeconds) {
-                            LOG.debug("ignoring {}, since only {} seconds passed (< {})", deviceAddress, secondsSince, minimumUnseenSeconds);
-                            return;
-                        }
-                    }
-
-                    target.setUpdateState(GBDevice.State.SCANNED, DeviceCommunicationService.this);
-                    new Handler().postDelayed(() -> {
-                        if (target.getState() != GBDevice.State.SCANNED) {
-                            return;
-                        }
-                        deviceLastScannedTimestamps.put(target.getAddress(), System.currentTimeMillis());
-                        target.setUpdateState(GBDevice.State.WAITING_FOR_SCAN, DeviceCommunicationService.this);
-                    }, timeoutSeconds * 1000);
-                    return;
-                }
-
-                connectToDevice(target, false);
+                final String deviceAddress = intent.getStringExtra(BLEScanService.EXTRA_DEVICE_ADDRESS);
+                final int actualRSSI = intent.getIntExtra(BLEScanService.EXTRA_RSSI, 0);
+                JavaCoroutines.launch(applicationScope, c -> evaluateSighting.invoke(deviceAddress, actualRSSI, c), DeviceCommunicationService.this::onSighting);
             }
         }
     };
+
+    private void onSighting(final SightingDecision decision) {
+        if (decision instanceof SightingDecision.Connect connect) {
+            connectToDevice(connect.getDevice(), false);
+        } else if (decision instanceof SightingDecision.MarkAsSeen markAsSeen) {
+            final GBDevice target = markAsSeen.getDevice();
+            target.setUpdateState(GBDevice.State.SCANNED, this);
+            new Handler().postDelayed(() -> {
+                if (target.getState() != GBDevice.State.SCANNED) {
+                    return;
+                }
+                JavaCoroutines.<Unit>launch(applicationScope, c -> expireSighting.invoke(target.getAddress(), c),
+                        unit -> target.setUpdateState(GBDevice.State.WAITING_FOR_SCAN, this));
+            }, markAsSeen.getForMillis());
+        }
+    }
 
     private void onPermissionsGranted(final List<String> permissions) {
         LOG.info("Permissions granted: {}", permissions);

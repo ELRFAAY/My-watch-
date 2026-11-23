@@ -91,17 +91,4 @@ class JavaCoroutinesTest {
 
         assertEquals(listOf("rest of outer follow-up", "inner call", "inner follow-up"), seen)
     }
-
-    @Test
-    fun aCallWithoutAResultIsDone() {
-        var called = false
-
-        val job = JavaCoroutines.launch(scope) { _: Continuation<Unit> ->
-            called = true
-            Unit
-        }
-
-        assertTrue(job.isCompleted)
-        assertTrue(called)
-    }
 }
