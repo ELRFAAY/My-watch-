@@ -20,14 +20,28 @@ package nodomain.freeyourgadget.gadgetbridge.externalevents
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
-import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsRepository
 import nodomain.freeyourgadget.gadgetbridge.database.PeriodicDbExporter
+import nodomain.freeyourgadget.gadgetbridge.di.ApplicationScope
 import nodomain.freeyourgadget.gadgetbridge.util.backup.PeriodicZipExporter
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class AutoStartReceiver : BroadcastReceiver() {
+    @Inject
+    lateinit var connectionSettings: ConnectionSettingsRepository
+
+    @Inject
+    @ApplicationScope
+    lateinit var applicationScope: CoroutineScope
+
     override fun onReceive(context: Context, intent: Intent) {
         if (Intent.ACTION_BOOT_COMPLETED != intent.action && Intent.ACTION_MY_PACKAGE_REPLACED != intent.action) {
             LOG.warn("Ignoring unexpected action {}", intent.action)
@@ -36,25 +50,28 @@ class AutoStartReceiver : BroadcastReceiver() {
 
         LOG.info("Received {}", intent.action)
 
-        if (!GBApplication.getPrefs().autoStart) {
-            LOG.info("Not starting, auto-start is disabled")
-            return
+        applicationScope.launch {
+            val settings = connectionSettings.settings.first()
+            if (!settings.autoStartOnBoot) {
+                LOG.info("Not starting, auto-start is disabled")
+                return@launch
+            }
+
+            LOG.info("Boot or reinstall completed, starting Gadgetbridge")
+
+            if (settings.autoConnectOnBluetooth) {
+                LOG.info("Auto-connect is enabled, attempting to connect")
+                GBApplication.deviceService().connect()
+            } else {
+                LOG.info("Not connecting, auto-connect is disabled")
+            }
+
+            LOG.debug("Enabling periodic db exporter")
+            PeriodicDbExporter.scheduleNextExecution(context)
+
+            LOG.debug("Enabling periodic zip exporter")
+            PeriodicZipExporter.scheduleNextExecution(context)
         }
-
-        LOG.info("Boot or reinstall completed, starting Gadgetbridge")
-
-        if (GBApplication.getPrefs().getBoolean(ConnectionSettingsLocalDataSource.PREF_AUTO_CONNECT_ON_BLUETOOTH, false)) {
-            LOG.info("Auto-connect is enabled, attempting to connect")
-            GBApplication.deviceService().connect()
-        } else {
-            LOG.info("Not connecting, auto-connect is disabled")
-        }
-
-        LOG.debug("Enabling periodic db exporter")
-        PeriodicDbExporter.scheduleNextExecution(context)
-
-        LOG.debug("Enabling periodic zip exporter")
-        PeriodicZipExporter.scheduleNextExecution(context)
     }
 
     companion object {
