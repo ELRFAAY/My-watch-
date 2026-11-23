@@ -134,4 +134,13 @@ public class AsteroidOSConstants {
      * Notification feedback characteristic
      */
     public static final UUID NOTIFICATION_FEEDBACK_CHAR = UUID.fromString("00009002-0000-0000-0000-00A57E401D05");
+
+    /**
+     * Find phone service (High Hex range to avoid future upstream collision)
+     */
+    public static final UUID FINDPHONE_SERVICE_UUID     = UUID.fromString("0000F071-0000-0000-0000-00A57E401D05");
+    /**
+     * Find phone ring characteristic. One byte: 1 starts ringing the phone, 0 stops.
+     */
+    public static final UUID FINDPHONE_RING_CHAR        = UUID.fromString("0000F001-0000-0000-0000-00A57E401D05");
 }
