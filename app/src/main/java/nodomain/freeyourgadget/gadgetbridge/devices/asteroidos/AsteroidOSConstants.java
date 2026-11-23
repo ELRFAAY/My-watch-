@@ -136,7 +136,7 @@ public class AsteroidOSConstants {
     public static final UUID NOTIFICATION_FEEDBACK_CHAR = UUID.fromString("00009002-0000-0000-0000-00A57E401D05");
 
     /**
-     * Find phone service (High Hex range to avoid future upstream collision)
+     * Find phone service
      */
     public static final UUID FINDPHONE_SERVICE_UUID     = UUID.fromString("0000F071-0000-0000-0000-00A57E401D05");
     /**
