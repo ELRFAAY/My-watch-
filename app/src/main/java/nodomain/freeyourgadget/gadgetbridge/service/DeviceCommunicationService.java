@@ -451,10 +451,8 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         registerInternalReceivers();
         registerExternalReceivers();
 
-        if (hasPrefs()) {
-            getPrefs().getPreferences().registerOnSharedPreferenceChangeListener(this);
-            allowBluetoothIntentApi = getPrefs().getBoolean(GBPrefs.PREF_ALLOW_INTENT_API, false);
-        }
+        getPrefs().getPreferences().registerOnSharedPreferenceChangeListener(this);
+        allowBluetoothIntentApi = getPrefs().getBoolean(GBPrefs.PREF_ALLOW_INTENT_API, false);
 
         startForeground();
         updateReceiversState();
@@ -493,10 +491,6 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     }
 
     private void reconnectAfterRestart() {
-        if (!hasPrefs()) {
-            LOG.warn("Not reconnecting after restart, no prefs");
-            return;
-        }
         JavaCoroutines.<List<? extends GBDevice>>launch(applicationScope, c -> getDevicesToReconnectAfterRestart.invoke(
                 previousProcessFailed,
                 device -> getDeviceStructOrNull(device) != null,
@@ -548,12 +542,11 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         }
 
         for (final GBDevice gbDevice : gbDevs) {
-            JavaCoroutines.<Boolean>launch(applicationScope, c -> FlowKt.first(connectionSettings.getAutoReconnect(gbDevice.getAddress()), c), storedAutoReconnect -> connectToDevice(gbDevice, storedAutoReconnect, fromExtra, firstTime));
+            JavaCoroutines.<Boolean>launch(applicationScope, c -> FlowKt.first(connectionSettings.getAutoReconnect(gbDevice.getAddress()), c), autoReconnect -> connectToDevice(gbDevice, autoReconnect, fromExtra, firstTime));
         }
     }
 
-    private void connectToDevice(final GBDevice gbDevice, final boolean storedAutoReconnect, final boolean fromExtra, final boolean firstTime) {
-        final GBPrefs prefs = getPrefs();
+    private void connectToDevice(final GBDevice gbDevice, final boolean autoReconnect, final boolean fromExtra, final boolean firstTime) {
         final String deviceAddress = gbDevice.getAddress();
 
         LOG.debug("Will attempt to connect to {}", gbDevice);
@@ -570,21 +563,12 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             return;
         }
 
-        if (prefs != null && prefs.getPreferences() != null) {
-            JavaCoroutines.<Unit>launch(applicationScope, c -> connectionSettings.addLastDeviceAddress(deviceAddress, c),
-                    unit -> connectDeviceSupport(gbDevice, storedAutoReconnect, fromExtra, firstTime, automaticReconnect));
-        } else {
-            connectDeviceSupport(gbDevice, ConnectionSettingsLocalDataSource.DEFAULT_AUTO_RECONNECT, fromExtra, firstTime, automaticReconnect);
-        }
+        JavaCoroutines.<Unit>launch(applicationScope, c -> connectionSettings.addLastDeviceAddress(deviceAddress, c),
+                unit -> connectDeviceSupport(gbDevice, autoReconnect, firstTime, automaticReconnect));
     }
 
-    private void connectDeviceSupport(final GBDevice gbDevice, final boolean autoReconnect, final boolean fromExtra, final boolean firstTime, final boolean automaticReconnect) {
+    private void connectDeviceSupport(final GBDevice gbDevice, final boolean autoReconnect, final boolean firstTime, final boolean automaticReconnect) {
         final String deviceAddress = gbDevice.getAddress();
-        if (!fromExtra && !autoReconnect) {
-            LOG.debug("connectToDevice - {} neither from extra nor auto reconnect (2)",
-                    deviceAddress);
-            return;
-        }
 
         final DeviceCoordinator.ConnectionType connectionType = gbDevice.getDeviceCoordinator().getConnectionType();
         if ((connectionType.usesBluetoothLE() || connectionType.usesBluetoothClassic()) && !GBPermission.BLUETOOTH.isGranted(this)) {
@@ -1039,9 +1023,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     @Override
     public void onDestroy() {
-        if (hasPrefs()) {
-            getPrefs().getPreferences().unregisterOnSharedPreferenceChangeListener(this);
-        }
+        getPrefs().getPreferences().unregisterOnSharedPreferenceChangeListener(this);
 
         LOG.debug("DeviceCommunicationService is being destroyed");
         super.onDestroy();
@@ -1092,10 +1074,6 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         }
 
         deviceReceiversManager.onSharedPreferenceChanged(sharedPreferences, key);
-    }
-
-    protected boolean hasPrefs() {
-        return getPrefs().getPreferences() != null;
     }
 
     public GBPrefs getPrefs() {

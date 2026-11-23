@@ -230,34 +230,8 @@ public class GBPrefs extends Prefs {
         return connectionSettings().getAutoReconnect(device.getAddress());
     }
 
-    /**
-     * Whether devices are reconnected by scanning for them.
-     * <p>
-     * A class Hilt builds, or an Android component Hilt injects, injects {@link ConnectionSettingsRepository} and
-     * reads {@code settings} instead.
-     *
-     * @deprecated Use Hilt DI to inject ConnectionSettingsRepository instead.
-     */
-    @Deprecated
-    public boolean getAutoReconnectByScan() {
-        return connectionSettings().getReconnectByScan();
-    }
-
     public boolean getSortByLastConnectedTs() {
         return getBoolean(SORT_BY_LAST_CONNECTED_TS_KEY, false);
-    }
-
-    /**
-     * Whether Gadgetbridge starts when the phone boots.
-     * <p>
-     * A class Hilt builds, or an Android component Hilt injects, injects {@link ConnectionSettingsRepository} and
-     * reads {@code settings} instead.
-     *
-     * @deprecated Use Hilt DI to inject ConnectionSettingsRepository instead.
-     */
-    @Deprecated
-    public boolean getAutoStart() {
-        return connectionSettings().getAutoStartOnBoot();
     }
 
     private ConnectionSettingsLocalDataSource connectionSettings() {
