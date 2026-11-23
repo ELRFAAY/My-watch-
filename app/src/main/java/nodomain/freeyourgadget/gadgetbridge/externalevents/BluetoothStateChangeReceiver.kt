@@ -23,17 +23,31 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
-import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsRepository
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager
+import nodomain.freeyourgadget.gadgetbridge.di.ApplicationScope
 import nodomain.freeyourgadget.gadgetbridge.model.BatteryState
 import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BleNamesResolver
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import javax.inject.Inject
 
+@AndroidEntryPoint
 class BluetoothStateChangeReceiver : BroadcastReceiver() {
+    @Inject
+    lateinit var connectionSettings: ConnectionSettingsRepository
+
+    @Inject
+    @ApplicationScope
+    lateinit var applicationScope: CoroutineScope
+
     override fun onReceive(context: Context, intent: Intent) {
         val action = intent.action
 
@@ -50,18 +64,20 @@ class BluetoothStateChangeReceiver : BroadcastReceiver() {
                 val refreshIntent = Intent(DeviceManager.ACTION_REFRESH_DEVICELIST)
                 LocalBroadcastManager.getInstance(context).sendBroadcast(refreshIntent)
 
-                val prefs = GBApplication.getPrefs()
-                if (!DeviceCommunicationService.isRunning(context) && !prefs.autoStart) {
-                    // Prevent starting the service if it isn't yet running
-                    LOG.debug("DeviceCommunicationService not running, ignoring bluetooth on")
-                    return
-                }
+                applicationScope.launch {
+                    val settings = connectionSettings.settings.first()
+                    if (!DeviceCommunicationService.isRunning(context) && !settings.autoStartOnBoot) {
+                        // Prevent starting the service if it isn't yet running
+                        LOG.debug("DeviceCommunicationService not running, ignoring bluetooth on")
+                        return@launch
+                    }
 
-                if (!prefs.getBoolean(ConnectionSettingsLocalDataSource.PREF_AUTO_CONNECT_ON_BLUETOOTH, false)) {
-                    return
-                }
+                    if (!settings.autoConnectOnBluetooth) {
+                        return@launch
+                    }
 
-                GBApplication.deviceService().connect()
+                    GBApplication.deviceService().connect()
+                }
             } else if (state == BluetoothAdapter.STATE_OFF) {
                 if (!DeviceCommunicationService.isRunning(context)) {
                     // Prevent starting the service if it isn't yet running
