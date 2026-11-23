@@ -21,6 +21,7 @@ import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -134,7 +135,11 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
     private void parseAppList(final byte[] payload) {
         apps.clear();
 
-        final String appListString = StringUtils.untilNullTerminator(payload, 16);
+        String appListString = StringUtils.untilNullTerminator(payload, 16);
+        if (appListString == null && payload.length > 16) {
+            // Some devices (eg. Amazfit Band 7) do not null-terminate the list
+            appListString = new String(payload, 16, payload.length - 16, StandardCharsets.UTF_8);
+        }
         if (appListString == null) {
             LOG.warn("Failed to get app list string from payload");
             return;
@@ -152,7 +157,7 @@ public class ZeppOsAppsService extends AbstractZeppOsService {
                 continue;
             }
 
-            final int appId = Integer.parseInt(appSplit[0], 16);
+            final int appId = (int) Long.parseLong(appSplit[0], 16);
             final String appVersion = appSplit[1];
 
             LOG.debug("Got app: '{}'", appString);
