@@ -449,6 +449,21 @@
                 android:title="@string/pref_title_weather_location"
                 app:iconSpaceReserved="false"
                 app:useSimpleSummaryProvider="true" />
+            <Preference
+                android:key="pref_weather_push_register"
+                android:title="Weather push: register in ntfy"
+                app:iconSpaceReserved="false" />
+
+            <Preference
+                android:key="pref_weather_push_endpoint"
+                android:title="Weather push endpoint (tap to copy)"
+                android:summary="Not registered"
+                app:iconSpaceReserved="false" />
+
+            <Preference
+                android:key="pref_weather_push_unregister"
+                android:title="Weather push: unregister"
+                app:iconSpaceReserved="false" />
         </PreferenceScreen>
 
         <PreferenceScreen

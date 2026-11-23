@@ -1499,6 +1499,16 @@
             </intent-filter>
         </activity>
 
+        <receiver
+            android:name="nodomain.freeyourgadget.gadgetbridge.externalevents.weatherpush.WeatherPushReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.NEW_ENDPOINT"/>
+                <action android:name="org.unifiedpush.android.connector.MESSAGE"/>
+                <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED"/>
+                <action android:name="org.unifiedpush.android.connector.UNREGISTERED"/>
+            </intent-filter>
+        </receiver>
     </application>
 
     <queries>
@@ -1512,5 +1522,7 @@
         <intent>
             <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
         </intent>
+
+        <package android:name="io.heckel.ntfy"/>
     </queries>
 </manifest>

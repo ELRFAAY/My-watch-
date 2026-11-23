@@ -21,6 +21,8 @@ package nodomain.freeyourgadget.gadgetbridge.activities;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -31,6 +33,8 @@ import android.location.LocationListener;
 import android.location.LocationManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.InputType;
 import android.widget.Toast;
 
@@ -78,6 +82,7 @@ import nodomain.freeyourgadget.gadgetbridge.activities.quicksettings.QuickSettin
 import nodomain.freeyourgadget.gadgetbridge.externalevents.TimeChangeReceiver;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.comaps.CoMapsNavigationReceiverFactory;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.opentracks.OpenTracksController;
+import nodomain.freeyourgadget.gadgetbridge.externalevents.weatherpush.WeatherPush;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
@@ -575,6 +580,8 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                 });
             }
 
+            setupWeatherPush();
+
             //fitness app (OpenTracks) package name selection for OpenTracks observer
             final SubtitleListPreference opentracksPref = findPreference("opentracks_packagename");
             if (opentracksPref != null) {
@@ -720,6 +727,56 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
                 return;
             }
             accentColor.setSummary(AccentColors.nameRes(themeRepository.getAccentColor()));
+        }
+
+        private void setupWeatherPush() {
+            final Context ctx = requireContext().getApplicationContext();
+
+            Preference reg = findPreference("pref_weather_push_register");
+            if (reg != null) {
+                reg.setOnPreferenceClickListener(p -> {
+                    WeatherPush.register(ctx);
+                    new Handler(Looper.getMainLooper()).postDelayed(this::refreshWeatherPush, 1500);
+                    return true;
+                });
+            }
+
+            Preference ep = findPreference("pref_weather_push_endpoint");
+            if (ep != null) {
+                ep.setOnPreferenceClickListener(p -> {
+                    refreshWeatherPush();
+                    String url = WeatherPush.endpoint(ctx);
+                    if (url != null) {
+                        ((ClipboardManager) ctx.getSystemService(Context.CLIPBOARD_SERVICE))
+                            .setPrimaryClip(ClipData.newPlainText("endpoint", url));
+                        Toast.makeText(ctx, "Endpoint copied", Toast.LENGTH_SHORT).show();
+                    }
+                    return true;
+                });
+            }
+
+            Preference unreg = findPreference("pref_weather_push_unregister");
+            if (unreg != null) {
+                unreg.setOnPreferenceClickListener(p -> {
+                    WeatherPush.unregister(ctx);
+                    new Handler(Looper.getMainLooper()).postDelayed(this::refreshWeatherPush, 1500);
+                    return true;
+                });
+            }
+
+            refreshWeatherPush();
+        }
+
+        private void refreshWeatherPush() {
+            if (!isAdded()) return;
+            final Context ctx = requireContext().getApplicationContext();
+            Preference reg = findPreference("pref_weather_push_register");
+            if (reg != null) reg.setSummary("Status: " + WeatherPush.status(ctx));
+            Preference ep = findPreference("pref_weather_push_endpoint");
+            if (ep != null) {
+                String url = WeatherPush.endpoint(ctx);
+                ep.setSummary(url != null ? url : "Not registered");
+            }
         }
     }
 }
