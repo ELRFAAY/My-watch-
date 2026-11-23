@@ -23,26 +23,39 @@ import android.companion.DevicePresenceEvent
 import android.os.Build
 import androidx.annotation.DeprecatedSinceApi
 import androidx.annotation.RequiresApi
-import nodomain.freeyourgadget.gadgetbridge.autoconnect.BluetoothConnectReceiver
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.ConnectOnLinkUpUseCase
+import nodomain.freeyourgadget.gadgetbridge.di.ApplicationScope
 import nodomain.freeyourgadget.gadgetbridge.util.CompanionDeviceUtil
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
+import javax.inject.Inject
 
 /**
- * Potentially [reconnects][BluetoothConnectReceiver.observedDevice] observed
+ * Potentially [reconnects][ConnectOnLinkUpUseCase] observed
  * companion devices. Android API documentation:
  * > The system binding CompanionDeviceService elevates the priority of the process that the service
  * > is running in, and thus may prevent the Low-memory killer from killing the process at expense of
  * > other processes with lower priority.
  */
 @RequiresApi(Build.VERSION_CODES.S)
+@AndroidEntryPoint
 class GBCompanionDeviceService : CompanionDeviceService() {
+    @Inject
+    lateinit var connectOnLinkUp: ConnectOnLinkUpUseCase
+
+    @Inject
+    @ApplicationScope
+    lateinit var applicationScope: CoroutineScope
+
     @Suppress("OVERRIDE_DEPRECATION")
     @DeprecatedSinceApi(api = Build.VERSION_CODES.TIRAMISU)
     override fun onDeviceAppeared(address: String) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
             LOG.debug("observed device {} via onDeviceAppeared(old {})", address, Build.VERSION.SDK_INT)
-            BluetoothConnectReceiver.observedDevice(address)
+            observedDevice(address)
         }
     }
 
@@ -61,7 +74,7 @@ class GBCompanionDeviceService : CompanionDeviceService() {
             if (mac != null) {
                 val address = mac.toString()
                 LOG.debug("observed device {} via onDeviceAppeared(new {})", address, Build.VERSION.SDK_INT)
-                BluetoothConnectReceiver.observedDevice(address)
+                observedDevice(address)
             }
         }
     }
@@ -102,7 +115,7 @@ class GBCompanionDeviceService : CompanionDeviceService() {
                         if (mac != null) {
                             val address = mac.toString()
                             LOG.debug("observed device {} via {}", address, type)
-                            BluetoothConnectReceiver.observedDevice(address)
+                            observedDevice(address)
                             return
                         }
                     }
@@ -112,6 +125,10 @@ class GBCompanionDeviceService : CompanionDeviceService() {
 
             else -> LOG.debug("onDevicePresenceEvent {} association:{}", type, event.associationId)
         }
+    }
+
+    private fun observedDevice(address: String) {
+        applicationScope.launch { connectOnLinkUp(address) }
     }
 
     companion object {

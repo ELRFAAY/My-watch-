@@ -86,6 +86,7 @@ import nodomain.freeyourgadget.gadgetbridge.autoconnect.AutoConnectIntervalRecei
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.BluetoothConnectReceiver;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsRepository;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.ConnectOnLinkUpUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.EvaluateSightingUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.ExpireSightingUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToConnectUseCase;
@@ -177,6 +178,9 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     @Inject
     ExpireSightingUseCase expireSighting;
+
+    @Inject
+    ConnectOnLinkUpUseCase connectOnLinkUp;
 
     private DeviceSupportFactory mFactory;
     private final ArrayList<DeviceStruct> deviceStructs = new ArrayList<>(1);
@@ -405,7 +409,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     }
 
     private void registerExternalReceivers() {
-        mBlueToothConnectReceiver = new BluetoothConnectReceiver(this);
+        mBlueToothConnectReceiver = new BluetoothConnectReceiver(connectOnLinkUp, applicationScope);
         ContextCompat.registerReceiver(this, mBlueToothConnectReceiver, new IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED), ContextCompat.RECEIVER_EXPORTED);
 
         mAutoConnectIntervalReceiver = new AutoConnectIntervalReceiver(this);
