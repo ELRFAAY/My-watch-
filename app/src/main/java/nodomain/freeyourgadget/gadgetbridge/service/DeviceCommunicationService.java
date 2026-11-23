@@ -91,7 +91,9 @@ import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.EvaluateSightingU
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.ExpireSightingUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToConnectUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToReconnectAfterRestartUseCase;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToReconnectUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToScanOnServiceStartUseCase;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetReconnectDelayUseCase;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.ScanOnServiceStart;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.SightingDecision;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.CatimaManager;
@@ -99,6 +101,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.di.ApplicationScope;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.CalendarReceiver;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.model.DeviceService;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLEScanService;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
@@ -181,6 +184,15 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     @Inject
     ConnectOnLinkUpUseCase connectOnLinkUp;
+
+    @Inject
+    GetReconnectDelayUseCase getReconnectDelay;
+
+    @Inject
+    GetDevicesToReconnectUseCase getDevicesToReconnect;
+
+    @Inject
+    DeviceService deviceService;
 
     private DeviceSupportFactory mFactory;
     private final ArrayList<DeviceStruct> deviceStructs = new ArrayList<>(1);
@@ -412,7 +424,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         mBlueToothConnectReceiver = new BluetoothConnectReceiver(connectOnLinkUp, applicationScope);
         ContextCompat.registerReceiver(this, mBlueToothConnectReceiver, new IntentFilter(BluetoothDevice.ACTION_ACL_CONNECTED), ContextCompat.RECEIVER_EXPORTED);
 
-        mAutoConnectIntervalReceiver = new AutoConnectIntervalReceiver(this);
+        mAutoConnectIntervalReceiver = new AutoConnectIntervalReceiver(this, getReconnectDelay, getDevicesToReconnect, deviceService, applicationScope);
         ContextCompat.registerReceiver(this, mAutoConnectIntervalReceiver, new IntentFilter("GB_RECONNECT"), ContextCompat.RECEIVER_EXPORTED);
 
         IntentFilter bluetoothCommandFilter = new IntentFilter();
