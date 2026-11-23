@@ -68,9 +68,14 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+
+import javax.inject.Inject;
+
+import dagger.hilt.android.AndroidEntryPoint;
+import kotlin.Unit;
+import kotlinx.coroutines.CoroutineScope;
+import kotlinx.coroutines.flow.FlowKt;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -80,16 +85,24 @@ import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.AutoConnectIntervalReceiver;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.BluetoothConnectReceiver;
 import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsRepository;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToConnectUseCase;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToReconnectAfterRestartUseCase;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.GetDevicesToScanOnServiceStartUseCase;
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.domain.ScanOnServiceStart;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.loyaltycards.CatimaManager;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
+import nodomain.freeyourgadget.gadgetbridge.di.ApplicationScope;
 import nodomain.freeyourgadget.gadgetbridge.externalevents.CalendarReceiver;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.BLEScanService;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
+import nodomain.freeyourgadget.gadgetbridge.util.coroutines.JavaCoroutines;
 import nodomain.freeyourgadget.gadgetbridge.util.permissions.GBPermission;
 
+@AndroidEntryPoint
 public class DeviceCommunicationService extends Service implements SharedPreferences.OnSharedPreferenceChangeListener {
     public static class DeviceStruct {
         private GBDevice device;
@@ -141,6 +154,22 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
 
     private static final Logger LOG = LoggerFactory.getLogger(DeviceCommunicationService.class);
 
+    @Inject
+    @ApplicationScope
+    CoroutineScope applicationScope;
+
+    @Inject
+    ConnectionSettingsRepository connectionSettings;
+
+    @Inject
+    GetDevicesToReconnectAfterRestartUseCase getDevicesToReconnectAfterRestart;
+
+    @Inject
+    GetDevicesToConnectUseCase getDevicesToConnect;
+
+    @Inject
+    GetDevicesToScanOnServiceStartUseCase getDevicesToScanOnServiceStart;
+
     private DeviceSupportFactory mFactory;
     private final ArrayList<DeviceStruct> deviceStructs = new ArrayList<>(1);
     private final HashMap<String, ArrayList<Intent>> cachedNotifications = new HashMap<>();
@@ -157,8 +186,6 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     private boolean allowBluetoothIntentApi = false;
     private boolean reconnectViaScan = ConnectionSettingsLocalDataSource.DEFAULT_RECONNECT_BY_SCAN;
     private boolean previousProcessFailed = false;
-
-    private static final long RESTART_RECONNECT_MIN_INTERVAL_MS = 10 * 60 * 1000L;
 
     private final String API_LEGACY_COMMAND_BLUETOOTH_CONNECT = "nodomain.freeyourgadget.gadgetbridge.BLUETOOTH_CONNECT";
     private final String API_LEGACY_COMMAND_BLUETOOTH_DISCONNECT = "nodomain.freeyourgadget.gadgetbridge.BLUETOOTH_DISCONNECT";
@@ -430,17 +457,11 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         if (hasPrefs()) {
             getPrefs().getPreferences().registerOnSharedPreferenceChangeListener(this);
             allowBluetoothIntentApi = getPrefs().getBoolean(GBPrefs.PREF_ALLOW_INTENT_API, false);
-            reconnectViaScan = getPrefs().getAutoReconnectByScan();
         }
 
         startForeground();
         updateReceiversState();
-        if (reconnectViaScan) {
-            scanAllDevices();
-
-            Intent scanServiceIntent = new Intent(this, BLEScanService.class);
-            startService(scanServiceIntent);
-        }
+        JavaCoroutines.launch(applicationScope, getDevicesToScanOnServiceStart::invoke, this::scanForDevices);
     }
 
     /**
@@ -475,61 +496,33 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     }
 
     private void reconnectAfterRestart() {
-        if (previousProcessFailed) {
-            LOG.warn("Not reconnecting after restart, the previous process crashed");
-            return;
-        }
         if (!hasPrefs()) {
             LOG.warn("Not reconnecting after restart, no prefs");
             return;
         }
-        final GBPrefs prefs = getPrefs();
-        if (!prefs.getBoolean(ConnectionSettingsLocalDataSource.PREF_AUTO_CONNECT_ON_BLUETOOTH, false)) {
-            LOG.info("Not reconnecting after restart, auto-connect is disabled");
-            return;
-        }
-        // Avoid crash -> restart loops
-        final long now = System.currentTimeMillis();
-        final long lastReconnect = prefs.getLong(ConnectionSettingsLocalDataSource.PREF_LAST_RESTART_RECONNECT, 0);
-        if (lastReconnect <= now && now - lastReconnect < RESTART_RECONNECT_MIN_INTERVAL_MS) {
-            LOG.warn("Not reconnecting after restart, the last restart reconnect was at {}", new Date(lastReconnect));
-            return;
-        }
-        prefs.getPreferences().edit().putLong(ConnectionSettingsLocalDataSource.PREF_LAST_RESTART_RECONNECT, now).apply();
-
-        final Set<String> lastDeviceAddresses = prefs.getStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, Collections.emptySet());
-        for (final GBDevice device : GBApplication.app().getDeviceManager().getDevices()) {
-            if (!lastDeviceAddresses.contains(device.getAddress())) {
-                continue;
+        JavaCoroutines.<List<? extends GBDevice>>launch(applicationScope, c -> getDevicesToReconnectAfterRestart.invoke(
+                previousProcessFailed,
+                device -> getDeviceStructOrNull(device) != null,
+                c
+        ), devices -> {
+            for (final GBDevice device : devices) {
+                connectToDevice(device, false);
             }
-            if (!prefs.getAutoReconnect(device)) {
-                LOG.debug("Not reconnecting to {} after restart, auto-reconnect is disabled", device);
-                continue;
-            }
-            if (getDeviceStructOrNull(device) != null) {
-                continue;
-            }
-            LOG.info("Reconnecting to {} after restart", device);
-            connectToDevice(device, false);
-        }
+        });
     }
 
-    private void scanAllDevices() {
-        List<GBDevice> devices = GBApplication.app().getDeviceManager().getDevices();
-        for (GBDevice device : devices) {
-            if (!device.getDeviceCoordinator().getConnectionType().usesBluetoothLE()) {
-                continue;
-            }
-            if (device.getState() != GBDevice.State.NOT_CONNECTED) {
-                continue;
-            }
-            boolean shouldAutoConnect = getPrefs().getAutoReconnect(device);
-            if (!shouldAutoConnect) {
-                continue;
-            }
+    private void scanForDevices(final ScanOnServiceStart scan) {
+        reconnectViaScan = scan.getReconnectByScan();
+        if (!reconnectViaScan) {
+            return;
+        }
+        for (final GBDevice device : scan.getDevices()) {
             createDeviceStruct(device);
             device.setUpdateState(GBDevice.State.WAITING_FOR_SCAN, this);
         }
+
+        Intent scanServiceIntent = new Intent(this, BLEScanService.class);
+        startService(scanServiceIntent);
     }
 
     private DeviceStruct createDeviceStruct(GBDevice target) {
@@ -541,181 +534,158 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     }
 
     private void connectToDevice(@Nullable final GBDevice device, final boolean firstTime) {
-        final List<GBDevice> gbDevs = new ArrayList<>(2);
-        final boolean fromExtra;
-
-        final GBPrefs prefs = getPrefs();
-
         if (device != null) {
-            gbDevs.add(device);
-            fromExtra = true;
-        } else {
-            fromExtra = false;
-            List<GBDevice> gbAllDevs = GBApplication.app().getDeviceManager().getDevices();
-
-            if (gbAllDevs != null && !gbAllDevs.isEmpty()) {
-                if (prefs.getBoolean(ConnectionSettingsLocalDataSource.PREF_RECONNECT_ONLY_TO_CONNECTED, true)) {
-                    Set<String> lastDeviceAddresses = prefs.getStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, Collections.emptySet());
-
-                    if (lastDeviceAddresses != null && !lastDeviceAddresses.isEmpty()) {
-                        for (final GBDevice gbDev : gbAllDevs) {
-                            // TODO volatile address
-                            if (lastDeviceAddresses.contains(gbDev.getAddress())) {
-                                gbDevs.add(gbDev);
-                            }
-                        }
-                    }
-                } else {
-                    gbDevs.addAll(gbAllDevs);
-                }
-            }
+            connectToDevices(Collections.singletonList(device), true, firstTime);
+            return;
         }
+        JavaCoroutines.launch(applicationScope, getDevicesToConnect::invoke, devices -> connectToDevices(devices, false, firstTime));
+    }
 
+    /**
+     * @param fromExtra whether the connect named the devices, rather than leaving them to the auto-connect rules
+     */
+    private void connectToDevices(final List<? extends GBDevice> gbDevs, final boolean fromExtra, final boolean firstTime) {
         if (gbDevs.isEmpty()) {
             LOG.warn("No devices to connect to");
             return;
         }
 
         for (final GBDevice gbDevice : gbDevs) {
-            final String deviceAddress = gbDevice.getAddress();
+            JavaCoroutines.<Boolean>launch(applicationScope, c -> FlowKt.first(connectionSettings.getAutoReconnect(gbDevice.getAddress()), c), storedAutoReconnect -> connectToDevice(gbDevice, storedAutoReconnect, fromExtra, firstTime));
+        }
+    }
 
-            LOG.debug("Will attempt to connect to {}", gbDevice);
-            final GBDevice.State stateBeforeConnect = gbDevice.getState();
-            final boolean automaticReconnect = stateBeforeConnect == GBDevice.State.WAITING_FOR_RECONNECT ||
-                    stateBeforeConnect == GBDevice.State.WAITING_FOR_SCAN;
+    private void connectToDevice(final GBDevice gbDevice, final boolean storedAutoReconnect, final boolean fromExtra, final boolean firstTime) {
+        final GBPrefs prefs = getPrefs();
+        final String deviceAddress = gbDevice.getAddress();
 
-            if (!gbDevice.getDeviceCoordinator().isConnectable()) {
-                // we cannot connect to beacons, skip this device
-                LOG.debug("connectToDevice - {} isn't connectable", deviceAddress);
-                if (fromExtra) {
-                    GB.toast("Cannot connect to Scannable Device", Toast.LENGTH_SHORT, GB.INFO);
+        LOG.debug("Will attempt to connect to {}", gbDevice);
+        final GBDevice.State stateBeforeConnect = gbDevice.getState();
+        final boolean automaticReconnect = stateBeforeConnect == GBDevice.State.WAITING_FOR_RECONNECT ||
+                stateBeforeConnect == GBDevice.State.WAITING_FOR_SCAN;
+
+        if (!gbDevice.getDeviceCoordinator().isConnectable()) {
+            // we cannot connect to beacons, skip this device
+            LOG.debug("connectToDevice - {} isn't connectable", deviceAddress);
+            if (fromExtra) {
+                GB.toast("Cannot connect to Scannable Device", Toast.LENGTH_SHORT, GB.INFO);
+            }
+            return;
+        }
+
+        if (prefs != null && prefs.getPreferences() != null) {
+            JavaCoroutines.<Unit>launch(applicationScope, c -> connectionSettings.addLastDeviceAddress(deviceAddress, c),
+                    unit -> connectDeviceSupport(gbDevice, storedAutoReconnect, fromExtra, firstTime, automaticReconnect));
+        } else {
+            connectDeviceSupport(gbDevice, ConnectionSettingsLocalDataSource.DEFAULT_AUTO_RECONNECT, fromExtra, firstTime, automaticReconnect);
+        }
+    }
+
+    private void connectDeviceSupport(final GBDevice gbDevice, final boolean autoReconnect, final boolean fromExtra, final boolean firstTime, final boolean automaticReconnect) {
+        final String deviceAddress = gbDevice.getAddress();
+        if (!fromExtra && !autoReconnect) {
+            LOG.debug("connectToDevice - {} neither from extra nor auto reconnect (2)",
+                    deviceAddress);
+            return;
+        }
+
+        final DeviceCoordinator.ConnectionType connectionType = gbDevice.getDeviceCoordinator().getConnectionType();
+        if ((connectionType.usesBluetoothLE() || connectionType.usesBluetoothClassic()) && !GBPermission.BLUETOOTH.isGranted(this)) {
+            LOG.warn("connectToDevice - {} skipped, Bluetooth permission not granted", deviceAddress);
+            return;
+        }
+
+        DeviceStruct registeredStruct = getDeviceStructOrNull(gbDevice);
+        if (registeredStruct == null) {
+            LOG.debug("connectToDevice - {} create new device struct", deviceAddress);
+            registeredStruct = createDeviceStruct(gbDevice);
+        }
+
+        try {
+            DeviceSupport deviceSupport = registeredStruct.getDeviceSupport();
+
+            if (deviceSupport != null) {
+                if (deviceSupport.isConnected()) {
+                    LOG.debug("connectToDevice - {} device support is already connected",
+                            deviceAddress);
+                    return;
                 }
-                continue;
+
+                if (deviceSupport.isConnecting()) {
+                    LOG.debug("connectToDevice - {} device support is already isConnecting",
+                            deviceAddress);
+                    return;
+                }
             }
 
-            final boolean autoReconnect;
-            if (prefs != null && prefs.getPreferences() != null) {
-                autoReconnect = prefs.getAutoReconnect(gbDevice);
-                if (!fromExtra && !autoReconnect) {
-                    LOG.debug("connectToDevice - {} neither from extra nor auto reconnect (1)",
-                            deviceAddress);
-                    continue;
+            if (deviceSupport != null && !deviceSupport.canReconnect()) {
+                try {
+                    LOG.debug("connectToDevice - {} dispose device support", deviceAddress);
+                    if (BuildConfig.DEBUG) {
+                        stressTestDispose(deviceSupport);
+                    } else {
+                        deviceSupport.dispose();
+                    }
+                } catch (final Exception e) {
+                    LOG.error("connectToDevice - {} failed to dispose device support",
+                            deviceAddress, e);
                 }
+                deviceSupport = null;
+            }
 
-                final Set<String> lastDeviceAddresses = new HashSet<>(prefs.getStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, Collections.emptySet()));
+            final boolean createSupport = (deviceSupport == null);
+            if (createSupport) {
+                LOG.debug("connectToDevice - create new device support for {} ({})", deviceAddress, gbDevice.getType());
+                deviceSupport = mFactory.createDeviceSupport(gbDevice);
+                LOG.debug("connectToDevice - created {} for {}", deviceSupport != null ? deviceSupport.getClass().getSimpleName() : "(null)", deviceAddress);
+                // The struct might still contain the device from the previous support, which stays NOT_CONNECTED
+                registeredStruct.setDevice(gbDevice);
+                registeredStruct.setDeviceSupport(deviceSupport);
+            }
 
-                if (!lastDeviceAddresses.contains(deviceAddress)) {
-                    lastDeviceAddresses.add(deviceAddress);
-                    prefs.getPreferences().edit().putStringSet(ConnectionSettingsLocalDataSource.PREF_LAST_DEVICE_ADDRESSES, lastDeviceAddresses).apply();
+            if (deviceSupport != null) {
+                try {
+                    final boolean connected;
+                    if (firstTime) {
+                        connected = deviceSupport.connectFirstTime();
+                    } else {
+                        deviceSupport.setAutoReconnect(autoReconnect);
+                        deviceSupport.setScanReconnect(reconnectViaScan);
+                        if (BuildConfig.DEBUG) {
+                            connected = stressTestConnect(deviceSupport);
+                        } else {
+                            connected = deviceSupport.connect();
+                        }
+                    }
+                    LOG.debug("connectToDevice - {} connected:{} firstTime:{}", deviceAddress,
+                            connected, firstTime);
+                } catch (Exception e) {
+                    try {
+                        deviceSupport.dispose();
+                    } catch (Exception ignored) {
+                    }
+                    registeredStruct.setDeviceSupport(null);
+                    throw e;
                 }
             } else {
-                autoReconnect = ConnectionSettingsLocalDataSource.DEFAULT_AUTO_RECONNECT;
-            }
-
-            if (!fromExtra && !autoReconnect) {
-                LOG.debug("connectToDevice - {} neither from extra nor auto reconnect (2)",
-                        deviceAddress);
-                continue;
-            }
-
-            final DeviceCoordinator.ConnectionType connectionType = gbDevice.getDeviceCoordinator().getConnectionType();
-            if ((connectionType.usesBluetoothLE() || connectionType.usesBluetoothClassic()) && !GBPermission.BLUETOOTH.isGranted(this)) {
-                LOG.warn("connectToDevice - {} skipped, Bluetooth permission not granted", deviceAddress);
-                continue;
-            }
-
-            DeviceStruct registeredStruct = getDeviceStructOrNull(gbDevice);
-            if (registeredStruct == null) {
-                LOG.debug("connectToDevice - {} create new device struct", deviceAddress);
-                registeredStruct = createDeviceStruct(gbDevice);
-            }
-
-            try {
-                DeviceSupport deviceSupport = registeredStruct.getDeviceSupport();
-
-                if (deviceSupport != null) {
-                    if (deviceSupport.isConnected()) {
-                        LOG.debug("connectToDevice - {} device support is already connected",
-                                deviceAddress);
-                        continue;
-                    }
-
-                    if (deviceSupport.isConnecting()) {
-                        LOG.debug("connectToDevice - {} device support is already isConnecting",
-                                deviceAddress);
-                        continue;
-                    }
-                }
-
-                if (deviceSupport != null && !deviceSupport.canReconnect()) {
-                    try {
-                        LOG.debug("connectToDevice - {} dispose device support", deviceAddress);
-                        if (BuildConfig.DEBUG) {
-                            stressTestDispose(deviceSupport);
-                        } else {
-                            deviceSupport.dispose();
-                        }
-                    } catch (final Exception e) {
-                        LOG.error("connectToDevice - {} failed to dispose device support",
-                                deviceAddress, e);
-                    }
-                    deviceSupport = null;
-                }
-
-                final boolean createSupport = (deviceSupport == null);
-                if (createSupport) {
-                    LOG.debug("connectToDevice - create new device support for {} ({})", deviceAddress, gbDevice.getType());
-                    deviceSupport = mFactory.createDeviceSupport(gbDevice);
-                    LOG.debug("connectToDevice - created {} for {}", deviceSupport != null ? deviceSupport.getClass().getSimpleName() : "(null)", deviceAddress);
-                    // The struct might still contain the device from the previous support, which stays NOT_CONNECTED
-                    registeredStruct.setDevice(gbDevice);
-                    registeredStruct.setDeviceSupport(deviceSupport);
-                }
-
-                if (deviceSupport != null) {
-                    try {
-                        final boolean connected;
-                        if (firstTime) {
-                            connected = deviceSupport.connectFirstTime();
-                        } else {
-                            deviceSupport.setAutoReconnect(autoReconnect);
-                            deviceSupport.setScanReconnect(reconnectViaScan);
-                            if (BuildConfig.DEBUG) {
-                                connected = stressTestConnect(deviceSupport);
-                            } else {
-                                connected = deviceSupport.connect();
-                            }
-                        }
-                        LOG.debug("connectToDevice - {} connected:{} firstTime:{}", deviceAddress,
-                                connected, firstTime);
-                    } catch (Exception e) {
-                        try {
-                            deviceSupport.dispose();
-                        } catch (Exception ignored) {
-                        }
-                        registeredStruct.setDeviceSupport(null);
-                        throw e;
-                    }
+                // no device found, check transport availability and warn
+                final BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                if (adapter == null) {
+                    GB.toast(this, getString(R.string.bluetooth_is_not_supported_), Toast.LENGTH_SHORT, GB.WARN);
+                } else if (!adapter.isEnabled() && automaticReconnect) {
+                    LOG.warn("connectToDevice - {} Bluetooth is disabled", deviceAddress);
+                } else if (!adapter.isEnabled()) {
+                    GB.toast(this, getString(R.string.bluetooth_is_disabled_), Toast.LENGTH_SHORT, GB.WARN);
                 } else {
-                    // no device found, check transport availability and warn
-                    final BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-                    if (adapter == null) {
-                        GB.toast(this, getString(R.string.bluetooth_is_not_supported_), Toast.LENGTH_SHORT, GB.WARN);
-                    } else if (!adapter.isEnabled() && automaticReconnect) {
-                        LOG.warn("connectToDevice - {} Bluetooth is disabled", deviceAddress);
-                    } else if (!adapter.isEnabled()) {
-                        GB.toast(this, getString(R.string.bluetooth_is_disabled_), Toast.LENGTH_SHORT, GB.WARN);
-                    } else {
-                        GB.toast(this, getString(R.string.cannot_connect, "Can't create device support"), Toast.LENGTH_SHORT, GB.ERROR);
-                    }
+                    GB.toast(this, getString(R.string.cannot_connect, "Can't create device support"), Toast.LENGTH_SHORT, GB.ERROR);
                 }
-            } catch (Exception e) {
-                LOG.warn("exception in connectToDevice for {}", deviceAddress, e);
-                GB.toast(this, getString(R.string.cannot_connect, e.getLocalizedMessage()), Toast.LENGTH_SHORT, GB.ERROR, e);
             }
-
-            registeredStruct.getDevice().sendDeviceUpdateIntent(this);
+        } catch (Exception e) {
+            LOG.warn("exception in connectToDevice for {}", deviceAddress, e);
+            GB.toast(this, getString(R.string.cannot_connect, e.getLocalizedMessage()), Toast.LENGTH_SHORT, GB.ERROR, e);
         }
+
+        registeredStruct.getDevice().sendDeviceUpdateIntent(this);
     }
 
     @Override
