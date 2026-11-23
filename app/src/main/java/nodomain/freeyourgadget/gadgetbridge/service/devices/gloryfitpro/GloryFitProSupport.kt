@@ -25,6 +25,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.devices.gloryfitpro.GloryFitProCoordinator
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo
@@ -82,6 +83,14 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
         // Subscribe to both notify characteristics (CMD 0x35f2 and DATA 0x34f2).
         builder.notify(UUID_CHARACTERISTIC_CMD_READ, true)
         builder.notify(UUID_CHARACTERISTIC_DATA_READ, true)
+
+        // Connect handshake, as sent by the vendor app on every connect (observed in HCI logs), for watches
+        // whose coordinator defines a pairing id. Without it such watches drop the connection after ~30 s.
+        (device.deviceCoordinator as? GloryFitProCoordinator)?.getPairingId()?.let { id ->
+            val idBytes = id.toByteArray(Charsets.US_ASCII)
+            builder.write(UUID_CHARACTERISTIC_DATA_WRITE, *(byteArrayOf(PKT_HEADER, CMD_HANDSHAKE, MODE_SET, 0x01, idBytes.size.toByte()) + idBytes))
+            builder.write(UUID_CHARACTERISTIC_DATA_WRITE, *byteArrayOf(PKT_HEADER, CMD_HANDSHAKE, MODE_SET, 0x02, 0x01, 0x01))
+        }
 
         // Ask the watch for its device info (firmware etc.).
         builder.write(UUID_CHARACTERISTIC_DATA_WRITE, *cmdGetAll(CMD_DEVICE_INFO))
@@ -142,6 +151,12 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
         }
         // History packets carry a sequence byte where other commands have the terminator.
         if (historyFetcher.handlePacket(value)) {
+            return
+        }
+        // Handshake replies: "01 e7 ab 01 01 <status>" (00 known id, 02 new id stored, 01 different id:
+        // the watch resets itself), "01 e7 ab 02 01 01", "01 e7 ac 02 01 <1 paired | 0 rejected>".
+        if (cmd == CMD_HANDSHAKE) {
+            LOG.info("Handshake reply: {}", value.toHex())
             return
         }
         // Terminator: "01 CMD MODE fd <cksum>", or for get-all requests "01 CMD aa aa fd <cksum>".
@@ -876,6 +891,7 @@ class GloryFitProSupport : AbstractBTLESingleDeviceSupport(LOG) {
         const val CMD_ALARM: Byte = 0xc7.toByte()
         const val CMD_WEATHER: Byte = 0xe0.toByte()
         const val CMD_CONTACTS: Byte = 0xc0.toByte()
+        const val CMD_HANDSHAKE: Byte = 0xe7.toByte()
 
         const val FIELD_MODEL: Byte = 0x02
         const val FIELD_FIRMWARE: Byte = 0x15

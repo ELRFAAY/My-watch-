@@ -56,6 +56,14 @@ abstract class GloryFitProCoordinator : AbstractBLEDeviceCoordinator() {
         return false
     }
 
+    /**
+     * Identifier sent in the connect handshake (`01 e7 ab 01 <len> <id>`, then `01 e7 ab 02 01 01`), or null
+     * to not send it. Watches that require it drop the connection ~30 s after connecting without it. A watch
+     * that remembers a different id (e.g. from its vendor app) resets itself once when it receives this one,
+     * so a non-null id should come with a pairing warning ([GloryFitProPairingWarningActivity]).
+     */
+    open fun getPairingId(): String? = null
+
     override fun supportsActivityTracking(device: GBDevice): Boolean {
         return true
     }

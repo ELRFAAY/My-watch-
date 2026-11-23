@@ -14,8 +14,10 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.devices.gloryfitpro.watches
 
+import android.app.Activity
 import nodomain.freeyourgadget.gadgetbridge.R
 import nodomain.freeyourgadget.gadgetbridge.devices.gloryfitpro.GloryFitProCoordinator
+import nodomain.freeyourgadget.gadgetbridge.devices.gloryfitpro.GloryFitProPairingWarningActivity
 import java.util.regex.Pattern
 
 /**
@@ -36,4 +38,10 @@ class MotoWatch120Coordinator : GloryFitProCoordinator() {
     override fun getDeviceNameResource(): Int {
         return R.string.devicetype_moto_watch_120
     }
+
+    // Without the connect handshake the watch disconnects ~30 s after each connect. Any id starting with
+    // "motorola" is accepted by a freshly reset watch; one set up with the vendor app resets itself once.
+    override fun getPairingId(): String = "motorolagadgetbridge"
+
+    override fun getPairingActivity(): Class<out Activity> = GloryFitProPairingWarningActivity::class.java
 }

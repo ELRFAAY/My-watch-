@@ -5853,6 +5853,9 @@ The result is the average of all the measurements.</string>
     <string name="devicetype_coros_pace_3" translatable="false">COROS PACE 3</string>
     <string name="devicetype_dm58" translatable="false">DM58</string>
     <string name="devicetype_moto_watch_120" translatable="false">Moto Watch 120</string>
+    <string name="gloryfitpro_pairing_warning_title">The watch may reset itself</string>
+    <string name="gloryfitpro_pairing_warning_message">If this watch was set up with its manufacturer\'s app, it will reset itself once when Gadgetbridge connects for the first time. Data that has not been synced yet, alarms and installed watch faces on the watch will be lost.\n\nAfter that the watch stays paired with Gadgetbridge. Using the manufacturer\'s app again later will reset it again.</string>
+    <string name="gloryfitpro_pairing_warning_continue">Continue pairing</string>
     <string name="devicetype_zeblaze_stratos_4_pro" translatable="false">Zeblaze Stratos 4 Pro</string>
     <string name="devicetype_y6" translatable="false">Y6</string>
     <string name="devicetype_y66" translatable="false">Y66</string>

@@ -956,6 +956,9 @@
             android:name=".devices.lenovo.watch9.Watch9CalibrationActivity"
             android:label="@string/title_activity_watch9_calibration" />
         <activity
+            android:name=".devices.gloryfitpro.GloryFitProPairingWarningActivity"
+            android:exported="false" />
+        <activity
             android:name=".devices.lenovo.watchxplus.LenovoWatchPairingActivity"
             android:label="@string/title_activity_watch9_pairing" />
         <activity
