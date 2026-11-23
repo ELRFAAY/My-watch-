@@ -75,6 +75,7 @@ import javax.inject.Inject;
 import dagger.hilt.android.AndroidEntryPoint;
 import kotlin.Unit;
 import kotlinx.coroutines.CoroutineScope;
+import kotlinx.coroutines.Job;
 import kotlinx.coroutines.flow.FlowKt;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
@@ -194,8 +195,12 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
     @Inject
     DeviceService deviceService;
 
+    @Inject
+    AutoReconnectUpdater autoReconnectUpdater;
+
     private DeviceSupportFactory mFactory;
     private final ArrayList<DeviceStruct> deviceStructs = new ArrayList<>(1);
+    private final HashMap<DeviceStruct, Job> autoReconnectUpdates = new HashMap<>();
     private final HashMap<String, ArrayList<Intent>> cachedNotifications = new HashMap<>();
     private DeviceReceiversManager deviceReceiversManager;
 
@@ -632,7 +637,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                 LOG.debug("connectToDevice - created {} for {}", deviceSupport != null ? deviceSupport.getClass().getSimpleName() : "(null)", deviceAddress);
                 // The struct might still contain the device from the previous support, which stays NOT_CONNECTED
                 registeredStruct.setDevice(gbDevice);
-                registeredStruct.setDeviceSupport(deviceSupport);
+                setDeviceSupport(registeredStruct, deviceSupport);
             }
 
             if (deviceSupport != null) {
@@ -656,7 +661,7 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                         deviceSupport.dispose();
                     } catch (Exception ignored) {
                     }
-                    registeredStruct.setDeviceSupport(null);
+                    setDeviceSupport(registeredStruct, null);
                     throw e;
                 }
             } else {
@@ -796,7 +801,22 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                 support.dispose();
             }
         }
-        struct.setDeviceSupport(null);
+        setDeviceSupport(struct, null);
+    }
+
+    /**
+     * Sets the struct's support, and keeps the support's auto-reconnect in step with the device's setting while it's
+     * set.
+     */
+    private void setDeviceSupport(final DeviceStruct struct, @Nullable final DeviceSupport support) {
+        final Job updates = autoReconnectUpdates.remove(struct);
+        if (updates != null) {
+            updates.cancel(null);
+        }
+        struct.setDeviceSupport(support);
+        if (support != null) {
+            autoReconnectUpdates.put(struct, autoReconnectUpdater.start(struct.getDevice().getAddress(), support));
+        }
     }
 
     private DeviceStruct getDeviceStructOrNull(@NonNull final GBDevice device) {
@@ -1043,6 +1063,10 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
                 LOG.warn("Failed to find device in onDestroy: {}", device);
             }
         }
+        for (final Job updates : autoReconnectUpdates.values()) {
+            updates.cancel(null);
+        }
+        autoReconnectUpdates.clear();
         GB.removeNotification(GB.NOTIFICATION_ID, this); // need to do this because the updated notification won't be cancelled when service stops
 
         unregisterReceiver(bluetoothCommandReceiver);
@@ -1058,12 +1082,6 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
         if (key == null) return;
 
         switch (key) {
-            case ConnectionSettingsLocalDataSource.PREF_DEVICE_AUTO_RECONNECT -> {
-                for (DeviceStruct deviceStruct : deviceStructs) {
-                    boolean autoReconnect = getPrefs().getAutoReconnect(deviceStruct.getDevice());
-                    deviceStruct.getDeviceSupport().setAutoReconnect(autoReconnect);
-                }
-            }
             case GBPrefs.CHART_MAX_HEART_RATE, GBPrefs.CHART_MIN_HEART_RATE ->
                     HeartRateUtils.getInstance().updateCachedHeartRatePreferences();
             case GBPrefs.PREF_ALLOW_INTENT_API -> {
