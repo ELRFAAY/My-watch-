@@ -966,7 +966,11 @@ public class DeviceCommunicationService extends Service implements SharedPrefere
             return;
         }
 
-        if (!getPrefs().getAutoReconnect(device)) {
+        JavaCoroutines.<Boolean>launch(applicationScope, c -> FlowKt.first(connectionSettings.getAutoReconnect(device.getAddress()), c), autoReconnect -> connectForSleepAsAndroid(intent, device, saaAction, autoReconnect));
+    }
+
+    private void connectForSleepAsAndroid(final Intent intent, final GBDevice device, final String saaAction, final boolean autoReconnect) {
+        if (!autoReconnect) {
             LOG.debug("Dropping Sleep as Android action {}, auto-reconnect is off for {}", saaAction, device.getAliasOrName());
             return;
         }
