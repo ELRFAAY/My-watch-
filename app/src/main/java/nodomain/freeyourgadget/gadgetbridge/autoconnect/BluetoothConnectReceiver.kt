@@ -14,99 +14,89 @@
 
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
-package nodomain.freeyourgadget.gadgetbridge.externalevents;
+package nodomain.freeyourgadget.gadgetbridge.autoconnect
 
-import static nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BY_TRIGGER;
-import static nodomain.freeyourgadget.gadgetbridge.impl.GBDevice.State.WAITING_FOR_RECONNECT;
-import static nodomain.freeyourgadget.gadgetbridge.impl.GBDevice.State.WAITING_FOR_SCAN;
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource
+import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource.Companion.PREF_DEVICE_CONNECT_BY_TRIGGER
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice.State.WAITING_FOR_RECONNECT
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice.State.WAITING_FOR_SCAN
+import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
 
-import android.bluetooth.BluetoothAdapter;
-import android.bluetooth.BluetoothDevice;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.SharedPreferences;
+class BluetoothConnectReceiver(@Suppress("UNUSED_PARAMETER") ignored: DeviceCommunicationService) : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import nodomain.freeyourgadget.gadgetbridge.GBApplication;
-import nodomain.freeyourgadget.gadgetbridge.autoconnect.data.ConnectionSettingsLocalDataSource;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
-import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService;
-import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
-
-public class BluetoothConnectReceiver extends BroadcastReceiver {
-    private static final Logger LOG = LoggerFactory.getLogger(BluetoothConnectReceiver.class);
-
-    public BluetoothConnectReceiver(final DeviceCommunicationService ignored) {
-    }
-
-    @Override
-    public void onReceive(final Context context, final Intent intent) {
-        final String action = intent.getAction();
-        if (action == null) {
-            return;
+        if (action != BluetoothDevice.ACTION_ACL_CONNECTED || !intent.hasExtra(BluetoothDevice.EXTRA_DEVICE)) {
+            return
         }
 
-        if (!action.equals(BluetoothDevice.ACTION_ACL_CONNECTED) || !intent.hasExtra(BluetoothDevice.EXTRA_DEVICE)) {
-            return;
-        }
-
-        final BluetoothDevice device = intent.getParcelableExtra(BluetoothDevice.EXTRA_DEVICE);
+        val device = intent.getParcelableExtra<BluetoothDevice>(BluetoothDevice.EXTRA_DEVICE)
         if (device == null) {
-            LOG.error("Got no device for {}", action);
-            return;
+            LOG.error("Got no device for {}", action)
+            return
         }
 
-        final String address = device.getAddress();
-        LOG.debug("observed device {} via ACL_CONNECTED", address);
+        val address = device.address
+        LOG.debug("observed device {} via ACL_CONNECTED", address)
 
-       observedDevice(address);
+        observedDevice(address)
     }
 
-    private static void connectByTriggerDevice(final String address) {
-        for (GBDevice d : GBApplication.app().getDeviceManager().getDevices()) {
-            final DevicePrefs prefs = GBApplication.getDevicePrefs(d);
-            final String triggerDevice =  prefs.getString(PREF_DEVICE_CONNECT_BY_TRIGGER, "none");
-            if(triggerDevice.equals(address)) {
-                LOG.debug("device {} connect by trigger device: {}", d.getAliasOrName(), triggerDevice);
-                GBApplication.deviceService(d).connect();
+    companion object {
+        private val LOG: Logger = LoggerFactory.getLogger(BluetoothConnectReceiver::class.java)
+
+        private fun connectByTriggerDevice(address: String) {
+            for (d in GBApplication.app().deviceManager.devices) {
+                val prefs = GBApplication.getDevicePrefs(d)
+                val triggerDevice = prefs.getString(PREF_DEVICE_CONNECT_BY_TRIGGER, "none")
+                if (triggerDevice == address) {
+                    LOG.debug("device {} connect by trigger device: {}", d.aliasOrName, triggerDevice)
+                    GBApplication.deviceService(d).connect()
+                }
             }
         }
-    }
-    public static void observedDevice(final String address) {
-        final DeviceManager manager = GBApplication.app().getDeviceManager();
-        final GBDevice gbDevice = manager.getDeviceByAddress(address);
-        connectByTriggerDevice(address);
-        if (gbDevice == null) {
-            LOG.debug("observed non-GB device {}", address);
-            return;
-        }
 
-        final BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        if (adapter == null) {
-            LOG.warn("Bluetooth adapter not found - ignoring observed device");
-            return;
-        } else if (!adapter.isEnabled()) {
-            LOG.warn("Bluetooth adapter is disabled - ignoring observed device");
-            return;
-        }
+        @JvmStatic
+        fun observedDevice(address: String) {
+            val manager = GBApplication.app().deviceManager
+            val gbDevice = manager.getDeviceByAddress(address)
+            connectByTriggerDevice(address)
+            if (gbDevice == null) {
+                LOG.debug("observed non-GB device {}", address)
+                return
+            }
 
-        final GBDevice.State state = gbDevice.getState();
-        if (state == WAITING_FOR_RECONNECT || state == WAITING_FOR_SCAN) {
-            LOG.debug("re-connecting to observed device due to state {}", state);
-        } else {
-            final SharedPreferences pref = GBApplication.getDeviceSpecificSharedPrefs(address);
-            if (pref.getBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK, true)) {
-                LOG.debug("re-connecting to observed device due DEVICE_CONNECT_BACK preference");
+            val adapter = BluetoothAdapter.getDefaultAdapter()
+            if (adapter == null) {
+                LOG.warn("Bluetooth adapter not found - ignoring observed device")
+                return
+            } else if (!adapter.isEnabled) {
+                LOG.warn("Bluetooth adapter is disabled - ignoring observed device")
+                return
+            }
+
+            val state = gbDevice.state
+            if (state == WAITING_FOR_RECONNECT || state == WAITING_FOR_SCAN) {
+                LOG.debug("re-connecting to observed device due to state {}", state)
             } else {
-                LOG.info("ignoring observed device {} {}", address, state);
-                return;
+                val pref = GBApplication.getDeviceSpecificSharedPrefs(address)
+                if (pref.getBoolean(ConnectionSettingsLocalDataSource.PREF_DEVICE_CONNECT_BACK, true)) {
+                    LOG.debug("re-connecting to observed device due DEVICE_CONNECT_BACK preference")
+                } else {
+                    LOG.info("ignoring observed device {} {}", address, state)
+                    return
+                }
             }
-        }
 
-        GBApplication.deviceService(gbDevice).connect();
+            GBApplication.deviceService(gbDevice).connect()
+        }
     }
 }

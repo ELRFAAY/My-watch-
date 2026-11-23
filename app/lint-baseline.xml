@@ -7,7 +7,7 @@
         errorLine1="        LOG.info(&quot;connection attempt detected from &quot; + device.getAddress() + &quot;(&quot; + device.getName() + &quot;)&quot;);"
         errorLine2="                                                                                   ~~~~~~~~~~~~~~~~">
         <location
-            file="src/main/java/nodomain/freeyourgadget/gadgetbridge/externalevents/BluetoothConnectReceiver.java"
+            file="src/main/java/nodomain/freeyourgadget/gadgetbridge/autoconnect/BluetoothConnectReceiver.kt"
             line="53"
             column="84"/>
     </issue>

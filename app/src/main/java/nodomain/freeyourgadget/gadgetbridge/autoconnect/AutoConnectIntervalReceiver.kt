@@ -15,124 +15,116 @@
 
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
-package nodomain.freeyourgadget.gadgetbridge.service.receivers;
+package nodomain.freeyourgadget.gadgetbridge.autoconnect
 
-import android.app.AlarmManager;
-import android.app.PendingIntent;
-import android.bluetooth.BluetoothAdapter;
-import android.content.BroadcastReceiver;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.bluetooth.BluetoothAdapter
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import androidx.localbroadcastmanager.content.LocalBroadcastManager
+import nodomain.freeyourgadget.gadgetbridge.BuildConfig
+import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager
+import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService
+import org.slf4j.Logger
+import org.slf4j.LoggerFactory
+import java.util.Calendar
+import kotlin.math.min
 
-import androidx.localbroadcastmanager.content.LocalBroadcastManager;
-
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
-import java.util.Calendar;
-
-import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
-import nodomain.freeyourgadget.gadgetbridge.GBApplication;
-import nodomain.freeyourgadget.gadgetbridge.devices.DeviceManager;
-import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
-import nodomain.freeyourgadget.gadgetbridge.service.DeviceCommunicationService;
-
-public class AutoConnectIntervalReceiver extends BroadcastReceiver {
-
-    private final DeviceCommunicationService service;
-    // Delay is in milliseconds
-    private static int mDelay = Integer.MAX_VALUE;
-
-    /// don't increase {@link #mDelay} while alarm is already scheduled
-    private static volatile boolean mScheduled = false;
-    private static volatile boolean mBackingOff = false;
-
-    private static final Logger LOG = LoggerFactory.getLogger(AutoConnectIntervalReceiver.class);
-
-    public AutoConnectIntervalReceiver(DeviceCommunicationService service) {
-        this.service = service;
-        IntentFilter filterLocal = new IntentFilter();
-        filterLocal.addAction(DeviceManager.ACTION_DEVICES_CHANGED);
-        LocalBroadcastManager.getInstance(service).registerReceiver(this, filterLocal);
+class AutoConnectIntervalReceiver(private val service: DeviceCommunicationService) : BroadcastReceiver() {
+    init {
+        val filterLocal = IntentFilter()
+        filterLocal.addAction(DeviceManager.ACTION_DEVICES_CHANGED)
+        LocalBroadcastManager.getInstance(service).registerReceiver(this, filterLocal)
     }
 
+    override fun onReceive(context: Context, intent: Intent) {
+        val action = intent.action ?: return
 
-    @Override
-    public void onReceive(Context context, Intent intent) {
-        String action = intent.getAction();
-        if (action == null) {
-            return;
-        }
-
-        GBDevice[] devices = service.getGBDevices();
-        if (action.equals(DeviceManager.ACTION_DEVICES_CHANGED)) {
-            boolean scheduleAutoConnect = false;
-            boolean allDevicesInitialized = true;
-            for (GBDevice device : devices) {
-                if (!device.isInitialized()) {
-                    allDevicesInitialized = false;
-                    if (device.getState() == GBDevice.State.WAITING_FOR_RECONNECT) {
-                        scheduleAutoConnect = true;
+        val devices = service.gbDevices
+        if (action == DeviceManager.ACTION_DEVICES_CHANGED) {
+            var scheduleAutoConnect = false
+            var allDevicesInitialized = true
+            for (device in devices) {
+                if (!device.isInitialized) {
+                    allDevicesInitialized = false
+                    if (device.state == GBDevice.State.WAITING_FOR_RECONNECT) {
+                        scheduleAutoConnect = true
                         // If we are not backing off, find the device with the lowest reconnect delay
                         // to set the value to.
                         if (!mBackingOff) {
-                            mDelay = Math.min(mDelay, device.getDeviceCoordinator().getReconnectionDelay());
+                            mDelay = min(mDelay, device.deviceCoordinator.reconnectionDelay)
                         }
                     }
                 }
             }
 
             if (allDevicesInitialized) {
-                LOG.info("will reset connection delay, all devices are initialized!");
-                mDelay = Integer.MAX_VALUE;
-                mBackingOff = false;
-                return;
+                LOG.info("will reset connection delay, all devices are initialized!")
+                mDelay = Int.MAX_VALUE
+                mBackingOff = false
+                return
             }
             if (scheduleAutoConnect && !mScheduled) {
-                scheduleReconnect();
+                scheduleReconnect()
             }
-        } else if (action.equals("GB_RECONNECT")) {
-            mScheduled = false;
-            final BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-            if (adapter == null || !adapter.isEnabled()) {
-                LOG.info("Bluetooth adapter is disabled - not re-connecting");
-                return;
+        } else if (action == "GB_RECONNECT") {
+            mScheduled = false
+            val adapter = BluetoothAdapter.getDefaultAdapter()
+            if (adapter == null || !adapter.isEnabled) {
+                LOG.info("Bluetooth adapter is disabled - not re-connecting")
+                return
             }
-            for (GBDevice device : devices) {
-                if (device.getState() == GBDevice.State.WAITING_FOR_RECONNECT) {
-                    LOG.info("time based re-connect to {} ({})", device.getAddress(), device.getName());
-                    GBApplication.deviceService(device).connect();
+            for (device in devices) {
+                if (device.state == GBDevice.State.WAITING_FOR_RECONNECT) {
+                    LOG.info("time based re-connect to {} ({})", device.address, device.name)
+                    GBApplication.deviceService(device).connect()
                 }
             }
         }
     }
 
-    private void scheduleReconnect() {
-        scheduleReconnect(mDelay);
+    private fun scheduleReconnect() {
+        scheduleReconnect(mDelay)
 
         // Exponential backoff with a limit of 64 seconds.
-        mBackingOff = true;
-        mDelay = Math.min(mDelay * 2, 64000);
+        mBackingOff = true
+        mDelay = min(mDelay * 2, 64000)
     }
 
-    private void scheduleReconnect(int delay) {
-        LOG.info("scheduling reconnect in {}ms", delay);
-        AlarmManager am = (AlarmManager) (GBApplication.getContext().getSystemService(Context.ALARM_SERVICE));
-        Intent intent = new Intent("GB_RECONNECT");
-        intent.setPackage(BuildConfig.APPLICATION_ID);
-        PendingIntent pendingIntent = PendingIntent.getBroadcast(GBApplication.getContext(), 0, intent, PendingIntent.FLAG_IMMUTABLE);
+    private fun scheduleReconnect(delay: Int) {
+        LOG.info("scheduling reconnect in {}ms", delay)
+        val am = GBApplication.getContext().getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val intent = Intent("GB_RECONNECT")
+        intent.setPackage(BuildConfig.APPLICATION_ID)
+        val pendingIntent = PendingIntent.getBroadcast(GBApplication.getContext(), 0, intent, PendingIntent.FLAG_IMMUTABLE)
         am.setAndAllowWhileIdle(
-                AlarmManager.RTC_WAKEUP,
-                Calendar.getInstance().
-                getTimeInMillis() + delay,
-                pendingIntent
-        );
-        mScheduled = true;
+            AlarmManager.RTC_WAKEUP,
+            Calendar.getInstance().timeInMillis + delay,
+            pendingIntent,
+        )
+        mScheduled = true
     }
 
-    public void destroy() {
-        LocalBroadcastManager.getInstance(service).unregisterReceiver(this);
+    fun destroy() {
+        LocalBroadcastManager.getInstance(service).unregisterReceiver(this)
     }
 
+    companion object {
+        private val LOG: Logger = LoggerFactory.getLogger(AutoConnectIntervalReceiver::class.java)
+
+        // Delay is in milliseconds
+        private var mDelay = Int.MAX_VALUE
+
+        /** don't increase [mDelay] while alarm is already scheduled */
+        @Volatile
+        private var mScheduled = false
+
+        @Volatile
+        private var mBackingOff = false
+    }
 }
