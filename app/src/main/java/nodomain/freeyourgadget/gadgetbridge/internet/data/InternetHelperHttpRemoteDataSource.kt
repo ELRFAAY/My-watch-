@@ -96,16 +96,11 @@ class InternetHelperHttpRemoteDataSource @Inject constructor(
 
     fun ensureBound(): Boolean {
         if (!httpServiceBound) {
-            val internetHelperPkg = "nodomain.freeyourgadget.internethelper"
-            val internetHelperCls = "$internetHelperPkg.HttpService"
             try {
-                context.packageManager.getApplicationInfo(internetHelperPkg, 0)
-                val intent = Intent()
-                intent.component = ComponentName(internetHelperPkg, internetHelperCls)
-
-                val intent1 = Intent("nodomain.freeyourgadget.internethelper.HttpService")
-                intent1.setPackage("nodomain.freeyourgadget.internethelper")
-                context.bindService(intent1, httpServiceConnection, Context.BIND_AUTO_CREATE)
+                context.packageManager.getApplicationInfo(PermissionsUtils.PACKAGE_INTERNET_HELPER, 0)
+                val intent = Intent("nodomain.freeyourgadget.internethelper.HttpService")
+                intent.setPackage(PermissionsUtils.PACKAGE_INTERNET_HELPER)
+                context.bindService(intent, httpServiceConnection, Context.BIND_AUTO_CREATE)
                 bindStarted = true
                 LOG.info("Internet helper binding initiated")
             } catch (_: PackageManager.NameNotFoundException) {
