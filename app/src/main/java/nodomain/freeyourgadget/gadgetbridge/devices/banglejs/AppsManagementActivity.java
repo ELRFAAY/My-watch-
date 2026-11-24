@@ -49,11 +49,16 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.io.OutputStream;
 
+import javax.inject.Inject;
+
+import dagger.hilt.android.AndroidEntryPoint;
+
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.AbstractGBActivity;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice;
+import nodomain.freeyourgadget.gadgetbridge.internet.data.InternetAccessRepository;
 import nodomain.freeyourgadget.gadgetbridge.internet.InternetRequestType;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.banglejs.BangleJSDeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
@@ -61,8 +66,12 @@ import nodomain.freeyourgadget.gadgetbridge.webview.GBChromeClient;
 import nodomain.freeyourgadget.gadgetbridge.webview.GBWebClient;
 import nodomain.freeyourgadget.gadgetbridge.webview.RequestInterceptorInterface;
 
+@AndroidEntryPoint
 public class AppsManagementActivity extends AbstractGBActivity {
     private static final Logger LOG = LoggerFactory.getLogger(AppsManagementActivity.class);
+
+    @Inject
+    InternetAccessRepository internetAccessRepository;
 
     private WebView webView;
     private GBDevice mGBDevice;
@@ -258,7 +267,7 @@ public class AppsManagementActivity extends AbstractGBActivity {
         webView = findViewById(R.id.webview);
         applyWebViewInsets();
         LinearLayout permissionMissingAlert = findViewById(R.id.permission_missing_alert);
-        if (GBApplication.hasInternetAccess() && !GBApplication.hasDirectInternetAccess()) {
+        if (internetAccessRepository.hasAccess() && !internetAccessRepository.hasDirectAccess()) {
             // Using the internethelper add-on app, check whether the Bangle.js app loader is allowed in settings
             boolean appLoaderAllowed = GBApplication.getPrefs().getBoolean("pref_key_internethelper_allow_bangle_app_loader", false);
             if (!appLoaderAllowed) {
