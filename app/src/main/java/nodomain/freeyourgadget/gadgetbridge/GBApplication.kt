@@ -20,7 +20,6 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge
 
-import android.Manifest
 import android.app.Activity
 import android.app.AlarmManager
 import android.app.Application
@@ -59,6 +58,7 @@ import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.No
 import nodomain.freeyourgadget.gadgetbridge.externalevents.opentracks.OpenTracksContentObserver
 import nodomain.freeyourgadget.gadgetbridge.externalservices.ExternalServiceRegistry
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.internet.data.InternetAccessRepository
 import nodomain.freeyourgadget.gadgetbridge.internet.data.InternetHelperHttpRemoteDataSource
 import nodomain.freeyourgadget.gadgetbridge.internet.data.InternetHelperRepository
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceService
@@ -73,7 +73,6 @@ import nodomain.freeyourgadget.gadgetbridge.util.GB.NOTIFICATION_CHANNEL_HIGH_PR
 import nodomain.freeyourgadget.gadgetbridge.util.GB.NOTIFICATION_ID_ERROR
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import nodomain.freeyourgadget.gadgetbridge.util.LimitedQueue
-import nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils
 import nodomain.freeyourgadget.gadgetbridge.util.backup.PeriodicZipExporter
 import nodomain.freeyourgadget.gadgetbridge.util.healthconnect.HealthConnectPermissionManager
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs
@@ -121,6 +120,9 @@ open class GBApplication : Application() {
 
     @Inject
     lateinit var internetHelperHttpRemoteDataSource: InternetHelperHttpRemoteDataSource
+
+    @Inject
+    lateinit var internetAccessRepository: InternetAccessRepository
 
     @Inject
     lateinit var deviceServiceInstance: DeviceService
@@ -656,14 +658,26 @@ open class GBApplication : Application() {
             return idSenderLookup
         }
 
+        /**
+         * In an activity: an `@Inject` field of [InternetAccessRepository] (the activity needs `@AndroidEntryPoint`).
+         * In a fragment: an `@Inject` field of [InternetAccessRepository] (the fragment needs `@AndroidEntryPoint`; any
+         * `AbstractGBActivity` can host it).
+         */
+        @Deprecated("Use Hilt DI to inject InternetAccessRepository instead.")
         @JvmStatic
         fun hasDirectInternetAccess(): Boolean {
-            return PermissionsUtils.checkPermission(app(), Manifest.permission.INTERNET)
+            return app().internetAccessRepository.hasDirectAccess()
         }
 
+        /**
+         * In an activity: an `@Inject` field of [InternetAccessRepository] (the activity needs `@AndroidEntryPoint`).
+         * In a fragment: an `@Inject` field of [InternetAccessRepository] (the fragment needs `@AndroidEntryPoint`; any
+         * `AbstractGBActivity` can host it).
+         */
+        @Deprecated("Use Hilt DI to inject InternetAccessRepository instead.")
         @JvmStatic
         fun hasInternetAccess(): Boolean {
-            return hasDirectInternetAccess() || app().internetHelperHttpRemoteDataSource.ensureBound()
+            return app().internetAccessRepository.hasAccess()
         }
 
         @Deprecated("Use Hilt DI to inject GBPrefs instead.")
