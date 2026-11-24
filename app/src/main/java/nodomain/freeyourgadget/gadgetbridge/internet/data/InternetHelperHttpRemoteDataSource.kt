@@ -14,7 +14,7 @@
 
     You should have received a copy of the GNU Affero General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
-package nodomain.freeyourgadget.gadgetbridge.util
+package nodomain.freeyourgadget.gadgetbridge.internet.data
 
 import android.content.ComponentName
 import android.content.Context
@@ -26,7 +26,9 @@ import android.os.IBinder
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
 import android.webkit.WebResourceResponse
-import nodomain.freeyourgadget.gadgetbridge.GBApplication
+import dagger.hilt.android.qualifiers.ApplicationContext
+import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils
+import nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils
 import nodomain.freeyourgadget.internethelper.aidl.http.HttpRequest
 import nodomain.freeyourgadget.internethelper.aidl.http.HttpResponse
 import nodomain.freeyourgadget.internethelper.aidl.http.IHttpCallback
@@ -38,38 +40,62 @@ import java.io.IOException
 import java.nio.charset.Charset
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import javax.inject.Inject
+import javax.inject.Singleton
 
-object InternetHelperSingleton {
-    private val LOG: Logger = LoggerFactory.getLogger(InternetHelperSingleton::class.java)
-    private var internetHelperBound = false
-    private var internetHelper: IHttpService? = null
+/**
+ * The connection to the Internet Helper's HTTP service, through which builds without direct internet access go
+ * online.
+ */
+@Singleton
+class InternetHelperHttpRemoteDataSource @Inject constructor(
+    @ApplicationContext private val context: Context,
+) {
+    private var httpServiceBound = false
+    private var bindStarted = false
+    private var httpService: IHttpService? = null
 
     // Signalled when the (asynchronous) service connection completes, so callers can wait for it.
     @Volatile
     private var bindLatch: CountDownLatch? = null
 
-    private val internetHelperConnection: ServiceConnection = object : ServiceConnection {
+    private val httpServiceConnection: ServiceConnection = object : ServiceConnection {
         override fun onServiceConnected(className: ComponentName?, service: IBinder?) {
             LOG.info("Internet helper service successfully bound")
-            internetHelperBound = true
-            internetHelper = IHttpService.Stub.asInterface(service)
+            httpServiceBound = true
+            httpService = IHttpService.Stub.asInterface(service)
             bindLatch?.countDown()
         }
 
         override fun onServiceDisconnected(className: ComponentName?) {
             LOG.info("Internet helper service unbound")
-            internetHelper = null
-            internetHelperBound = false
+            httpService = null
+            httpServiceBound = false
         }
     }
 
-    fun getHttpService(): IHttpService? {
-        return internetHelper
+    /**
+     * Starts binding when the app starts, so that the helper is ready on first use. [unregister] undoes it.
+     */
+    fun register() {
+        ensureBound()
     }
 
-    fun ensureInternetHelperBound(): Boolean {
-        val context = GBApplication.getContext()
-        if (!internetHelperBound) {
+    fun unregister() {
+        if (bindStarted) {
+            context.unbindService(httpServiceConnection)
+        }
+        bindStarted = false
+        httpServiceBound = false
+        httpService = null
+    }
+
+    fun getHttpService(): IHttpService? {
+        return httpService
+    }
+
+    fun ensureBound(): Boolean {
+        if (!httpServiceBound) {
             val internetHelperPkg = "nodomain.freeyourgadget.internethelper"
             val internetHelperCls = "$internetHelperPkg.HttpService"
             try {
@@ -79,7 +105,8 @@ object InternetHelperSingleton {
 
                 val intent1 = Intent("nodomain.freeyourgadget.internethelper.HttpService")
                 intent1.setPackage("nodomain.freeyourgadget.internethelper")
-                context.bindService(intent1, internetHelperConnection, Context.BIND_AUTO_CREATE)
+                context.bindService(intent1, httpServiceConnection, Context.BIND_AUTO_CREATE)
+                bindStarted = true
                 LOG.info("Internet helper binding initiated")
             } catch (_: PackageManager.NameNotFoundException) {
                 LOG.info("Internet helper not installed, only mimicked HTTP requests will work")
@@ -87,7 +114,7 @@ object InternetHelperSingleton {
                 LOG.info("Permission for internet helper not granted, only mimicked HTTP requests will work")
             }
         }
-        return internetHelperBound
+        return httpServiceBound
     }
 
     /**
@@ -95,21 +122,21 @@ object InternetHelperSingleton {
      * connection to complete. Without this, the first request after process start races the bind
      * and fails even though the helper is installed and permitted. Returns true once usable.
      */
-    fun ensureInternetHelperBoundBlocking(timeoutMs: Long = 3000): Boolean {
-        if (internetHelper != null) return true
+    fun ensureBoundBlocking(timeoutMs: Long = 3000): Boolean {
+        if (httpService != null) return true
         if (!AndroidUtils.isPackageInstalled(PermissionsUtils.PACKAGE_INTERNET_HELPER)
-            || !PermissionsUtils.checkPermission(GBApplication.getContext(), PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)
+            || !PermissionsUtils.checkPermission(context, PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)
         ) return false
         val latch = CountDownLatch(1)
         bindLatch = latch
-        ensureInternetHelperBound()
-        if (internetHelper != null) return true
+        ensureBound()
+        if (httpService != null) return true
         try {
             latch.await(timeoutMs, TimeUnit.MILLISECONDS)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         }
-        return internetHelper != null
+        return httpService != null
     }
 
     @Throws(RemoteException::class, InterruptedException::class)
@@ -120,11 +147,11 @@ object InternetHelperSingleton {
         body: ByteArray?,
         allowInsecure: Boolean = false,
     ): WebResourceResponse? {
-        if (internetHelper == null) {
+        if (httpService == null) {
             // The bind is asynchronous — give it a moment to connect before giving up.
-            ensureInternetHelperBoundBlocking()
+            ensureBoundBlocking()
         }
-        if (internetHelper == null) {
+        if (httpService == null) {
             LOG.error("Internet helper is not available")
             return null
         }
@@ -155,7 +182,7 @@ object InternetHelperSingleton {
         LOG.debug("Forwarding {} request to {} to internet helper app", method.name, webRequest)
 
         try {
-            internetHelper?.send(request, object : IHttpCallback.Stub() {
+            httpService?.send(request, object : IHttpCallback.Stub() {
                 override fun onResponse(response: HttpResponse) {
                     try {
                         result = toWebResourceResponse(response)
@@ -226,5 +253,9 @@ object InternetHelperSingleton {
                 inputStream
             )
         }
+    }
+
+    companion object {
+        private val LOG: Logger = LoggerFactory.getLogger(InternetHelperHttpRemoteDataSource::class.java)
     }
 }

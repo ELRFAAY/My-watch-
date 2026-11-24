@@ -59,6 +59,8 @@ import nodomain.freeyourgadget.gadgetbridge.externalevents.notifications.apps.No
 import nodomain.freeyourgadget.gadgetbridge.externalevents.opentracks.OpenTracksContentObserver
 import nodomain.freeyourgadget.gadgetbridge.externalservices.ExternalServiceRegistry
 import nodomain.freeyourgadget.gadgetbridge.impl.GBDevice
+import nodomain.freeyourgadget.gadgetbridge.internet.data.InternetHelperHttpRemoteDataSource
+import nodomain.freeyourgadget.gadgetbridge.internet.data.InternetHelperRepository
 import nodomain.freeyourgadget.gadgetbridge.model.DeviceService
 import nodomain.freeyourgadget.gadgetbridge.model.weather.WeatherRepository
 import nodomain.freeyourgadget.gadgetbridge.prefs.GBPrefsMigrator
@@ -70,7 +72,6 @@ import nodomain.freeyourgadget.gadgetbridge.util.GB
 import nodomain.freeyourgadget.gadgetbridge.util.GB.NOTIFICATION_CHANNEL_HIGH_PRIORITY_ID
 import nodomain.freeyourgadget.gadgetbridge.util.GB.NOTIFICATION_ID_ERROR
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
-import nodomain.freeyourgadget.gadgetbridge.util.InternetHelperSingleton
 import nodomain.freeyourgadget.gadgetbridge.util.LimitedQueue
 import nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils
 import nodomain.freeyourgadget.gadgetbridge.util.backup.PeriodicZipExporter
@@ -114,6 +115,12 @@ open class GBApplication : Application() {
 
     @Inject
     lateinit var doNotDisturbPolicy: DoNotDisturbPolicy
+
+    @Inject
+    lateinit var internetHelperRepository: InternetHelperRepository
+
+    @Inject
+    lateinit var internetHelperHttpRemoteDataSource: InternetHelperHttpRemoteDataSource
 
     @Inject
     lateinit var deviceServiceInstance: DeviceService
@@ -256,8 +263,7 @@ open class GBApplication : Application() {
             HealthConnectPermissionManager.checkAndRectifyPermissions(this)
         }
 
-        // Ensure the InternetHelper is bound, so that it works on first usage
-        InternetHelperSingleton.ensureInternetHelperBound()
+        internetHelperRepository.register()
 
         launcherWidgetUpdateTriggers.register()
 
@@ -335,6 +341,7 @@ open class GBApplication : Application() {
         // Stops the work of the application's singletons, e.g. the flows that listen to the preferences
         applicationScope.cancel()
         launcherWidgetUpdateTriggers.unregister()
+        internetHelperRepository.unregister()
         deviceManagerInstance.shutdown()
         databaseManager.closeDatabase()
         exceptionHandler?.unregister()
@@ -656,7 +663,7 @@ open class GBApplication : Application() {
 
         @JvmStatic
         fun hasInternetAccess(): Boolean {
-            return hasDirectInternetAccess() || InternetHelperSingleton.ensureInternetHelperBound()
+            return hasDirectInternetAccess() || app().internetHelperHttpRemoteDataSource.ensureBound()
         }
 
         @Deprecated("Use Hilt DI to inject GBPrefs instead.")
