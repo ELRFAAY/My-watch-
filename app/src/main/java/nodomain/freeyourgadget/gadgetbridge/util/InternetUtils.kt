@@ -311,7 +311,7 @@ class InternetUtils {
         @JvmStatic
         fun noInternetAccessReason(context: android.content.Context): String {
             return when {
-                !AndroidUtils.isPackageInstalled(PermissionsUtils.PACKAGE_INTERNET_HELPER) ->
+                !AndroidUtils.isPackageInstalled(context, PermissionsUtils.PACKAGE_INTERNET_HELPER) ->
                     context.getString(R.string.internet_helper_error_no_internet_helper)
                 !PermissionsUtils.checkPermission(context, PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER) ->
                     context.getString(R.string.internet_helper_error_permission)

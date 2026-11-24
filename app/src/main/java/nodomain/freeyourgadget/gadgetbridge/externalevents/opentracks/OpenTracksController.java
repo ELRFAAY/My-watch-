@@ -54,10 +54,10 @@ public class OpenTracksController extends Activity {
             "de.dennisguse.opentracks.nightly"
     );
 
-    public static List<String> findInstalledPackages() {
+    public static List<String> findInstalledPackages(final Context context) {
         final List<String> installed = new ArrayList<>();
         for (final String knownPackage : KNOWN_PACKAGES) {
-            if (AndroidUtils.isPackageInstalled(knownPackage)) {
+            if (AndroidUtils.isPackageInstalled(context, knownPackage)) {
                 installed.add(knownPackage);
             }
         }

@@ -578,7 +578,7 @@ public class SettingsActivity extends AbstractSettingsActivityV2 implements Acti
             //fitness app (OpenTracks) package name selection for OpenTracks observer
             final SubtitleListPreference opentracksPref = findPreference("opentracks_packagename");
             if (opentracksPref != null) {
-                final List<String> installedPackages = OpenTracksController.findInstalledPackages();
+                final List<String> installedPackages = OpenTracksController.findInstalledPackages(requireContext());
                 if (installedPackages.isEmpty()) {
                     opentracksPref.setUnavailable(getString(R.string.pref_summary_opentracks_packagename_not_installed));
                 } else {

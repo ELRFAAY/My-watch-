@@ -36,7 +36,7 @@ class InternetHelperBinding<T> private constructor(
         @Throws(InternetHelperException::class)
         fun <T> bind(action: String, asInterface: (IBinder) -> T, timeoutMs: Long = 5000): InternetHelperBinding<T> {
             val context = GBApplication.getContext()
-            val installed = AndroidUtils.isPackageInstalled(PermissionsUtils.PACKAGE_INTERNET_HELPER)
+            val installed = AndroidUtils.isPackageInstalled(context, PermissionsUtils.PACKAGE_INTERNET_HELPER)
             val hasPermission = PermissionsUtils.checkPermission(context, PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)
             if (!installed || !hasPermission) {
                 LOG.error("Cannot bind to {}: installed={}, hasPermission={}", action, installed, hasPermission)

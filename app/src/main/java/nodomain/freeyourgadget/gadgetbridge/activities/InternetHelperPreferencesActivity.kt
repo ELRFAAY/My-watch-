@@ -39,7 +39,7 @@ class InternetHelperPreferencesActivity : AbstractSettingsActivityV2() {
                 setPreferencesFromResource(R.xml.internethelper_preferences, rootKey)
                 val installWarning =
                     findPreference<Preference>("pref_key_internethelper_not_installed")
-                if (AndroidUtils.isPackageInstalled(PACKAGE_INTERNET_HELPER)) {
+                if (AndroidUtils.isPackageInstalled(requireContext(), PACKAGE_INTERNET_HELPER)) {
                     installWarning?.isVisible = false
                 } else {
                     installWarning?.setOnPreferenceClickListener {

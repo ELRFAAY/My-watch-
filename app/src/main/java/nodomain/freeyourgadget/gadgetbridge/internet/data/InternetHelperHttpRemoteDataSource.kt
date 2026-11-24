@@ -124,7 +124,7 @@ class InternetHelperHttpRemoteDataSource @Inject constructor(
      */
     fun ensureBoundBlocking(timeoutMs: Long = 3000): Boolean {
         if (httpService != null) return true
-        if (!AndroidUtils.isPackageInstalled(PermissionsUtils.PACKAGE_INTERNET_HELPER)
+        if (!AndroidUtils.isPackageInstalled(context, PermissionsUtils.PACKAGE_INTERNET_HELPER)
             || !PermissionsUtils.checkPermission(context, PermissionsUtils.CUSTOM_PERM_INTERNET_HELPER)
         ) return false
         val latch = CountDownLatch(1)

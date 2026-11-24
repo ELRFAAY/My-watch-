@@ -201,7 +201,7 @@ public class OsmandEventReceiver {
     public List<CharSequence> findInstalledOsmandPackages() {
         List<CharSequence> installedPackages = new ArrayList<>();
         for (String knownPackage : app.getBaseContext().getResources().getStringArray(R.array.osmand_package_names)) {
-            if (AndroidUtils.isPackageInstalled(knownPackage)) {
+            if (AndroidUtils.isPackageInstalled(app, knownPackage)) {
                 installedPackages.add(knownPackage);
             }
         }

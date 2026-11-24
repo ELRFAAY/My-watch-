@@ -247,7 +247,7 @@ public class CatimaManager {
     public List<CharSequence> findInstalledCatimaPackages() {
         final List<CharSequence> installedCatimaPackages = new ArrayList<>();
         for (final String knownPackage : CatimaContentProvider.KNOWN_PACKAGES) {
-            if (AndroidUtils.isPackageInstalled(knownPackage)) {
+            if (AndroidUtils.isPackageInstalled(context, knownPackage)) {
                 installedCatimaPackages.add(knownPackage);
             }
         }

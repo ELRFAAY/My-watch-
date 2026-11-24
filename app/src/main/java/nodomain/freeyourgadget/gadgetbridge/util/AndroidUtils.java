@@ -338,9 +338,9 @@ public class AndroidUtils {
         }
     }
 
-    public static boolean isPackageInstalled(final String packageName) {
+    public static boolean isPackageInstalled(final Context context, final String packageName) {
         try {
-            return GBApplication.getContext().getPackageManager().getApplicationInfo(packageName, 0).enabled;
+            return context.getPackageManager().getApplicationInfo(packageName, 0).enabled;
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }

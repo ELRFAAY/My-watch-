@@ -136,7 +136,7 @@ enum class GBPermission(
     ) {
         override fun isAvailable(context: Context): Boolean {
             return !GBApplication.hasDirectInternetAccess() &&
-                AndroidUtils.isPackageInstalled(PermissionsUtils.PACKAGE_INTERNET_HELPER)
+                AndroidUtils.isPackageInstalled(context, PermissionsUtils.PACKAGE_INTERNET_HELPER)
         }
     },
     DISPLAY_OVER(
