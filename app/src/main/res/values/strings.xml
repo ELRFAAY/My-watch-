@@ -3907,6 +3907,52 @@
     <string name="devicetype_galaxybuds_2" translatable="false">Galaxy Buds2</string>
     <string name="devicetype_galaxybuds_2_pro" translatable="false">Galaxy Buds2 Pro</string>
     <string name="devicetype_galaxybuds_3_pro" translatable="false">Galaxy Buds3 Pro</string>
+    <string name="devicetype_qcy_t13_anc2" translatable="false">QCY T13 ANC2</string>
+    <string name="qcy_disable_touch">Disable touch controls</string>
+    <string name="qcy_sleep_mode_summary">Touch controls stay off until the earbuds are placed back in the charging case</string>
+    <string name="qcy_rename_device_summary">Change the Bluetooth name of the earbuds. Restart the earbuds for the new name to take effect.</string>
+    <string name="qcy_power_off_timer_title">Start power off timer</string>
+    <string name="qcy_power_off_timer_summary">Start a timer that powers the earbuds off after the selected time. 0 disables the timer.</string>
+    <string name="qcy_power_off_minutes" translatable="false">%.0f min</string>
+    <string name="qcy_power_off_now_summary">Power the earbuds off immediately</string>
+    <string name="qcy_reset_default_summary">Reset touch controls, equalizer and other settings to their factory defaults</string>
+    <string name="qcy_reset_default_confirm">Reset touch controls, equalizer and other settings to their factory defaults?</string>
+    <string name="qcy_delete_pairing">Delete pairing records</string>
+    <string name="qcy_delete_pairing_summary">Delete the earbuds\' Bluetooth pairing records</string>
+    <string name="qcy_delete_pairing_confirm">Delete the earbuds\' pairing records? The earbuds will disconnect from this phone.</string>
+    <string name="qcy_quadruple_tap">Quadruple Tap</string>
+    <string name="qcy_balance_summary">Shift the sound towards the left (-) or right (+) earbud</string>
+    <string name="qcy_eq_preset_factory">QCY default</string>
+    <string name="qcy_eq_preset_flat">Flat</string>
+    <string name="qcy_eq_preset_name">Preset name</string>
+    <string name="qcy_eq_preset_name_summary">Name used when saving the current curve (up to 5 characters)</string>
+    <string name="qcy_eq_save_preset_summary">Read the current curve from the earbuds and save it as a preset in Gadgetbridge</string>
+    <string name="qcy_eq_delete_preset_summary">Delete the saved preset currently selected above</string>
+    <string name="qcy_eq_reapply">Re-apply equalizer</string>
+    <string name="qcy_eq_reapply_summary">Write the selected preset to the earbuds again, for example after taking them out of the case</string>
+    <string name="qcy_eq_delete_preset_confirm">Delete the selected saved EQ preset?</string>
+    <string name="qcy_eq_preset_saved">Saved EQ preset \"%1$s\"</string>
+    <string name="qcy_eq_preset_deleted">Deleted EQ preset \"%1$s\"</string>
+    <string name="qcy_eq_preset_name_required">Enter a preset name first</string>
+    <string name="qcy_eq_preset_no_selection">Select one of your saved presets first</string>
+    <string name="qcy_eq_preset_limit_reached">No free preset slots left</string>
+    <string name="qcy_eq_band_db" translatable="false">%.0f dB</string>
+    <string name="qcy_eq_master_gain_value">%.1f dB (automatic anti-clipping)</string>
+    <string name="qcy_eq_band_30" translatable="false">30 Hz</string>
+    <string name="qcy_eq_band_60" translatable="false">60 Hz</string>
+    <string name="qcy_eq_band_200" translatable="false">200 Hz</string>
+    <string name="qcy_eq_band_300" translatable="false">300 Hz</string>
+    <string name="qcy_eq_band_500" translatable="false">500 Hz</string>
+    <string name="qcy_eq_band_1800" translatable="false">1.8 kHz</string>
+    <string name="qcy_eq_band_2600" translatable="false">2.6 kHz</string>
+    <string name="qcy_eq_band_6500" translatable="false">6.5 kHz</string>
+    <string name="qcy_eq_band_12000" translatable="false">12 kHz</string>
+    <string name="qcy_eq_band_16000" translatable="false">16 kHz</string>
+    <string name="qcy_find_no_audio">Earbuds are not connected for audio playback</string>
+    <string name="qcy_pairing_audio_title">Connect the earbuds for audio</string>
+    <string name="qcy_pairing_audio_message">The earbuds are connected to Gadgetbridge for their settings. To use them for music and calls, open the Bluetooth settings and connect to \"%1$s\".</string>
+    <string name="qcy_pairing_audio_open_settings">Open Bluetooth settings</string>
+    <string name="qcy_pairing_audio_later">Not now</string>
     <string name="devicetype_sanitas_sbm_67" translatable="false">Sanitas SBM67</string>
     <string name="devicetype_silvercrest_sbm_67" translatable="false">SilverCrest SBM67</string>
     <string name="devicetype_beurer_bm_59" translatable="false">Beurer BM59</string>

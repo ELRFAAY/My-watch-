@@ -541,6 +541,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.polar.PolarH10DeviceCoordina
 import nodomain.freeyourgadget.gadgetbridge.devices.polar.PolarH9DeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.bose.NC700Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.bose.QC35Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.qcy.QCYT13Anc2Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.qhybrid.QHybridCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.qnscale.QnScaleCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.realme.RealmeBudsAir5ProCoordinator;
@@ -1113,6 +1114,7 @@ public enum DeviceType {
     GALAXY_BUDS2(GalaxyBuds2DeviceCoordinator::new),
     GALAXY_BUDS2_PRO(GalaxyBuds2ProDeviceCoordinator::new),
     GALAXY_BUDS3_PRO(GalaxyBuds3ProDeviceCoordinator::new),
+    QCY_T13_ANC2(QCYT13Anc2Coordinator::new),
     SONY_WH_1000XM3(SonyWH1000XM3Coordinator::new),
     SONY_WF_SP800N(SonyWFSP800NCoordinator::new),
     SONY_WI_C100(SonyWIC100Coordinator::new),

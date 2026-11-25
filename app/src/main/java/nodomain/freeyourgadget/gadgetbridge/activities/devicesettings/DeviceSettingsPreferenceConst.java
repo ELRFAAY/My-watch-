@@ -443,6 +443,53 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_BASEUS_LOW_LATENCY = "baseus_low_latency";
     public static final String PREF_UGREEN_HIGH_QUALITY = "ugreen_high_quality";
 
+    public static final String PREF_QCY_ANC_MODE = "pref_qcy_anc_mode";
+    // QCY ADV type 10: touch controls are disabled until the buds are put back in the case
+    public static final String PREF_QCY_SLEEP_MODE = "pref_qcy_sleep_mode";
+    // QCY device management
+    public static final String PREF_QCY_DEVICE_NAME = "pref_qcy_device_name";
+    public static final String PREF_QCY_POWER_OFF_TIMER = "pref_qcy_power_off_timer";
+    public static final String PREF_QCY_DISCONNECT_POWER_OFF = "pref_qcy_disconnect_power_off";
+    public static final String PREF_QCY_POWER_OFF_NOW = "pref_qcy_power_off_now";
+    public static final String PREF_QCY_RESET_DEFAULT = "pref_qcy_reset_default";
+    public static final String PREF_QCY_DELETE_PAIRING = "pref_qcy_delete_pairing";
+
+    // QCY touch gesture remapping (ADV attribute 2)
+    public static final String PREF_QCY_KEY_LEFT_SINGLE = "pref_qcy_key_left_single";
+    public static final String PREF_QCY_KEY_LEFT_DOUBLE = "pref_qcy_key_left_double";
+    public static final String PREF_QCY_KEY_LEFT_TRIPLE = "pref_qcy_key_left_triple";
+    public static final String PREF_QCY_KEY_LEFT_QUADRUPLE = "pref_qcy_key_left_quadruple";
+    public static final String PREF_QCY_KEY_LEFT_HOLD = "pref_qcy_key_left_hold";
+    public static final String PREF_QCY_KEY_RIGHT_SINGLE = "pref_qcy_key_right_single";
+    public static final String PREF_QCY_KEY_RIGHT_DOUBLE = "pref_qcy_key_right_double";
+    public static final String PREF_QCY_KEY_RIGHT_TRIPLE = "pref_qcy_key_right_triple";
+    public static final String PREF_QCY_KEY_RIGHT_QUADRUPLE = "pref_qcy_key_right_quadruple";
+    public static final String PREF_QCY_KEY_RIGHT_HOLD = "pref_qcy_key_right_hold";
+
+    // QCY equalizer (custom command 0x20, tunneled in RCSP command 0xFF)
+    public static final String PREF_QCY_EQ_PRESET = "pref_qcy_eq_preset";
+    public static final String PREF_QCY_EQ_BAND_0 = "pref_qcy_eq_band_0";
+    public static final String PREF_QCY_EQ_BAND_1 = "pref_qcy_eq_band_1";
+    public static final String PREF_QCY_EQ_BAND_2 = "pref_qcy_eq_band_2";
+    public static final String PREF_QCY_EQ_BAND_3 = "pref_qcy_eq_band_3";
+    public static final String PREF_QCY_EQ_BAND_4 = "pref_qcy_eq_band_4";
+    public static final String PREF_QCY_EQ_BAND_5 = "pref_qcy_eq_band_5";
+    public static final String PREF_QCY_EQ_BAND_6 = "pref_qcy_eq_band_6";
+    public static final String PREF_QCY_EQ_BAND_7 = "pref_qcy_eq_band_7";
+    public static final String PREF_QCY_EQ_BAND_8 = "pref_qcy_eq_band_8";
+    public static final String PREF_QCY_EQ_BAND_9 = "pref_qcy_eq_band_9";
+    // Automatic preamp that keeps boosted curves from clipping (read-only)
+    public static final String PREF_QCY_EQ_MASTER_GAIN = "pref_qcy_eq_master_gain";
+    // Custom preset library (the earbuds only store the active curve)
+    public static final String PREF_QCY_EQ_PRESET_NAME = "pref_qcy_eq_preset_name";
+    public static final String PREF_QCY_EQ_SAVE_PRESET = "pref_qcy_eq_save_preset";
+    public static final String PREF_QCY_EQ_DELETE_PRESET = "pref_qcy_eq_delete_preset";
+    public static final String PREF_QCY_EQ_REAPPLY = "pref_qcy_eq_reapply";
+    public static final String PREF_QCY_EQ_SAVED_PRESETS = "pref_qcy_eq_saved_presets";
+
+    // QCY sound channel balance (ADV attribute 12), -50 = left, 0 = center, 50 = right
+    public static final String PREF_QCY_BALANCE = "pref_qcy_balance";
+
     public static final String PREF_SOUNDPEATS_ANC_MODE = "soundpeats_anc_mode";
     public static final String PREF_SOUNDPEATS_GAME_MODE = "soundpeats_game_mode";
     public static final String PREF_SOUNDPEATS_MOVIE_MODE = "soundpeats_movie_mode";

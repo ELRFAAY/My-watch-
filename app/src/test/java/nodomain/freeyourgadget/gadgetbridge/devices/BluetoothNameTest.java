@@ -30,6 +30,8 @@ public class BluetoothNameTest extends TestBase {
             put("Bowie MC1 Pro", null); // #7340
             put("Baseus Bowie MC1 Pro", null); // #7340
             put("SOUNDPEATS Q3 Pro", DeviceType.SOUNDPEATS_Q3_PRO); // #7285
+            put("QCY T13 ANC2", null); // audio device, paired in the system Bluetooth settings
+            put("QCY T13 ANC2-APP", DeviceType.QCY_T13_ANC2);
             put("Active 2 NFC (Round)", DeviceType.AMAZFITACTIVE2NFC);
             put("Amazfit Balance 3", DeviceType.AMAZFITBALANCE3); // #6895
             put("Balance 3", DeviceType.AMAZFITBALANCE3); // #6895
