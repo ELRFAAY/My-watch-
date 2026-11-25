@@ -483,12 +483,29 @@ public class MisfitWatchAdapter extends WatchAdapter {
             throw new IllegalArgumentException("Activity file size mismatch: header="
                     + fileSize + ", actual=" + data.length);
         }
+        // Sanity-check the timestamp before storing anything: a corrupt header must not
+        // scatter samples across the database. Fossil Q hardware is 2016+.
+        final long nowSeconds = System.currentTimeMillis() / 1000L;
+        if (baseTimestamp < 1451606400L /* 2016-01-01 */ || baseTimestamp > nowSeconds + 86400L) {
+            logger.warn("Skipping activity file with implausible timestamp {} ({})",
+                    baseTimestamp, new Date((long) baseTimestamp * 1000));
+            return 0;
+        }
 
         logger.info("Activity file v{}: size={}, timestamp={} ({}), metadataField={}, tz=UTC+{}",
                 version, fileSize, baseTimestamp, new Date((long) baseTimestamp * 1000),
                 metadataField, tzOffset / 60);
 
         int dataStart = 44;
+        // Every Misfit-platform activity file seen so far begins its payload with the
+        // constant marker pair 0x01CB 0xFEFE. That is a preamble shared by all files
+        // (including empty ones), not per-minute activity, and decoding it as data adds
+        // exactly 264 phantom steps to every file. Skip it.
+        if (data.length >= dataStart + 8
+                && buf.getShort(dataStart) == (short) 0x01CB
+                && buf.getShort(dataStart + 2) == (short) 0xFEFE) {
+            dataStart += 4;
+        }
         int payloadBytes = data.length - dataStart - 4;
         if ((payloadBytes & 1) != 0) {
             throw new IllegalArgumentException("Activity payload length is not aligned to 16-bit intervals");
@@ -517,6 +534,11 @@ public class MisfitWatchAdapter extends WatchAdapter {
                 byte wearType = WEAR_TYPE_WEARING;
 
                 if (raw == 0) {
+                    steps = 0;
+                    wearType = WEAR_TYPE_NOT_WEARING;
+                } else if (raw == 0xFEFE) {
+                    // End-of-stream / no-data marker. Must not be decoded as activity:
+                    // 0xFE & 0xFE would yield 254 steps per occurrence.
                     steps = 0;
                     wearType = WEAR_TYPE_NOT_WEARING;
                 } else if (raw == 1) {
