@@ -144,10 +144,14 @@ public class MisfitWatchAdapter extends WatchAdapter {
     private SetTimeRequest prepareSetTimeRequest() {
         long millis = System.currentTimeMillis();
         TimeZone zone = new GregorianCalendar().getTimeZone();
+        // getDSTSavings() is the shift the zone applies *while DST is in effect*, not
+        // whether it is in effect now, so rawOffset + dstSavings always yields the summer
+        // offset and the watch runs an hour fast all winter. getOffset(millis) resolves
+        // the real offset for this instant (EST -300, EDT -240).
         return new SetTimeRequest(
                 (int) (millis / 1000 + getDeviceSupport().getTimeOffset() * 60),
                 (short) (millis % 1000),
-                (short) ((zone.getRawOffset() + zone.getDSTSavings()) / 60000));
+                (short) (zone.getOffset(millis) / 60000));
     }
 
 
