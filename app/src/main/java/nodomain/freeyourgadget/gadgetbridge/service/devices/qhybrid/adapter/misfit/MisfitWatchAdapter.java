@@ -128,9 +128,12 @@ public class MisfitWatchAdapter extends WatchAdapter {
         requestQueue.add(new ActivityPointGetRequest());
         requestQueue.add(prepareSetTimeRequest());
         requestQueue.add(new AnimationRequest());
-        if (supportsActivityHand()) {
-            requestQueue.add(new SetCurrentStepCountRequest((int) (999999 * getDeviceSupport().calculateNotificationProgress())));
-        }
+        // Position the activity hand from pending notifications. This is upstream's
+        // unconditional behaviour: the write is fire-and-forget and models without an
+        // activity hand ignore it. Do not gate it on supportsActivityHand() here — the
+        // model (2a24) is read after the firmware (2a26), so getModel() is null on a
+        // fresh add and the capability switch throws an NPE, aborting initialization.
+        requestQueue.add(new SetCurrentStepCountRequest((int) (999999 * getDeviceSupport().calculateNotificationProgress())));
 
         queueWrite(new GetCurrentStepCountRequest());
 
