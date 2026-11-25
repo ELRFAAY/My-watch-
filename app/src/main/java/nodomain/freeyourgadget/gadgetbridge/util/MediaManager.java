@@ -77,10 +77,6 @@ public class MediaManager {
     public boolean onSetMusicInfo(MusicSpec musicSpec) {
         if (musicSpec != null && !musicSpec.equals(bufferMusicSpec)) {
             bufferMusicSpec = musicSpec;
-            if (bufferMusicStateSpec != null) {
-                bufferMusicStateSpec.setState((byte) 0);
-                bufferMusicStateSpec.setPosition(0);
-            }
             return true;
         }
         return false;
