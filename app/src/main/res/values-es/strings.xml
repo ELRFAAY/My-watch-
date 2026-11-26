@@ -4611,4 +4611,12 @@
     <string name="duration_short_year">1a</string>
     <string name="workout_muscles_used">Músculos trabajados</string>
     <string name="workout_muscles_none">No se seleccionó ningún ejercicio en el reloj para este entrenamiento</string>
+    <string name="zepp_os_command_console">Consola de comandos Zepp OS</string>
+    <string name="zepp_os_command_console_summary">Envía secuencias de payloads 2021 y lee las respuestas del reloj</string>
+    <string name="zepp_os_console_endpoint">Endpoint</string>
+    <string name="zepp_os_console_encrypted">Cifrado</string>
+    <string name="zepp_os_console_delay">Retardo ms</string>
+    <string name="zepp_os_console_run">Ejecutar</string>
+    <string name="zepp_os_console_clear">Limpiar</string>
+    <string name="zepp_os_console_started">Script iniciado; revisa el log</string>
 </resources>
