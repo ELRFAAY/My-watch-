@@ -109,6 +109,7 @@ public class MisfitWatchAdapter extends WatchAdapter {
 
     private UploadFileRequest uploadFileRequest;
     private Request fileRequest = null;
+    private boolean saveRawActivityFiles = false;
 
     private final Queue<Request> requestQueue = new ArrayDeque<>();
 
@@ -122,6 +123,9 @@ public class MisfitWatchAdapter extends WatchAdapter {
 
     @Override
     public void initialize() {
+        saveRawActivityFiles = getDeviceSpecificPreferences().getBoolean(
+                DeviceSettingsPreferenceConst.PREF_HYBRID_HR_SAVE_RAW_ACTIVITY_FILES, false);
+
         requestQueue.add(new GetStepGoalRequest());
         requestQueue.add(new GetVibrationStrengthRequest());
         requestQueue.add(new GetTimezoneOffsetRequest());
@@ -441,6 +445,10 @@ public class MisfitWatchAdapter extends WatchAdapter {
     }
 
     private void saveRawFile(byte[] data, int handle) {
+        // Opt-in, as in the Fossil Q adapters: otherwise files accumulate on every sync.
+        if (!saveRawActivityFiles) {
+            return;
+        }
         try {
             File dir = new File(getContext().getExternalFilesDir(null), "misfit_raw");
             dir.mkdirs();
@@ -856,6 +864,10 @@ public class MisfitWatchAdapter extends WatchAdapter {
                 int strength = vibPref > 0 ? (vibPref + 1) * 25 : 0;
                 logger.info("Sending vibration strength to watch: {}", strength);
                 setVibrationStrength((short) strength);
+                break;
+            case DeviceSettingsPreferenceConst.PREF_HYBRID_HR_SAVE_RAW_ACTIVITY_FILES:
+                saveRawActivityFiles = getDeviceSpecificPreferences().getBoolean(
+                        DeviceSettingsPreferenceConst.PREF_HYBRID_HR_SAVE_RAW_ACTIVITY_FILES, false);
                 break;
         }
     }
