@@ -79,6 +79,15 @@ class QHybridCoordinator : AbstractBLEDeviceCoordinator() {
         return true
     }
 
+    override fun supportsSleepMeasurement(device: GBDevice): Boolean {
+        // Opted out for now; GB's built-in sleep estimation will have to be wired up for Misfit later.
+        val model = device.model
+        if (model == "HW.0.0" || model == "HL.0.0" || model == "B0.0.0") {
+            return false
+        }
+        return super.supportsSleepMeasurement(device)
+    }
+
     override fun supportsRecordedActivities(device: GBDevice): Boolean {
         return isHybridHR(device)
     }
