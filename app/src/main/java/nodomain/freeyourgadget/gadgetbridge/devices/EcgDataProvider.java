@@ -20,7 +20,7 @@ public interface EcgDataProvider {
     List<EcgRecord> getRecords();
 
     /**
-     * Returns the values of a record as the device sent them, at the sample rate of the record.
+     * Returns the values of a record in millivolts, at the sample rate of the record.
      */
     @NonNull
     float[] getSamples(@NonNull EcgRecord record);

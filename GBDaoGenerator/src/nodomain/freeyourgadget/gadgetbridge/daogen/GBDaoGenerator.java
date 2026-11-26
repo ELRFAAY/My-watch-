@@ -112,7 +112,7 @@ public class GBDaoGenerator {
             outputDir.mkdirs();
         }
 
-        final Schema schema = new Schema(163, MAIN_PACKAGE + ".entities");
+        final Schema schema = new Schema(164, MAIN_PACKAGE + ".entities");
 
         final List<Entity> sampleProvidersToGenerate = new LinkedList<>();
         final List<Entity> batterySampleProvidersToGenerate = new LinkedList<>();
@@ -190,6 +190,8 @@ public class GBDaoGenerator {
         addLaxasFitActivitySample(schema, user, device);
         addPineTimeActivitySample(schema, user, device);
         addPolarH10ActivitySample(schema, user, device);
+        final Entity polarEcgSummary = addPolarEcgSummarySample(schema, user, device);
+        addPolarEcgDataSample(schema, polarEcgSummary);
         addWithingsSteelHRActivitySample(schema, user, device);
         addWithingsScanwatchActivitySample(schema, user, device);
         addWithingsBreathingDisturbanceSample(schema, user, device);
@@ -2231,6 +2233,43 @@ public class GBDaoGenerator {
         addCommonActivitySampleProperties("AbstractActivitySample", sample, user, device);
         sample.addIntProperty(SAMPLE_HEART_RATE).notNull().codeBeforeGetterAndSetter(OVERRIDE);
         return sample;
+    }
+
+    /**
+     * An ECG recorded on the phone from a Polar sensor over the PMD service. Timestamps are in
+     * milliseconds; {@code endTimestamp} is null while the recording is in progress.
+     * {@code sampleRate} is the nominal rate the sensor was asked for, {@code measuredSampleRate}
+     * the rate measured over the sensor timestamps when the recording closed (null if too short
+     * or not trustworthy), {@code gapCount} the number of holes in the samples.
+     */
+    private static Entity addPolarEcgSummarySample(final Schema schema, final Entity user, final Entity device) {
+        final Entity ecgSummary = addEntity(schema, "PolarEcgSummarySample");
+        ecgSummary.addLongProperty("ecgId").primaryKey().autoincrement();
+        final Property deviceId = ecgSummary.addLongProperty("deviceId").notNull().getProperty();
+        ecgSummary.addToOne(device, deviceId);
+        final Property userId = ecgSummary.addLongProperty("userId").notNull().getProperty();
+        ecgSummary.addToOne(user, userId);
+        ecgSummary.addLongProperty("startTimestamp").notNull().index();
+        ecgSummary.addLongProperty("endTimestamp");
+        ecgSummary.addFloatProperty("sampleRate").notNull();
+        ecgSummary.addFloatProperty("measuredSampleRate");
+        ecgSummary.addIntProperty("gapCount");
+        return ecgSummary;
+    }
+
+    /**
+     * A chunk of consecutive ECG samples of a {@code PolarEcgSummarySample}. {@code samples} holds
+     * {@code sampleCount} values as int32 little-endian, in microvolts as the sensor reports them;
+     * the first one is sample {@code firstSampleIndex} of the recording.
+     */
+    private static Entity addPolarEcgDataSample(final Schema schema, final Entity summaryEntity) {
+        final Entity ecgDataSample = addEntity(schema, "PolarEcgDataSample");
+        final Property ecgId = ecgDataSample.addLongProperty("ecgId").primaryKey().notNull().getProperty();
+        ecgDataSample.addToOne(summaryEntity, ecgId);
+        ecgDataSample.addIntProperty("firstSampleIndex").notNull().primaryKey();
+        ecgDataSample.addIntProperty("sampleCount").notNull();
+        ecgDataSample.addByteArrayProperty("samples").notNull();
+        return ecgDataSample;
     }
 
     private static Entity addWithingsSteelHRActivitySample(Schema schema, Entity user, Entity device) {

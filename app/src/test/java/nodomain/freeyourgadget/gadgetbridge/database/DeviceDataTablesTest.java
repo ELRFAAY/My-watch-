@@ -16,6 +16,9 @@ import nodomain.freeyourgadget.gadgetbridge.entities.GenericHeartRateSampleDao;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiWorkoutDataSample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiWorkoutSummarySample;
 import nodomain.freeyourgadget.gadgetbridge.entities.HuaweiWorkoutSummarySampleDao;
+import nodomain.freeyourgadget.gadgetbridge.entities.PolarEcgDataSample;
+import nodomain.freeyourgadget.gadgetbridge.entities.PolarEcgSummarySample;
+import nodomain.freeyourgadget.gadgetbridge.entities.PolarEcgSummarySampleDao;
 import nodomain.freeyourgadget.gadgetbridge.entities.User;
 import nodomain.freeyourgadget.gadgetbridge.test.TestBase;
 
@@ -34,6 +37,7 @@ public class DeviceDataTablesTest extends TestBase {
         assertDeviceData(deleted, 0);
         assertDeviceData(kept, 1);
         assertEquals(1, daoSession.getHuaweiWorkoutDataSampleDao().count());
+        assertEquals(1, daoSession.getPolarEcgDataSampleDao().count());
     }
 
     @Test
@@ -51,6 +55,7 @@ public class DeviceDataTablesTest extends TestBase {
         assertDeviceData(orphaned, 0);
         assertDeviceData(kept, 1);
         assertEquals(1, daoSession.getHuaweiWorkoutDataSampleDao().count());
+        assertEquals(1, daoSession.getPolarEcgDataSampleDao().count());
     }
 
     @Test
@@ -73,6 +78,8 @@ public class DeviceDataTablesTest extends TestBase {
         assertEquals(Integer.valueOf(1), rowCounts.get("GENERIC_HEART_RATE_SAMPLE"));
         assertEquals(Integer.valueOf(1), rowCounts.get("HUAWEI_WORKOUT_SUMMARY_SAMPLE"));
         assertEquals(Integer.valueOf(1), rowCounts.get("HUAWEI_WORKOUT_DATA_SAMPLE"));
+        assertEquals(Integer.valueOf(1), rowCounts.get("POLAR_ECG_SUMMARY_SAMPLE"));
+        assertEquals(Integer.valueOf(1), rowCounts.get("POLAR_ECG_DATA_SAMPLE"));
     }
 
     private void insertDeviceData(final Device device, final User user) {
@@ -89,6 +96,15 @@ public class DeviceDataTablesTest extends TestBase {
         final long workoutId = daoSession.getHuaweiWorkoutSummarySampleDao().insert(summary);
 
         daoSession.getHuaweiWorkoutDataSampleDao().insert(new HuaweiWorkoutDataSample(workoutId, 1000));
+
+        final PolarEcgSummarySample ecgSummary = new PolarEcgSummarySample();
+        ecgSummary.setDeviceId(device.getId());
+        ecgSummary.setUserId(user.getId());
+        ecgSummary.setStartTimestamp(1000L);
+        ecgSummary.setEndTimestamp(2000L);
+        ecgSummary.setSampleRate(130f);
+        final long ecgId = daoSession.getPolarEcgSummarySampleDao().insert(ecgSummary);
+        daoSession.getPolarEcgDataSampleDao().insert(new PolarEcgDataSample(ecgId, 0, 1, new byte[]{100, 0, 0, 0}));
     }
 
     private void assertDeviceData(final Device device, final long expected) {
@@ -98,6 +114,10 @@ public class DeviceDataTablesTest extends TestBase {
 
         assertEquals(expected, daoSession.getHuaweiWorkoutSummarySampleDao().queryBuilder()
             .where(HuaweiWorkoutSummarySampleDao.Properties.DeviceId.eq(device.getId()))
+            .count());
+
+        assertEquals(expected, daoSession.getPolarEcgSummarySampleDao().queryBuilder()
+            .where(PolarEcgSummarySampleDao.Properties.DeviceId.eq(device.getId()))
             .count());
     }
 }
