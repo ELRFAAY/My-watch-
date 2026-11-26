@@ -5977,6 +5977,9 @@ The result is the average of all the measurements.</string>
     <string name="recovery_heart_rate">Recovery Heart rate</string>
     <string name="huawei_send_gps_and_time_title">Send GPS and Time to device</string>
     <string name="huawei_send_gps_and_time_summary">Send GPS and Time to device for weather and search stars optimization. Location should be set in the settings</string>
+    <string name="pref_huawei_ephemeris_folder_title">Ephemeris folder</string>
+    <string name="pref_huawei_ephemeris_folder_summary">Select a folder containing ephemeris.zip with AGPS data to upload to the device. If not set, the file is read from the Gadgetbridge external files directory.</string>
+    <string name="pref_huawei_ephemeris_folder_permission_failed">Could not keep access to the selected folder</string>
     <string name="garmin_mlr_protocol">Multi-Link Reliable Protocol</string>
     <string name="garmin_prg_transfer_mlr_title">Install PRG files using MLR</string>
     <string name="garmin_prg_transfer_mlr_summary">Faster file transfer, but might be unstable.</string>

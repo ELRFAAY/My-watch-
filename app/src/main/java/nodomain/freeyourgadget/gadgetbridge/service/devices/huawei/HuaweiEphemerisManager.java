@@ -16,6 +16,11 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.huawei;
 
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.net.Uri;
+import android.provider.DocumentsContract;
 import android.text.TextUtils;
 
 import com.google.gson.JsonArray;
@@ -26,8 +31,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
@@ -39,6 +46,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipException;
 import java.util.zip.ZipFile;
 
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.SendEphemerisDataRequestResponse;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.SendEphemerisFileConsultResponse;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.SendEphemerisFileListResponse;
@@ -231,6 +240,64 @@ public class HuaweiEphemerisManager {
         return false;
     }
 
+    /**
+     * Returns the ephemeris.zip to use: the one in the user-configured SAF folder if set and
+     * readable (copied to the cache so the random-access ZipFile logic can be used unchanged),
+     * or the file in the external files directory as the default.
+     */
+    private File getEphemerisFile() {
+        final Context context = support.getContext();
+        final File defaultFile = new File(context.getExternalFilesDir(null), "ephemeris.zip");
+        final SharedPreferences devicePrefs = GBApplication.getDeviceSpecificSharedPrefs(support.getDevice().getAddress());
+        final String folderUriString = devicePrefs.getString(HuaweiConstants.PREF_HUAWEI_EPHEMERIS_FOLDER, null);
+        if (TextUtils.isEmpty(folderUriString)) {
+            return defaultFile;
+        }
+        try {
+            final Uri zipUri = findFileInTree(context, Uri.parse(folderUriString), "ephemeris.zip");
+            if (zipUri == null) {
+                LOG.info("Ephemeris: no ephemeris.zip found in configured folder, using default file");
+                return defaultFile;
+            }
+            // keyed per device: several Huawei devices can be connected at once, each
+            // with its own manager thread; a shared name would race one device's
+            // ZipFile reads against another device's copy
+            final File cachedFile = new File(context.getCacheDir(),
+                    "ephemeris-" + support.getDevice().getAddress() + ".zip");
+            try (InputStream in = context.getContentResolver().openInputStream(zipUri);
+                 OutputStream out = new FileOutputStream(cachedFile)) {
+                final byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n);
+                }
+            }
+            return cachedFile;
+        } catch (final Exception e) {
+            LOG.warn("Ephemeris: failed to read ephemeris.zip from configured folder, using default file", e);
+            return defaultFile;
+        }
+    }
+
+    private Uri findFileInTree(final Context context, final Uri treeUri, final String fileName) {
+        try (Cursor cursor = context.getContentResolver().query(
+                DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, DocumentsContract.getTreeDocumentId(treeUri)),
+                new String[]{
+                        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                },
+                null, null, null)) {
+            while (cursor.moveToNext()) {
+                if (fileName.equals(cursor.getString(1))) {
+                    return DocumentsContract.buildDocumentUriUsingTree(treeUri, cursor.getString(0));
+                }
+            }
+        } catch (final Exception e) {
+            LOG.warn("Ephemeris: failed to query configured folder {}", treeUri, e);
+        }
+        return null;
+    }
+
     public void handleOperatorRequest(byte operationInfo, int operationTime) {
         LOG.debug("handleOperatorRequest: operationInfo {} operationTime: {}", operationInfo, operationTime);
         //TODO:
@@ -241,8 +308,7 @@ public class HuaweiEphemerisManager {
 
             int responseCode = 100000;
             try {
-                File filesDir = support.getContext().getExternalFilesDir(null);
-                File file = new File(filesDir, "ephemeris.zip");
+                File file = getEphemerisFile();
                 if (!file.exists()) {
                     throw new Exception("Ephemeris file does not exists");
                 }
@@ -296,8 +362,7 @@ public class HuaweiEphemerisManager {
         byte status = 0x3; // ready to download
 
         try {
-            File filesDir = support.getContext().getExternalFilesDir(null);
-            File file = new File(filesDir, "ephemeris.zip");
+            File file = getEphemerisFile();
             if (!file.exists()) {
                 throw new Exception("Ephemeris file does not exists");
             }
@@ -461,8 +526,7 @@ public class HuaweiEphemerisManager {
         int responseCode = 0;
         try {
 
-            File filesDir = support.getContext().getExternalFilesDir(null);
-            File file = new File(filesDir, "ephemeris.zip");
+            File file = getEphemerisFile();
             if (!file.exists()) {
                 throw new Exception("Ephemeris handleSingleFileIncomingRequest file does not exists");
             }

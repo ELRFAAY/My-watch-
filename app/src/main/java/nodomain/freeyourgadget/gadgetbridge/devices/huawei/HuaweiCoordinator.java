@@ -501,6 +501,8 @@ public abstract class HuaweiCoordinator extends AbstractDeviceCoordinator {
 
         // Workout
         if (deviceState.supportsSendingGps())
+            deviceSpecificSettings.addRootScreen(DeviceSpecificSettingsScreen.WORKOUT, R.xml.devicesettings_huawei_ephemeris);
+        if (deviceState.supportsSendingGps())
             deviceSpecificSettings.addRootScreen(DeviceSpecificSettingsScreen.WORKOUT, R.xml.devicesettings_workout_send_gps_to_band);
 
         if (deviceState.supportsTrack() || deviceState.supportsHeartRateZones())

@@ -18,9 +18,13 @@ package nodomain.freeyourgadget.gadgetbridge.devices.huawei;
 
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Parcel;
+import android.text.TextUtils;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.SwitchPreferenceCompat;
@@ -30,6 +34,7 @@ import java.util.Set;
 import java.util.Collections;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsCustomizer;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsHandler;
@@ -40,6 +45,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiWorkout
 import nodomain.freeyourgadget.gadgetbridge.activities.workouts.WorkoutUploadWorker;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
+import nodomain.freeyourgadget.gadgetbridge.util.UriUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.XTimePreference;
 
 import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.*;
@@ -63,6 +69,7 @@ import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstant
 import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_WORKMODE;
 import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_WHEELCHAIR_MODE;
 import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_ARTERIAL_STIFFNESS_DETECTION_SWITCH;
+import static nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiConstants.PREF_HUAWEI_EPHEMERIS_FOLDER;
 
 public class HuaweiSettingsCustomizer implements DeviceSpecificSettingsCustomizer {
     final GBDevice device;
@@ -226,6 +233,35 @@ public class HuaweiSettingsCustomizer implements DeviceSpecificSettingsCustomize
             Map<String, String> countries = HuaweiUtil.getCountriesMap();
             countryCodeList.setEntries(countries.keySet().toArray(new String[0]));
             countryCodeList.setEntryValues(countries.values().toArray(new String[0]));
+        }
+
+        final Preference ephemerisFolder = handler.findPreference(PREF_HUAWEI_EPHEMERIS_FOLDER);
+        if (ephemerisFolder != null) {
+            final SharedPreferences devicePrefs = GBApplication.getDeviceSpecificSharedPrefs(device.getAddress());
+            final String storedFolder = devicePrefs.getString(PREF_HUAWEI_EPHEMERIS_FOLDER, "");
+            if (!TextUtils.isEmpty(storedFolder)) {
+                ephemerisFolder.setSummary(UriUtils.INSTANCE.resolveLocationSummary(handler.getContext(), storedFolder));
+            }
+            final ActivityResultLauncher<Uri> ephemerisFolderPicker = handler.registerForActivityResult(
+                    new ActivityResultContracts.OpenDocumentTree(),
+                    uri -> {
+                        if (uri != null) {
+                            try {
+                                handler.getContext().getContentResolver().takePersistableUriPermission(
+                                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                            } catch (final SecurityException e) {
+                                GB.toast(handler.getContext().getString(R.string.pref_huawei_ephemeris_folder_permission_failed), Toast.LENGTH_SHORT, 0);
+                                return;
+                            }
+                            devicePrefs.edit().putString(PREF_HUAWEI_EPHEMERIS_FOLDER, uri.toString()).apply();
+                            ephemerisFolder.setSummary(UriUtils.INSTANCE.resolveLocationSummary(handler.getContext(), uri.toString()));
+                        }
+                    }
+            );
+            ephemerisFolder.setOnPreferenceClickListener(preference -> {
+                ephemerisFolderPicker.launch(null);
+                return true;
+            });
         }
     }
 
