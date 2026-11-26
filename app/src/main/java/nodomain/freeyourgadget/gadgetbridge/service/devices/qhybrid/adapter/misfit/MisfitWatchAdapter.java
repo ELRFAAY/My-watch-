@@ -544,9 +544,8 @@ public class MisfitWatchAdapter extends WatchAdapter {
             }
 
             if (!samples.isEmpty()) {
-                HybridHRActivitySample[] sampleArray = samples.toArray(new HybridHRActivitySample[0]);
-                provider.addGBActivitySamples(sampleArray);
-                logger.info("Stored {} activity samples, total steps: {}", sampleArray.length, totalSteps);
+                provider.addGBActivitySamples(samples);
+                logger.info("Stored {} activity samples, total steps: {}", samples.size(), totalSteps);
             }
             return samples.size();
         }
@@ -644,7 +643,7 @@ public class MisfitWatchAdapter extends WatchAdapter {
 
     @Override
     public void onSetCallState(CallSpec callSpec) {
-        if (callSpec.command == CallSpec.CALL_INCOMING) {
+        if (callSpec.getCommand() == CallSpec.CALL_INCOMING) {
             queueWrite(new VibrateRequest(false, (short) 4, (short) 1));
         }
     }
