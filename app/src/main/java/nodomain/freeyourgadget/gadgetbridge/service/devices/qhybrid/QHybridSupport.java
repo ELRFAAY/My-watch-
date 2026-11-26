@@ -516,6 +516,8 @@ public class QHybridSupport extends QHybridBaseSupport {
                 .read(UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb"))
                 .read(UUID.fromString("00002a26-0000-1000-8000-00805f9b34fb"))
                 .read(UUID.fromString("00002a24-0000-1000-8000-00805f9b34fb"))
+                // Read last: a real device name takes precedence over the model-name fallback.
+                .read(UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb"))
                 // .notify(getCharacteristic(UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb")), true)
         ;
 
@@ -747,6 +749,19 @@ public class QHybridSupport extends QHybridBaseSupport {
     @Override
     public boolean onCharacteristicRead(BluetoothGatt gatt, BluetoothGattCharacteristic characteristic, byte[] value, int status) {
         switch (characteristic.getUuid().toString()) {
+            case "00002a00-0000-1000-8000-00805f9b34fb": {
+                final String rawName = BLETypeConversions.getStringValue(value, 0);
+                if (rawName != null) {
+                    // Device Name values are NUL-terminated; getStringValue does not stop at NUL.
+                    final String deviceName = rawName.replace("\u0000", "").trim();
+                    if (!deviceName.isEmpty() && !deviceName.equals(gbDevice.getName())) {
+                        gbDevice.setName(deviceName);
+                        // setName() only changes the in-memory field; this makes DeviceManager persist it.
+                        gbDevice.sendDeviceUpdateIntent(getContext());
+                    }
+                }
+                break;
+            }
             case "00002a26-0000-1000-8000-00805f9b34fb": {
                 String firmwareVersion = BLETypeConversions.getStringValue(value, 0);
                 gbDevice.setFirmwareVersion(firmwareVersion);
