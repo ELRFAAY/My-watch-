@@ -4,12 +4,19 @@ import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.Dev
 import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_DUAL_CONNECTION;
 import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_GYMLINK_ENABLED;
 import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_HR_BROADCAST;
+import static nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst.PREF_POLAR_ECG_RECORDING;
 
 import android.bluetooth.BluetoothGatt;
 import android.bluetooth.BluetoothGattCharacteristic;
+import android.bluetooth.BluetoothProfile;
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.widget.Toast;
 
 import androidx.annotation.CallSuper;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
 import org.jetbrains.annotations.NotNull;
@@ -24,6 +31,7 @@ import java.util.UUID;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
+import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHandler;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
@@ -44,6 +52,8 @@ import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.battery.Batter
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.deviceinfo.DeviceInfoProfile;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.heartrate.HeartRateProfile;
 import nodomain.freeyourgadget.gadgetbridge.service.btle.profiles.heartrate.SensorContact;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.polar.pmd.PmdConstants;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.polar.pmd.PmdEcgRecorder;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 
 public class PolarH10DeviceSupport extends AbstractBTLESingleDeviceSupport {
@@ -74,6 +84,22 @@ public class PolarH10DeviceSupport extends AbstractBTLESingleDeviceSupport {
     public static final byte CMD_ANT_GET = (byte) 0x0b;
     public static final byte CMD_RESPONSE = (byte) 0xf0;
 
+    /// The H10 packs as many ECG samples into a notification as the MTU allows: 73 at this MTU
+    /// (10 + 73 * 3 = 229 bytes).
+    private static final int PMD_MTU = 232;
+    /// The first frame arrives about 6 s after the start acknowledgement.
+    private static final long PMD_START_TIMEOUT_MILLIS = 20_000L;
+
+    /// Only set for devices whose coordinator supports ECG (H10, not H9).
+    private volatile PmdEcgRecorder ecgRecorder;
+    private final Handler ecgHandler = new Handler(Looper.getMainLooper());
+    private final Runnable ecgStartTimeout = () -> {
+        final PmdEcgRecorder recorder = ecgRecorder;
+        if (recorder != null) {
+            recorder.onStartTimeout();
+        }
+    };
+
     public PolarH10DeviceSupport() {
         super(LOG);
 
@@ -81,6 +107,7 @@ public class PolarH10DeviceSupport extends AbstractBTLESingleDeviceSupport {
         addSupportedService(UUID_SERVICE_BATTERY_SERVICE);
         addSupportedService(UUID_SERVICE_HEART_RATE);
         addSupportedService(UUID_SERVICE_POLAR_SETTINGS);
+        addSupportedService(PmdConstants.UUID_SERVICE_PMD);
 
         IntentListener mListener = intent -> {
             String action = intent.getAction();
@@ -136,14 +163,121 @@ public class PolarH10DeviceSupport extends AbstractBTLESingleDeviceSupport {
         getDevice().setFirmwareVersion("N/A");
         getDevice().setFirmwareVersion2("N/A");
 
+        if (isEcgCapable()) {
+            // Recording never resumes on its own after a reconnect; reset before the device
+            // reports INITIALIZED, so a switch tap from then on is not undone
+            if (ecgRecorder != null) {
+                ecgRecorder.onDisconnected("connection (re)initialized");
+            }
+            evaluateGBDeviceEvent(new GBDeviceEventUpdatePreferences(PREF_POLAR_ECG_RECORDING, false));
+        }
+
         // Enter initialized state
         builder.setDeviceState(GBDevice.State.INITIALIZED);
+
+        if (isEcgCapable()) {
+            // A separate transaction, queued once this one has run: a failing PMD action must not
+            // abort the initialization above and leave the device stuck in INITIALIZING.
+            builder.run(() -> {
+                try {
+                    setupPmd();
+                } catch (final Exception e) {
+                    LOG.error("PMD setup failed, ECG recording unavailable", e);
+                }
+            });
+        }
         return builder;
+    }
+
+    private boolean isEcgCapable() {
+        return getDevice().getDeviceCoordinator().supportsEcgMeasurement(getDevice());
+    }
+
+    private void setupPmd() {
+        if (getCharacteristic(PmdConstants.UUID_CHARACTERISTIC_PMD_CONTROL_POINT) == null
+                || getCharacteristic(PmdConstants.UUID_CHARACTERISTIC_PMD_DATA) == null) {
+            LOG.warn("PMD service not found, ECG recording unavailable");
+            return;
+        }
+        if (ecgRecorder == null) {
+            ecgRecorder = new PmdEcgRecorder(getDevice(), new EcgTransport());
+        }
+
+        LOG.info("Setting up PMD: MTU {}, control point indications, data notifications", PMD_MTU);
+        final TransactionBuilder builder = createTransactionBuilder("setup pmd");
+        builder.requestMtu(PMD_MTU);
+        // NotifyAction falls back to indications, which is all the control point supports
+        builder.notify(PmdConstants.UUID_CHARACTERISTIC_PMD_CONTROL_POINT, true);
+        builder.notify(PmdConstants.UUID_CHARACTERISTIC_PMD_DATA, true);
+        builder.read(PmdConstants.UUID_CHARACTERISTIC_PMD_CONTROL_POINT);
+        // Safety net for a stop that did not go out before an earlier disconnect: while a link
+        // stays up the H10 streams until its battery dies. Stopping when idle returns
+        // ALREADY_IN_STATE, which is harmless.
+        builder.write(PmdConstants.UUID_CHARACTERISTIC_PMD_CONTROL_POINT, PmdConstants.stopCommand(PmdConstants.MEASUREMENT_TYPE_ECG));
+        builder.queue();
+    }
+
+    private void startEcgRecording() {
+        if (ecgRecorder == null || !getDevice().isInitialized()) {
+            LOG.warn("Cannot start ECG recording: device not ready (recorder {}, state {})", ecgRecorder, getDevice().getState());
+            evaluateGBDeviceEvent(new GBDeviceEventUpdatePreferences(PREF_POLAR_ECG_RECORDING, false));
+            return;
+        }
+        LOG.info("Starting ECG recording, MTU {}", getMTU());
+        final TransactionBuilder builder = createTransactionBuilder("pmd ecg high priority");
+        builder.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH);
+        builder.queue();
+        if (ecgRecorder.start()) {
+            ecgHandler.postDelayed(ecgStartTimeout, PMD_START_TIMEOUT_MILLIS);
+        }
+    }
+
+    /// Sends a best-effort stop before the link goes down; it is queued, nothing waits for it.
+    /// If it does not go out, the H10 stops streaming on link loss, and the stop sent on the
+    /// next connection covers the rest.
+    private void stopEcgBeforeDisconnect(final String reason) {
+        ecgHandler.removeCallbacks(ecgStartTimeout);
+        final PmdEcgRecorder recorder = ecgRecorder;
+        if (recorder == null) {
+            return;
+        }
+        if (isConnected()) {
+            recorder.stop(reason);
+        } else {
+            recorder.onDisconnected(reason);
+        }
+    }
+
+    private class EcgTransport implements PmdEcgRecorder.Transport {
+        @Override
+        public void writeControlPoint(@NonNull final byte[] command, @NonNull final String taskName) {
+            final TransactionBuilder builder = createTransactionBuilder(taskName);
+            builder.write(PmdConstants.UUID_CHARACTERISTIC_PMD_CONTROL_POINT, command);
+            builder.queue();
+        }
+
+        @Override
+        public void onRecordingStopped(@Nullable final String error) {
+            ecgHandler.removeCallbacks(ecgStartTimeout);
+            // the switch shows that recording stopped; only a failure needs a toast
+            evaluateGBDeviceEvent(new GBDeviceEventUpdatePreferences(PREF_POLAR_ECG_RECORDING, false));
+            if (error != null) {
+                GB.toast(getContext(), getContext().getString(R.string.polar_ecg_recording_failed), Toast.LENGTH_LONG, GB.WARN);
+            }
+            if (isConnected()) {
+                final TransactionBuilder builder = createTransactionBuilder("pmd ecg balanced priority");
+                builder.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_BALANCED);
+                builder.queue();
+            }
+            // let the charts refresh, like for the HR samples
+            newSamples = true;
+        }
     }
 
     @CallSuper
     @Override
     public void disconnect() {
+        stopEcgBeforeDisconnect("disconnect");
         if (newSamples) {
             // Since we always receive samples in realtime, signal that there are new samples when we disconnect
             GB.signalActivityDataFinish(getDevice());
@@ -156,6 +290,7 @@ public class PolarH10DeviceSupport extends AbstractBTLESingleDeviceSupport {
     @CallSuper
     @Override
     public void dispose() {
+        stopEcgBeforeDisconnect("dispose");
         synchronized (ConnectionMonitor) {
             if (newSamples) {
                 // Since we always receive samples in realtime, signal that there are new samples when we disconnect
@@ -178,13 +313,65 @@ public class PolarH10DeviceSupport extends AbstractBTLESingleDeviceSupport {
             return true;
         }
 
+        if (PmdConstants.UUID_CHARACTERISTIC_PMD_DATA.equals(characteristic.getUuid())) {
+            if (ecgRecorder != null) {
+                ecgRecorder.onData(value);
+            } else {
+                LOG.warn("PMD data without a recorder: {}", GB.lazyHexdump(value));
+            }
+            return true;
+        }
+
+        if (PmdConstants.UUID_CHARACTERISTIC_PMD_CONTROL_POINT.equals(characteristic.getUuid())) {
+            if (ecgRecorder != null) {
+                ecgRecorder.onControlPoint(value);
+            }
+            return true;
+        }
+
         LOG.warn("Unhandled characteristic change: {} = {}", characteristic.getUuid(), GB.hexdump(value));
 
         return false;
     }
 
     @Override
+    public boolean onCharacteristicRead(final BluetoothGatt gatt, final BluetoothGattCharacteristic characteristic, final byte[] value, final int status) {
+        if (PmdConstants.UUID_CHARACTERISTIC_PMD_CONTROL_POINT.equals(characteristic.getUuid())) {
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                LOG.warn("PMD control point read failed, status {}", status);
+            } else if (ecgRecorder != null) {
+                ecgRecorder.onFeatures(value);
+            }
+            return true;
+        }
+        return super.onCharacteristicRead(gatt, characteristic, value, status);
+    }
+
+    @Override
+    public void onConnectionStateChange(final BluetoothGatt gatt, final int status, final int newState) {
+        super.onConnectionStateChange(gatt, status, newState);
+        if (newState == BluetoothProfile.STATE_DISCONNECTED && ecgRecorder != null) {
+            ecgRecorder.onDisconnected("gatt disconnected, status " + status);
+        }
+    }
+
+    @Override
     public void onSendConfiguration(final String config) {
+        if (PREF_POLAR_ECG_RECORDING.equals(config)) {
+            if (!isEcgCapable()) {
+                LOG.warn("ECG recording requested, but {} does not support it", getDevice().getType());
+                return;
+            }
+            final boolean record = getDevicePrefs().getBoolean(config, false);
+            LOG.info("ECG recording switch set to {}", record);
+            if (record) {
+                startEcgRecording();
+            } else if (ecgRecorder != null) {
+                ecgRecorder.stop("switched off");
+            }
+            return;
+        }
+
         final byte preferenceCommand;
         final boolean preferenceValue;
 

@@ -1052,6 +1052,7 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
         addPreferenceHandlerFor(PREF_ANTPLUS_ENABLED);
         addPreferenceHandlerFor(PREF_HR_BROADCAST);
         addPreferenceHandlerFor(PREF_DUAL_CONNECTION);
+        addPreferenceHandlerFor(PREF_POLAR_ECG_RECORDING);
 
         addPreferenceHandlerFor(PREF_SOS_CONTACT_NAME);
         addPreferenceHandlerFor(PREF_SOS_CONTACT_NUMBER);

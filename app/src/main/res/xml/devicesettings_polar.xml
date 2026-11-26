@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
     <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:key="polar_ecg_recording"
+        android:layout="@layout/preference_checkbox"
+        android:summary="@string/polar_ecg_recording_summary"
+        android:title="@string/polar_ecg_recording_title" />
+
+    <SwitchPreferenceCompat
         android:defaultValue="true"
         android:key="gymlink_enabled"
         android:layout="@layout/preference_checkbox"

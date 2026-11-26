@@ -676,6 +676,7 @@ public class DeviceSettingsPreferenceConst {
     public static final String PREF_ANTPLUS_ENABLED = "antplus_enabled";
     public static final String PREF_HR_BROADCAST = "hr_broadcast";
     public static final String PREF_DUAL_CONNECTION = "dual_connection";
+    public static final String PREF_POLAR_ECG_RECORDING = "polar_ecg_recording";
 
     public static final String PREF_MEDIA_SOURCE = "pref_media_source";
     public static final String PREF_MEDIA_PLAYBACK_MODE = "pref_media_playback_mode";

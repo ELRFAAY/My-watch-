@@ -6311,6 +6311,9 @@ The result is the average of all the measurements.</string>
     <string name="broadcast_heart_rate_summary">Any nearby device or app can pick up your heart rate.</string>
     <string name="dual_connection_title">Dual connection</string>
     <string name="dual_connection_summary">Allow two apps or devices to connect simultaneously.</string>
+    <string name="polar_ecg_recording_title">Record ECG</string>
+    <string name="polar_ecg_recording_summary">Stream the ECG from the strap and save it while connected. Recordings appear in the ECG tab of the charts.</string>
+    <string name="polar_ecg_recording_failed">ECG recording failed</string>
     <string name="sinilink_playback_mode_list_cycle">List cycle</string>
     <string name="sinilink_playback_mode_single_head">Single (head)</string>
     <string name="sinilink_playback_mode_single_cycle">Single cycle</string>
