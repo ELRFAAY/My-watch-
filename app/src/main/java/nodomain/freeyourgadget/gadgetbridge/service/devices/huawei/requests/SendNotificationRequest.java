@@ -142,6 +142,11 @@ public class SendNotificationRequest extends Request {
         Notifications.NotificationActionRequest.AdditionalParams params = null;
         String sourceAppId = null;
 
+        // A VoIP call screen shows the title/sender on the first line and the text below it: put the app name
+        // there and the caller (e.g. the alarm text) below, so it isn't shown twice
+        final boolean incomingVoip = callSpec.isVoip() && callSpec.getCommand() == CallSpec.CALL_INCOMING;
+        final String voipTitle = incomingVoip && !TextUtils.isEmpty(callSpec.getSourceName())
+                ? callSpec.getSourceName() : callSpec.getName();
         ArrayList<Notifications.NotificationActionRequest.TextElement> content = new ArrayList<>();
         content.add(
                 new Notifications.NotificationActionRequest.TextElement(
@@ -150,7 +155,7 @@ public class SendNotificationRequest extends Request {
                         callSpec.getName())
         );
 
-        if(callSpec.isVoip() && callSpec.getCommand() == CallSpec.CALL_INCOMING) {
+        if(incomingVoip) {
             sourceAppId = callSpec.getSourceAppId();
             params = new Notifications.NotificationActionRequest.AdditionalParams();
 
@@ -179,13 +184,13 @@ public class SendNotificationRequest extends Request {
                         new Notifications.NotificationActionRequest.TextElement(
                                 (byte) Notifications.TextType.title,
                                 (byte) supportProvider.getDeviceState().getContentFormat(),
-                                callSpec.getName())
+                                voipTitle)
                 );
                 content.add(
                         new Notifications.NotificationActionRequest.TextElement(
                                 (byte) Notifications.TextType.sender,
                                 (byte) supportProvider.getDeviceState().getContentFormat(),
-                                callSpec.getName())
+                                voipTitle)
                 );
                 // Reject action: the watch shows a reject button and sends this label back on
                 // service 0x02, command 0x11 (Notifications.NotificationAction) when it is pressed

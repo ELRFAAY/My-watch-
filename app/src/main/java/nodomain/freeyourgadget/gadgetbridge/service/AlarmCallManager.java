@@ -19,6 +19,7 @@ package nodomain.freeyourgadget.gadgetbridge.service;
 import android.app.Notification;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -48,9 +49,9 @@ public final class AlarmCallManager {
     private static final Logger LOG = LoggerFactory.getLogger(AlarmCallManager.class);
 
     public static final long DEFAULT_TIMEOUT_MILLIS = 60_000;
-    /// Some watches (Huawei GT 4) don't show the caller name on a VoIP call screen, so the alarm text is sent
-    /// as a normal notification first, and the call rings this long after it
-    static final long NOTIFICATION_LEAD_MILLIS = 2_000;
+    /// The GT 4 ignores a call end that arrives before it has shown the call and keeps ringing, so a call stopped
+    /// right after it started is ended this long after the start instead
+    static final long MIN_RING_MILLIS = 2_000;
     private static final String KEY_TAG = "gbalarmcall";
 
     public enum Result {
@@ -85,7 +86,6 @@ public final class AlarmCallManager {
     private static final AlarmCallManager INSTANCE = new AlarmCallManager(
             callSpec -> GBApplication.deviceService().onSetCallState(callSpec),
             notificationSpec -> GBApplication.deviceService().onNotification(notificationSpec),
-            NOTIFICATION_LEAD_MILLIS,
             new Handler(Looper.getMainLooper())
     );
 
@@ -96,7 +96,6 @@ public final class AlarmCallManager {
     private final CallSender sender;
     @Nullable
     private final NotificationSender notificationSender;
-    private final long notificationLeadMillis;
     @Nullable
     private final Handler handler;
 
@@ -105,17 +104,15 @@ public final class AlarmCallManager {
 
     @VisibleForTesting
     AlarmCallManager(final CallSender sender, @Nullable final Handler handler) {
-        this(sender, null, 0, handler);
+        this(sender, null, handler);
     }
 
     @VisibleForTesting
     AlarmCallManager(final CallSender sender,
                      @Nullable final NotificationSender notificationSender,
-                     final long notificationLeadMillis,
                      @Nullable final Handler handler) {
         this.sender = sender;
         this.notificationSender = notificationSender;
-        this.notificationLeadMillis = notificationLeadMillis;
         this.handler = handler;
     }
 
@@ -138,7 +135,7 @@ public final class AlarmCallManager {
         final ActiveAlarm alarm;
         synchronized (this) {
             replaced = active;
-            alarm = new ActiveAlarm(alarmId, buildKey(alarmId, sourceAppId), sourceAppId, listener);
+            alarm = new ActiveAlarm(alarmId, buildKey(alarmId, sourceAppId), sourceAppId, sourceName, text, listener);
             active = alarm;
         }
         if (replaced != null) {
@@ -157,28 +154,7 @@ public final class AlarmCallManager {
         callSpec.setCategory(Notification.CATEGORY_CALL);
 
         LOG.info("Starting alarm call {} from {}", alarmId, sourceAppId);
-        if (notificationSender != null) {
-            final NotificationSpec notification = new NotificationSpec();
-            notification.setType(NotificationType.UNKNOWN);
-            notification.setSourceAppId(sourceAppId);
-            notification.setSourceName(sourceName);
-            notification.setTitle(text);
-            notification.setBody(text);
-            notification.setCategory(Notification.CATEGORY_ALARM);
-            notificationSender.send(notification);
-        }
-        if (notificationSender != null && notificationLeadMillis > 0 && handler != null) {
-            handler.postDelayed(() -> {
-                synchronized (this) {
-                    if (active != alarm) {
-                        return; // stopped or replaced before the call rang
-                    }
-                }
-                sender.send(callSpec);
-            }, notificationLeadMillis);
-        } else {
-            sender.send(callSpec);
-        }
+        sender.send(callSpec);
 
         if (timeoutMillis > 0 && handler != null) {
             alarm.timeout = () -> finish(alarm, Result.TIMEOUT, true);
@@ -201,6 +177,11 @@ public final class AlarmCallManager {
 
     public synchronized boolean isActive() {
         return active != null;
+    }
+
+    /** Whether {@code key} is the key of the alarm call that is ringing now. */
+    public synchronized boolean isAlarmCallKey(@Nullable final String key) {
+        return active != null && active.key.equals(key);
     }
 
     /**
@@ -269,14 +250,61 @@ public final class AlarmCallManager {
         }
         cancelTimeout(alarm);
         if (endCall) {
-            final CallSpec end = new CallSpec();
-            end.setCommand(CallSpec.CALL_END);
-            end.setVoip(true);
-            end.setKey(alarm.key);
-            end.setSourceAppId(alarm.sourceAppId);
-            sender.send(end);
+            final long ringingFor = SystemClock.elapsedRealtime() - alarm.startedAt;
+            if (ringingFor < MIN_RING_MILLIS && handler != null) {
+                handler.postDelayed(() -> {
+                    synchronized (this) {
+                        if (active != null) {
+                            return; // a newer alarm call is ringing, don't end it
+                        }
+                    }
+                    sendCallEnd(alarm);
+                }, MIN_RING_MILLIS - ringingFor);
+            } else {
+                sendCallEnd(alarm);
+            }
+        }
+        if (leavesNotification(result)) {
+            sendNotification(alarm);
         }
         notify(alarm, result);
+    }
+
+    /// After the call, the alarm text stays on the watch as a normal notification, unless the alarm was
+    /// handled elsewhere (stopped in the source app, replaced, or a real call took over)
+    private static boolean leavesNotification(final Result result) {
+        switch (result) {
+            case ACCEPTED:
+            case REJECTED:
+            case MUTED:
+            case TIMEOUT:
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private void sendNotification(final ActiveAlarm alarm) {
+        if (notificationSender == null) {
+            return;
+        }
+        final NotificationSpec notification = new NotificationSpec();
+        notification.setType(NotificationType.UNKNOWN);
+        notification.setSourceAppId(alarm.sourceAppId);
+        notification.setSourceName(alarm.sourceName);
+        notification.setTitle(alarm.sourceName); // null: the watch shows the app name
+        notification.setBody(alarm.text);
+        notification.setCategory(Notification.CATEGORY_ALARM);
+        notificationSender.send(notification);
+    }
+
+    private void sendCallEnd(final ActiveAlarm alarm) {
+        final CallSpec end = new CallSpec();
+        end.setCommand(CallSpec.CALL_END);
+        end.setVoip(true);
+        end.setKey(alarm.key);
+        end.setSourceAppId(alarm.sourceAppId);
+        sender.send(end);
     }
 
     private void cancelTimeout(final ActiveAlarm alarm) {
@@ -308,14 +336,21 @@ public final class AlarmCallManager {
         final String key;
         @Nullable
         final String sourceAppId;
+        @Nullable
+        final String sourceName;
+        final String text;
         final Listener listener;
+        final long startedAt = SystemClock.elapsedRealtime();
         @Nullable
         Runnable timeout;
 
-        ActiveAlarm(final String alarmId, final String key, @Nullable final String sourceAppId, final Listener listener) {
+        ActiveAlarm(final String alarmId, final String key, @Nullable final String sourceAppId,
+                    @Nullable final String sourceName, final String text, final Listener listener) {
             this.alarmId = alarmId;
             this.key = key;
             this.sourceAppId = sourceAppId;
+            this.sourceName = sourceName;
+            this.text = text;
             this.listener = listener;
         }
     }

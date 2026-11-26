@@ -5375,6 +5375,16 @@
         <item>snooze</item>
         <item>stop</item>
     </string-array>
+    <string-array name="alarm_call_watch_app_names">
+        <item>@string/alarm_call_watch_app_skype</item>
+        <item>@string/alarm_call_watch_app_whatsapp</item>
+        <item>@string/alarm_call_watch_app_source</item>
+    </string-array>
+    <string-array name="alarm_call_watch_app_values" translatable="false">
+        <item>com.skype.raider</item>
+        <item>com.whatsapp</item>
+        <item>source</item>
+    </string-array>
     <string-array name="xdrip_bridge_source_values" translatable="false">
         <item>com.eveningoutpost.dexdrip</item>
         <item>tk.glucodata.ng</item>

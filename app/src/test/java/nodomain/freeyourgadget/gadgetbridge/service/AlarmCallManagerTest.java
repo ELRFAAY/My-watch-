@@ -38,6 +38,34 @@ public class AlarmCallManagerTest extends TestBase {
                 (alarmId, result) -> results.add(alarmId + ":" + result));
     }
 
+    private static void ring(final long millis) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(millis));
+    }
+
+    @Test
+    public void stopRightAfterStartEndsTheCallAfterMinRingTime() {
+        start("a1", 0);
+        ring(50);
+        manager.stop("a1");
+        assertEquals(List.of("a1:STOPPED"), results);
+        assertEquals("call end waits until the watch shows the call", 1, sent.size());
+        ring(AlarmCallManager.MIN_RING_MILLIS);
+        assertEquals(2, sent.size());
+        assertEquals(CallSpec.CALL_END, sent.get(1).getCommand());
+    }
+
+    @Test
+    public void delayedCallEndDoesNotEndANewerAlarm() {
+        start("a1", 0);
+        manager.stop("a1");
+        start("a2", 0);
+        ring(AlarmCallManager.MIN_RING_MILLIS);
+        for (final CallSpec call : sent) {
+            assertNotEquals(CallSpec.CALL_END, call.getCommand());
+        }
+        assertTrue(manager.isActive());
+    }
+
     @Test
     public void startSendsVoipIncomingCall() {
         start("a1", 0);
@@ -52,34 +80,52 @@ public class AlarmCallManagerTest extends TestBase {
     }
 
     @Test
-    public void alarmTextIsSentAsNotificationBeforeTheCall() {
+    public void callRingsAtOnceAndTextIsLeftAsNotificationAfterReject() {
         final List<NotificationSpec> notifications = new ArrayList<>();
-        manager = new AlarmCallManager(sent::add, notifications::add, 2000, new Handler(Looper.getMainLooper()));
+        manager = new AlarmCallManager(sent::add, notifications::add, new Handler(Looper.getMainLooper()));
         start("a1", 0);
-        assertEquals(1, notifications.size());
-        assertEquals("LOW 3.4", notifications.get(0).getTitle());
-        assertEquals("tk.glucodata.ng", notifications.get(0).getSourceAppId());
-        assertTrue("call waits for the notification", sent.isEmpty());
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2000));
         assertEquals(1, sent.size());
         assertEquals(CallSpec.CALL_INCOMING, sent.get(0).getCommand());
+        assertTrue("no notification while ringing", notifications.isEmpty());
+
+        manager.onCallControl(GBDeviceEventCallControl.Event.REJECT);
+        assertEquals(1, notifications.size());
+        assertEquals("Juggluco", notifications.get(0).getTitle());
+        assertEquals("LOW 3.4", notifications.get(0).getBody());
+        assertEquals("tk.glucodata.ng", notifications.get(0).getSourceAppId());
+        assertEquals("Juggluco", notifications.get(0).getSourceName());
     }
 
     @Test
-    public void stopDuringNotificationLeadNeverRings() {
+    public void timeoutLeavesNotification() {
         final List<NotificationSpec> notifications = new ArrayList<>();
-        manager = new AlarmCallManager(sent::add, notifications::add, 2000, new Handler(Looper.getMainLooper()));
+        manager = new AlarmCallManager(sent::add, notifications::add, new Handler(Looper.getMainLooper()));
+        start("a1", 1000);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000));
+        assertEquals(List.of("a1:TIMEOUT"), results);
+        assertEquals(1, notifications.size());
+    }
+
+    @Test
+    public void stopReplaceAndPreemptLeaveNoNotification() {
+        final List<NotificationSpec> notifications = new ArrayList<>();
+        manager = new AlarmCallManager(sent::add, notifications::add, new Handler(Looper.getMainLooper()));
         start("a1", 0);
         manager.stop("a1");
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(2000));
-        for (final CallSpec call : sent) {
-            assertNotEquals(CallSpec.CALL_INCOMING, call.getCommand());
-        }
+        start("a2", 0);
+        start("a3", 0); // replaces a2
+        final CallSpec realCall = new CallSpec();
+        realCall.setCommand(CallSpec.CALL_INCOMING);
+        realCall.setKey("0|com.whatsapp|23|null|10229");
+        manager.onCallStateSent(realCall);
+        assertEquals(List.of("a1:STOPPED", "a2:REPLACED", "a3:PREEMPTED"), results);
+        assertTrue(notifications.isEmpty());
     }
 
     @Test
     public void rejectIsConsumedEndsCallAndNotifies() {
         start("a1", 0);
+        ring(AlarmCallManager.MIN_RING_MILLIS);
         assertTrue(manager.onCallControl(GBDeviceEventCallControl.Event.REJECT));
         assertEquals(List.of("a1:REJECTED"), results);
         assertEquals(CallSpec.CALL_END, sent.get(1).getCommand());
@@ -123,6 +169,7 @@ public class AlarmCallManagerTest extends TestBase {
     @Test
     public void stopEndsOnlyMatchingAlarm() {
         start("a1", 0);
+        ring(AlarmCallManager.MIN_RING_MILLIS);
         manager.stop("other");
         assertTrue(manager.isActive());
         manager.stop("a1");

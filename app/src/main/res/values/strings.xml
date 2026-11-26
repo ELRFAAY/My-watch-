@@ -4626,6 +4626,11 @@
     <string name="intent_api_alarm_calls_title">Alarm calls</string>
     <string name="intent_api_allow_alarm_calls_title">Allow alarm calls</string>
     <string name="intent_api_allow_alarm_calls_summary">Allow other apps to ring an alarm on the watch as a call and get back whether it was accepted or rejected</string>
+    <string name="alarm_call_watch_app_title">Show alarm calls on the watch as (Huawei)</string>
+    <string name="alarm_call_watch_app_dialog_title">Show alarm calls as</string>
+    <string name="alarm_call_watch_app_skype">Skype call (recommended)</string>
+    <string name="alarm_call_watch_app_whatsapp">WhatsApp call</string>
+    <string name="alarm_call_watch_app_source">The glucose app itself (the watch may not show the alarm text)</string>
     <string name="intent_api_allow_trigger_export_title">Allow database export</string>
     <string name="intent_api_allow_trigger_export_summary">Allow triggering database export via Intent API</string>
     <string name="intent_api_broadcast_export_title">Broadcast on database export</string>

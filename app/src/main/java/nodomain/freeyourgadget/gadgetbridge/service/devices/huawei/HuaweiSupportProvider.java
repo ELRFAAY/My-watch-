@@ -45,6 +45,7 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -127,6 +128,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.NotificationSpec;
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
 import nodomain.freeyourgadget.gadgetbridge.model.WeatherSpec;
 
+import nodomain.freeyourgadget.gadgetbridge.service.AlarmCallManager;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.HuaweiDataSyncNotificationPictures;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.HuaweiDataSyncArrhythmia;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.datasync.HuaweiDataSyncEcg;
@@ -301,6 +303,14 @@ public class HuaweiSupportProvider {
 
     //TODO: we need only one instance of manager and all it services.
     protected HuaweiP2PManager huaweiP2PManager = new HuaweiP2PManager(this);
+    /// Wait between replacing a VoIP call with a regular call and stopping that (0 s: the watch keeps ringing)
+    private static final long VOIP_CALL_END_DELAY_MILLIS = 1000;
+    /// Caller text of the VoIP call ringing on the watch, null if none
+    private volatile String activeVoipCallName;
+    /// Key (as sent to the watch) of the last alarm call
+    private volatile String lastAlarmCallKey;
+    /// Incremented for every call sent to the watch
+    private volatile int callGeneration;
 
     protected HuaweiDataSyncManager huaweiDataSyncManager = new HuaweiDataSyncManager(this);
 
@@ -1944,11 +1954,26 @@ public class HuaweiSupportProvider {
     }
 
     public void onSetCallState(CallSpec callSpec) {
+        if (callSpec.getCommand() == CallSpec.CALL_INCOMING && callSpec.isVoip()
+                && AlarmCallManager.getInstance().isAlarmCallKey(callSpec.getKey())) {
+            final String source = HuaweiAlarmCallPackage.apply(callSpec,
+                    GBApplication.getPrefs().getString(HuaweiAlarmCallPackage.PREF_WATCH_APP, HuaweiAlarmCallPackage.SKYPE));
+            lastAlarmCallKey = callSpec.getKey();
+            // AlarmCallManager sends the alarm text as a notification from the source app after the call; offer
+            // that app's icon now so the watch has it by then (it answers "already have it" when up to date)
+            final HuaweiP2PAppIcon appIconService = HuaweiP2PAppIcon.getRegisteredInstance(this.huaweiP2PManager);
+            if (appIconService != null && source != null) {
+                appIconService.addPackageName(Collections.singletonList(source));
+            }
+        }
         if (callSpec.getCommand() == CallSpec.CALL_INCOMING || (callSpec.getCommand() == CallSpec.CALL_OUTGOING && getDeviceState().supportsOutgoingCall())) {
             SendNotificationRequest sendNotificationReq = new SendNotificationRequest(this);
             try {
                 sendNotificationReq.buildNotificationTLVFromCallSpec(callSpec);
                 sendNotificationReq.doPerform();
+                callGeneration++;
+                activeVoipCallName = callSpec.isVoip() && callSpec.getCommand() == CallSpec.CALL_INCOMING
+                        ? (callSpec.getName() != null ? callSpec.getName() : "") : null;
             } catch (IOException e) {
                 LOG.error("Failed to send start call notification", e);
             }
@@ -1956,23 +1981,64 @@ public class HuaweiSupportProvider {
                 callSpec.getCommand() == CallSpec.CALL_ACCEPT ||
                         callSpec.getCommand() == CallSpec.CALL_START) {
             byte type = getDeviceState().supportsNotificationsStartCall() ? Notifications.NotificationType.startCall : Notifications.NotificationType.stopNotification;
-            StopNotificationRequest stopNotificationRequest = new StopNotificationRequest(this, type);
-            try {
-                stopNotificationRequest.doPerform();
-            } catch (IOException e) {
-                LOG.error("Failed to send stop call notification", e);
-            }
+            endCall(type);
         } else if (
                 callSpec.getCommand() == CallSpec.CALL_REJECT ||
                         callSpec.getCommand() == CallSpec.CALL_END
         ) {
-            StopNotificationRequest stopNotificationRequest = new StopNotificationRequest(this, Notifications.NotificationType.stopNotification);
-            try {
-                stopNotificationRequest.doPerform();
-            } catch (IOException e) {
-                LOG.error("Failed to send stop call notification", e);
-            }
+            endCall(Notifications.NotificationType.stopNotification);
         }
+    }
+
+    /**
+     * End the call ringing on the watch. The GT 4 ignores a stop for a VoIP call (and removing its notification), but
+     * a stop does end a regular call. So a VoIP call is first replaced by a regular call with the same text, and that
+     * one is stopped a moment later (sent at once, the watch keeps ringing). Backlog T-022.
+     */
+    private void endCall(final byte stopType) {
+        final String voipCallName = activeVoipCallName;
+        activeVoipCallName = null;
+        if (voipCallName == null) {
+            sendStop(stopType);
+            return;
+        }
+        LOG.info("Ending VoIP call on the watch by replacing it with a regular call");
+        final CallSpec regular = new CallSpec();
+        regular.setCommand(CallSpec.CALL_INCOMING);
+        regular.setName(voipCallName); // no number: the watch would show the text a second time
+        try {
+            final SendNotificationRequest req = new SendNotificationRequest(this);
+            req.buildNotificationTLVFromCallSpec(regular);
+            req.doPerform();
+        } catch (IOException e) {
+            LOG.error("Failed to send the regular call that replaces the VoIP call", e);
+        }
+        final int generation = callGeneration;
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (generation != callGeneration) {
+                LOG.debug("A new call started, not stopping it");
+                return;
+            }
+            sendStop(stopType);
+        }, VOIP_CALL_END_DELAY_MILLIS);
+    }
+
+    private void sendStop(final byte type) {
+        try {
+            new StopNotificationRequest(this, type).doPerform();
+        } catch (IOException e) {
+            LOG.error("Failed to send stop call notification", e);
+        }
+    }
+
+    /// The user rejected the VoIP call on the watch, which already closed it: don't replace it with a regular call
+    void onVoipCallRejectedOnWatch() {
+        activeVoipCallName = null;
+    }
+
+    /// Whether {@code key} is the key of an alarm call that already ended (a late press on the watch)
+    boolean isEndedAlarmCall(@Nullable final String key) {
+        return key != null && key.equals(lastAlarmCallKey) && !AlarmCallManager.getInstance().isActive();
     }
 
     public void onSetMusicState(MusicStateSpec stateSpec) {

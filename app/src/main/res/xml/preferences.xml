@@ -596,6 +596,16 @@
                     android:summary="@string/intent_api_allow_alarm_calls_summary"
                     android:title="@string/intent_api_allow_alarm_calls_title"
                     app:iconSpaceReserved="false" />
+
+                <ListPreference
+                    android:defaultValue="com.skype.raider"
+                    android:dialogTitle="@string/alarm_call_watch_app_dialog_title"
+                    android:entries="@array/alarm_call_watch_app_names"
+                    android:entryValues="@array/alarm_call_watch_app_values"
+                    android:key="alarm_call_watch_app"
+                    android:title="@string/alarm_call_watch_app_title"
+                    app:iconSpaceReserved="false"
+                    app:useSimpleSummaryProvider="true" />
             </PreferenceCategory>
 
             <PreferenceCategory

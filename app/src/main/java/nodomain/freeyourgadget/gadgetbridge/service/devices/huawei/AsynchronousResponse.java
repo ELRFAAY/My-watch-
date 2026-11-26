@@ -797,6 +797,12 @@ public class AsynchronousResponse {
             LOG.warn("Unknown notification action {}", action.action);
             return;
         }
+        support.onVoipCallRejectedOnWatch();
+        if (support.isEndedAlarmCall(action.key)) {
+            // the alarm was already stopped (e.g. on the phone); don't pass this on to the phone's telephony
+            LOG.info("Reject for an alarm call that already ended, ignoring");
+            return;
+        }
 
         SharedPreferences prefs = GBApplication.getDeviceSpecificSharedPrefs(support.getDevice().getAddress());
         if (!prefs.getBoolean(DeviceSettingsPreferenceConst.PREF_ENABLE_CALL_REJECT, true)) {
