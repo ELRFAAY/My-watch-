@@ -50,7 +50,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.DeviceSupport;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.polar.PolarPftpDeviceSupport;
 
 /**
- * Base for the Polar watches that talk Polar's PFTP file protocol, such as the Ignite 3.
+ * Base for the Polar watches that talk Polar's PFTP file protocol.
  *
  * <p>Unlike the H9/H10 chest straps they are driven by {@link PolarPftpDeviceSupport}. The
  * watches require an encrypted, bonded LE link.
@@ -129,6 +129,8 @@ public abstract class AbstractPolarPftpCoordinator extends AbstractBLEDeviceCoor
         settings.add(R.xml.devicesettings_polar_buttons);
         settings.add(R.xml.devicesettings_timeformat);
         settings.add(R.xml.devicesettings_polar_watch);
+        // A sync deletes what it took from the watch unless this is on
+        settings.add(R.xml.devicesettings_keep_activity_data_on_device);
         return settings.stream().mapToInt(Integer::intValue).toArray();
     }
 

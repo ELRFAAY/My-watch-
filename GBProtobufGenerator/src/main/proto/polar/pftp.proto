@@ -55,6 +55,10 @@ message PbPFtpStopSyncParams {
   optional bool completed = 1;
 }
 
+message PbPFtpTrainingSessionStatus {
+  optional bool inprogress = 1;
+}
+
 message PbPFtpEntry {
   optional string name = 1;
   optional uint64 size = 2;

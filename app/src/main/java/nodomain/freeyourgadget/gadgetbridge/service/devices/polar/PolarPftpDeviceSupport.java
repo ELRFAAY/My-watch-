@@ -39,9 +39,13 @@ import org.slf4j.LoggerFactory;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Calendar;
@@ -49,12 +53,16 @@ import java.util.Deque;
 import java.util.GregorianCalendar;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.TimeZone;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.zip.GZIPInputStream;
 
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
+import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSettingsPreferenceConst;
 import nodomain.freeyourgadget.gadgetbridge.database.DBHelper;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEvent;
 import nodomain.freeyourgadget.gadgetbridge.deviceevents.GBDeviceEventBatteryInfo;
@@ -81,11 +89,12 @@ import nodomain.freeyourgadget.gadgetbridge.service.btle.AbstractBTLESingleDevic
 import nodomain.freeyourgadget.gadgetbridge.service.btle.TransactionBuilder;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.polar.pftp.PftpConstants;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.polar.pftp.PftpFraming;
+import nodomain.freeyourgadget.gadgetbridge.service.devices.polar.sync.PolarSyncArchive;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
 
 /**
- * Support for the Polar Ignite 3 over Polar's PFTP protocol (BLE service 0xFEEE).
+ * Support for the Polar over Polar's PFTP protocol (BLE service 0xFEEE).
  *
  * <p>PFTP is a request/response file system protocol: the watch keeps its data, settings and
  * computed results as protobuf files, which the host reads and writes. Requests and queries
@@ -112,11 +121,13 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private static final long RESPONSE_TIMEOUT_MILLIS = 30_000;
     private static final long KEEP_ALIVE_MILLIS = 8_000;
     /**
-     * A Grit X2 Pro may answer "system busy" (202) to everything for several seconds, then serve
+     * A watch may answer "system busy" (202) to everything for several seconds, then serve
      * again: retry, waiting 1.5, 3, 6, 12 then 24 s.
      */
     private static final int BUSY_MAX_ATTEMPTS = 6;
     private static final long BUSY_RETRY_MILLIS = 1_500;
+
+    private static final long SYNC_MIN_INTERVAL_MILLIS = 10 * 60_000L;
 
     static final int ERROR_TIMEOUT = 304;
     static final int ERROR_UNIDENTIFIED_DEVICE = 200;
@@ -168,6 +179,21 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private boolean stopSyncPending;
     private final PolarRoutes routes = new PolarRoutes(this);
     private boolean syncing;
+    /** {@link SystemClock#elapsedRealtime()} when the last sync of this connection ended, 0 if none */
+    private long lastSyncAt;
+    /** Counts connections, so that an archive stored after a reconnection is not acknowledged on the new link */
+    private int connection;
+    /** Set by the watch while a workout is recorded: no workout file is deleted then */
+    private boolean trainingInProgress;
+    /**
+     * Where an archive is parsed and stored. On the BLE thread, megabytes of it held that thread,
+     * and with it the keep-alive, for minutes. One thread, so that two archives never overlap.
+     */
+    private final ExecutorService archiveExecutor = Executors.newSingleThreadExecutor(runnable -> {
+        final Thread thread = new Thread(runnable, "polar-archive");
+        thread.setPriority(Thread.MIN_PRIORITY + 2);
+        return thread;
+    });
     private final PftpFraming.Reassembler mtuReassembler = new PftpFraming.Reassembler();
     private final PftpFraming.Reassembler d2hReassembler = new PftpFraming.Reassembler();
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -214,6 +240,9 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             syncModeActive = false;
             stopSyncPending = false;
             syncing = false;
+            lastSyncAt = 0;
+            connection++;
+            trainingInProgress = false;
             mtuReassembler.reset();
             d2hReassembler.reset();
         }
@@ -255,38 +284,166 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
         getFile(PATH_GENERAL_PREFERENCES, this::handleGeneralPreferences);
         getFile(PATH_PHYSICAL_DATA, this::handlePhysicalData);
         onSendWeather();
-        syncHealthData();
+        syncHealthData(false);
     }
 
     /**
-     * Read the health data the way Polar Flow syncs: in sync mode, finished by reading
+     * Sync the way Polar Flow does, in sync mode: read the whole dataset as one archive
+     * ({@code SYNCALL.TGZ}), save it on the phone and store it, acknowledge it with a
+     * {@code SYNCPART.TGZ} whose {@code DELETE} list makes the watch drop what was taken, then read
      * {@code /SYNCERR.TXT}, so that a sync started on the watch also ends there.
      *
-     * <p>The files are only read, the watch keeps them.
+     * <p>With "keep activity data on device", nothing is acknowledged and the watch keeps it all.
+     *
+     * @param userAsked bypass the minimum interval: someone is waiting for the result
      */
-    private void syncHealthData() {
+    private void syncHealthData(final boolean userAsked) {
+        final int generation;
         synchronized (this) {
             if (syncing) {
                 return;
             }
+            final long since = SystemClock.elapsedRealtime() - lastSyncAt;
+            if (!userAsked && lastSyncAt > 0 && since < SYNC_MIN_INTERVAL_MILLIS) {
+                LOG.info("Archive sync: the last one ended {} s ago, ignoring this request", since / 1000);
+                return;
+            }
             syncing = true;
+            generation = connection;
         }
         startSyncMode();
-        new PolarHealthSync(getDevice(),
-                (path, callback) -> getFile(path, message ->
-                        callback.accept(path, message == null || message.isStatus() ? null : message.payload)),
-                () -> getFile("/SYNCERR.TXT", message -> {
-                    synchronized (this) {
-                        syncing = false;
-                    }
-                    stopSyncMode();
-                    GB.signalActivityDataFinish(getDevice());
-                })).start();
+        // Taken now: "today" is the day of the watch's snapshot, even if storing ends after midnight
+        final String snapshotDay = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
+        final String cid = UUID.randomUUID().toString();
+        final String path = "/SYNCALL.TGZ?CID=" + cid;
+        LOG.info("Archive sync: reading {}", path);
+        getFile(path, message -> {
+            final byte[] archive = message == null || message.isStatus() ? null : message.payload;
+            if (archive == null || archive.length < 2 || (archive[0] & 0xFF) != 0x1F || (archive[1] & 0xFF) != 0x8B) {
+                LOG.warn("Archive sync: no archive ({})", message == null ? "no answer"
+                        : message.isStatus() ? errorName(message.error) : "not gzip");
+                finishSync(generation);
+                return;
+            }
+            LOG.info("Archive sync: received {} bytes", archive.length);
+            archiveExecutor.execute(() -> storeArchive(archive, cid, snapshotDay, generation));
+        });
+    }
+
+    private void storeArchive(final byte[] archive, final String cid, final String snapshotDay, final int generation) {
+        try {
+            // Saved before anything is parsed: once acknowledged, this copy is the only one left
+            final File saved = saveArchive(archive);
+            final Map<String, byte[]> files = PolarSyncArchive.extract(archive);
+            LOG.info("Archive sync: {} files in the archive", files.size());
+            new PolarHealthSync(getDevice(),
+                    new PolarArchiveFileReader(files, archiveExecutor, () -> finishSync(generation)),
+                    stored -> acknowledge(archive, cid, snapshotDay, generation, saved != null, stored)).start();
+        } catch (final Throwable t) {
+            // Throwable: an OutOfMemoryError would otherwise leave the sync running forever
+            LOG.error("Archive sync: storing the archive failed, nothing is acknowledged", t);
+            finishSync(generation);
+        }
+    }
+
+    /** @return the file written, or null if it could not be, which forbids deleting anything */
+    @Nullable
+    private File saveArchive(final byte[] archive) {
+        try {
+            final File file = new File(getDevice().getDeviceCoordinator().getWritableExportDirectory(getDevice(), true),
+                    "polarSync" + File.separator + "SYNCALL-" + System.currentTimeMillis() + ".tgz");
+            final File parent = file.getParentFile();
+            if (parent != null) {
+                //noinspection ResultOfMethodCallIgnored
+                parent.mkdirs();
+            }
+            try (FileOutputStream out = new FileOutputStream(file)) {
+                out.write(archive);
+            }
+            LOG.info("Archive sync: saved to {}", file.getAbsolutePath());
+            return file;
+        } catch (final Exception e) {
+            LOG.warn("Archive sync: the archive could not be saved, only SYNCOUT will be acknowledged", e);
+            return null;
+        }
+    }
+
+    /**
+     * Tell the watch what was taken, which makes it delete it: see
+     * {@link PolarSyncArchive#consumedPaths}. Only the {@code SYNCOUT/} queue when the archive could
+     * not be saved or stored, since the watch's copy is then the only good one.
+     */
+    private void acknowledge(final byte[] archive, final String cid, final String snapshotDay, final int generation,
+                             final boolean saved, final boolean stored) {
+        final boolean training;
+        synchronized (this) {
+            if (generation != connection) {
+                LOG.info("Archive sync: disconnected before the acknowledgement, the watch keeps everything");
+                return;
+            }
+            training = trainingInProgress;
+        }
+        final List<String> paths = saved && stored
+                ? PolarSyncArchive.consumedPaths(archive, snapshotDay, training)
+                : PolarSyncArchive.outgoingPaths(archive);
+        for (final String path : paths) {
+            LOG.debug("Archive sync:   ack {}", path);
+        }
+        if (getDevicePrefs().getBoolean(DeviceSettingsPreferenceConst.PREF_KEEP_ACTIVITY_DATA_ON_DEVICE, false)) {
+            LOG.info("Archive sync: keeping everything on the watch (would acknowledge {} item(s))", paths.size());
+            finishSync(generation);
+            return;
+        }
+        if (paths.isEmpty()) {
+            finishSync(generation);
+            return;
+        }
+        LOG.info("Archive sync: acknowledging {} item(s){}", paths.size(), saved && stored ? "" : " (SYNCOUT only)");
+        final byte[] payload;
+        try {
+            payload = new PolarSyncArchive()
+                    .add(PolarSyncArchive.DELETE_MANIFEST, PolarSyncArchive.deleteManifest(paths))
+                    .build();
+        } catch (final IOException e) {
+            LOG.error("Archive sync: could not build the acknowledgement", e);
+            finishSync(generation);
+            return;
+        }
+        pftpPut("/SYNCPART.TGZ?CID=" + cid, payload, new PftpResponseCallback() {
+            @Override
+            public void onResponse(final byte[] data) {
+                LOG.info("Archive sync: acknowledgement accepted");
+                finishSync(generation);
+            }
+
+            @Override
+            public void onError(final int errorCode) {
+                LOG.warn("Archive sync: acknowledgement refused: {}", errorName(errorCode));
+                finishSync(generation);
+            }
+        }, null);
+    }
+
+    /** Read {@code /SYNCERR.TXT}, which ends the sync on the watch, then leave sync mode. */
+    private void finishSync(final int generation) {
+        synchronized (this) {
+            if (generation != connection) {
+                return;
+            }
+        }
+        getFile("/SYNCERR.TXT", message -> {
+            synchronized (this) {
+                syncing = false;
+                lastSyncAt = SystemClock.elapsedRealtime();
+            }
+            stopSyncMode();
+            GB.signalActivityDataFinish(getDevice());
+        });
     }
 
     @Override
     public void onFetchRecordedData(final int dataTypes) {
-        syncHealthData();
+        syncHealthData(true);
     }
 
     private void sendKeepAlive() {
@@ -336,8 +493,8 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             if (!syncModeActive) {
                 return;
             }
-            if (currentOperation != null || !operations.isEmpty()) {
-                LOG.debug("Not leaving sync mode yet: {} request(s) still queued",
+            if (syncing || currentOperation != null || !operations.isEmpty()) {
+                LOG.debug("Not leaving sync mode yet: sync running or {} request(s) still queued",
                         operations.size() + (currentOperation != null ? 1 : 0));
                 stopSyncPending = true;
                 return;
@@ -367,7 +524,9 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             syncModeActive = false;
             stopSyncPending = false;
             syncing = false;
+            connection++;
         }
+        archiveExecutor.shutdown();
         routes.onConnectionReset();
         super.dispose();
     }
@@ -587,7 +746,18 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 return;
             case PftpConstants.D2H_SYNC_REQUIRED:
                 LOG.info("Watch requests a sync: {}", GB.hexdump(params));
-                syncHealthData();
+                syncHealthData(false);
+                return;
+            case PftpConstants.D2H_TRAINING_SESSION_STATUS:
+                try {
+                    final boolean inProgress = PolarPftpProto.PbPFtpTrainingSessionStatus.parseFrom(params).getInprogress();
+                    LOG.info("Workout in progress: {}", inProgress);
+                    synchronized (this) {
+                        trainingInProgress = inProgress;
+                    }
+                } catch (final InvalidProtocolBufferException e) {
+                    LOG.warn("Unreadable training session status: {}", GB.hexdump(params));
+                }
                 return;
             case PftpConstants.D2H_REST_API_EVENT:
                 handleRestApiEvent(params);
@@ -1081,7 +1251,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 return;
             }
             if (operations.isEmpty()) {
-                if (stopSyncPending && syncModeActive) {
+                if (stopSyncPending && syncModeActive && !syncing) {
                     stopSyncPending = false;
                     syncModeActive = false;
                     operation = null;

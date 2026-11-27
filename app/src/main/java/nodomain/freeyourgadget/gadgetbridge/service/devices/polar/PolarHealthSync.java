@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -71,7 +72,7 @@ public class PolarHealthSync {
 
     private final GBDevice device;
     private final FileReader reader;
-    private final Runnable onFinished;
+    private final Consumer<Boolean> onFinished;
 
     private final Map<Long, PolarHealthData.Minute> minutes = PolarHealthData.newMinutes();
     private final List<PolarHealthData.SleepStageValue> sleepStages = new ArrayList<>();
@@ -86,7 +87,8 @@ public class PolarHealthSync {
     private final List<PolarHealthData.Value> restingMetabolicRates = new ArrayList<>();
     private int pending;
 
-    public PolarHealthSync(final GBDevice device, final FileReader reader, final Runnable onFinished) {
+    /** @param onFinished told whether everything that was read is now in the database */
+    public PolarHealthSync(final GBDevice device, final FileReader reader, final Consumer<Boolean> onFinished) {
         this.device = device;
         this.reader = reader;
         this.onFinished = onFinished;
@@ -137,14 +139,44 @@ public class PolarHealthSync {
         });
     }
 
+    private static final Pattern ACTIVITY_SAMPLES_FILE = Pattern.compile("^ASAMPL(\\d+)\\.BPB$");
+
+    /**
+     * A long day comes in several activity files ({@code ASAMPL0.BPB}, {@code ASAMPL1.BPB}…), so the
+     * directory is listed first. Its files are then read before the rest of the day: they give the
+     * day's zone and the minutes the daily summary completes.
+     */
     private void readDay(final LocalDate day, final String directory) {
-        // Files are answered in order, so the zone is known once the activity file is parsed
-        final ZoneId[] zone = {ZoneId.systemDefault()};
-        read(directory + "ACT/ASAMPL0.BPB", payload -> {
-            final PolarActivityProto.PbActivitySamples samples = PolarHealthData.parseLenient(PolarActivityProto.PbActivitySamples.parser(), payload);
-            zone[0] = PolarHealthData.zone(samples.getStartTime());
-            PolarHealthData.addSteps(minutes, samples);
+        pending++;
+        reader.get(directory + "ACT/", (path, payload) -> {
+            final TreeMap<Integer, String> samples = new TreeMap<>();
+            if (payload != null) {
+                try {
+                    for (final PolarPftpProto.PbPFtpEntry entry : PolarPftpProto.PbPFtpDirectory.parseFrom(payload).getEntriesList()) {
+                        final Matcher matcher = ACTIVITY_SAMPLES_FILE.matcher(entry.getName());
+                        if (matcher.matches()) {
+                            samples.put(Integer.parseInt(matcher.group(1)), entry.getName());
+                        }
+                    }
+                } catch (final InvalidProtocolBufferException | NumberFormatException e) {
+                    LOG.warn("Unreadable directory listing {}ACT/", directory, e);
+                }
+            }
+            readDayFiles(day, directory, samples.values());
+            finishOne();
         });
+    }
+
+    private void readDayFiles(final LocalDate day, final String directory, final Iterable<String> activitySamples) {
+        // Files are answered in order, so the zone is known once the activity files are parsed
+        final ZoneId[] zone = {ZoneId.systemDefault()};
+        for (final String name : activitySamples) {
+            read(directory + "ACT/" + name, payload -> {
+                final PolarActivityProto.PbActivitySamples samples = PolarHealthData.parseLenient(PolarActivityProto.PbActivitySamples.parser(), payload);
+                zone[0] = PolarHealthData.zone(samples.getStartTime());
+                PolarHealthData.addSteps(minutes, samples);
+            });
+        }
         read(directory + "DSUM/DSUM.BPB", payload -> {
             final PolarActivityProto.PbDailySummary summary = PolarActivityProto.PbDailySummary.parseFrom(payload);
             PolarHealthData.addDailySummary(minutes, summary, day, zone[0]);
@@ -272,8 +304,7 @@ public class PolarHealthSync {
 
     private void finishOne() {
         if (--pending == 0) {
-            store();
-            onFinished.run();
+            onFinished.accept(store());
         }
     }
 
@@ -330,7 +361,7 @@ public class PolarHealthSync {
         dao.insertOrReplace(summary);
     }
 
-    private void store() {
+    private boolean store() {
         try (DBHandler db = GBApplication.acquireDB()) {
             final DaoSession session = db.getDaoSession();
             final Long userId = DBHelper.getUser(session).getId();
@@ -475,8 +506,10 @@ public class PolarHealthSync {
             LOG.info("Stored {} HRV, {} respiration, {} sleep score samples", hrvSamples.size(), breathing.size(), scores.size());
             LOG.info("Stored {} activity minutes, {} sleep stages, {} skin temperatures",
                     activity.size(), stages.size(), skin.size());
+            return true;
         } catch (final Exception e) {
             GB.toast("Polar sync failed: " + e.getMessage(), android.widget.Toast.LENGTH_LONG, GB.ERROR, e);
+            return false;
         }
     }
 }
