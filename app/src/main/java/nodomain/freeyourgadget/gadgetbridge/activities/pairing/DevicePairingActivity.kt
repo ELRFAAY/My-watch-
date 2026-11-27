@@ -116,6 +116,7 @@ class DevicePairingActivity : AbstractGBActivity() {
             candidate.macAddress,
             useLe,
             REQUEST_CODE_ASSOCIATE,
+            viewModel.coordinator.companionDeviceProfile,
             { viewModel.onAssociationFinished() },
             { viewModel.onAssociationFinished() }
         )
