@@ -30,7 +30,7 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 
 ## Arabic translation plan
 - ~2395 translatable strings were still missing after batch 3. Split into 11 parts of ~215 strings, in file order of `values/strings.xml`.
-- Part 1 done. Next: parts 2–11.
+- Parts 1–2 done. Next: parts 3–11. Intentionally left in English (unit/brand names, show up in the "missing" list each time): device_rssi_dbm, heartrate_bpm_35, heartrate_bpm_55, unit_oxygen_toxicity_units, devicetype_solarflow, menuitem_zepp_flow, menuitem_bio_charge.
 - Method: list names missing from `values-ar/strings.xml` (skip `translatable="false"` and pure-format strings), translate, append before `</resources>`. Check: names exist in English, no duplicates, same `%` placeholders, no raw `'` `"` `<` `&` in Arabic text (use « » for quotes), XML parses.
 
 ## Open items
