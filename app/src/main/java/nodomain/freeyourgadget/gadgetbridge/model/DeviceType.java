@@ -509,6 +509,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.KT80Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.KsixVentureCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.L70Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MT55Coordinator;
+import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.SmartWatchHammerCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MisirunC17Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.P22B1Coordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.R50ProCoordinator;
@@ -1337,6 +1338,7 @@ public enum DeviceType {
     GARETT_EVA(GarettEvaCoordinator::new),
     ADVAN_WATCH_SE1_AI(AdvanWatchSE1AICoordinator::new),
     BETTDOW_FB051(BettdowFB051Coordinator::new),
+    SMART_WATCH_HAMMER(SmartWatchHammerCoordinator::new),
     B_AND_W_P_SERIES(BandWPSeriesDeviceCoordinator::new),
     EARFUN_AIR_S(EarFunAirSCoordinator::new),
     EARFUN_AIR_PRO_4(EarFunAirPro4Coordinator::new),
