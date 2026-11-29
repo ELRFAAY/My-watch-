@@ -19,6 +19,9 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 3. Record everything he says here in this file.
 
 ## Notes for the watch faces task
+- Owner (2026-11-29): leave the build for now and focus on watch faces. Wants a face site (or similar) integrated into the app, with many faces, working on ALL watches: if he gets another watch, the same faces should work.
+- Findings (2026-11-29): faces are specific to each watch's format/screen, so one file cannot work everywhere. For Moyoung (his Hammer watch) the app only switches built-in faces, no upload yet. Upload tools to study: david47k/dawfu (MIT), VicGuy/DaFup, david47k/dawft.
+
 - Watch face support already exists per device in Gadgetbridge (e.g. `devicesettings_moyoung_watchface`, `supportsWatchfaceManagement` in the Moyoung coordinators). Check what the owner's watch supports before designing anything.
 - Source check (not finished): big free galleries like AmazFaces (amazfitwatchfaces.com, 200k+ faces) are community-made works. No open license found for them, so do NOT bulk copy or re-host them. Safe options: (a) in-app button that opens the site/store and installs a face the user downloads, via the existing install flow; (b) bundle only faces with a clear open license (CC0/MIT/Apache/GPL-compatible) or our own.
 - Repo is AGPL-3.0: anything bundled must be license-compatible. "Free to download" is not enough.
