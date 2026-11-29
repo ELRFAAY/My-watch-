@@ -158,6 +158,12 @@ android {
         else
             signingConfigs.getByName("debug")
 
+        // Optimized (minified) build signed with the debug key so it installs directly.
+        create("fast") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+        }
+
         create("nightly") {
             initWith(getByName("release"))
             applicationIdSuffix = ".nightly"

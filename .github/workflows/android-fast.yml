@@ -1,4 +1,4 @@
-name: Build debug APK
+name: Build fast APK
 
 on:
   push:
@@ -22,10 +22,10 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
-      - name: Build mainline debug APK
+      - name: Build mainline fast APK
         run: |
           set +e
-          ./gradlew assembleMainlineDebug --stacktrace --console=plain > build.log 2>&1
+          ./gradlew assembleMainlineFast --stacktrace --console=plain > build.log 2>&1
           code=$?
           if [ $code -ne 0 ]; then
             # Surface the useful part of the log as annotations (readable without downloading logs)
@@ -37,6 +37,6 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: gadgetbridge-debug-apk
-          path: app/build/outputs/apk/mainline/debug/*.apk
+          name: my-watch-fast-apk
+          path: app/build/outputs/apk/mainline/fast/*.apk
           if-no-files-found: error
