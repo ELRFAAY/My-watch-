@@ -29,6 +29,14 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 - Repo is AGPL-3.0: anything bundled must be license-compatible. "Free to download" is not enough.
 - Not yet decided: which watch the owner uses, which source, UI for browsing/installing faces.
 
+## Watch faces: findings + status (2026-11-29, later)
+- Owner's watch: Ben Hammer BSW-N1 (advertises as "Smart Watch Hammer"), 1.45" ROUND, firmware `MOY-9542-2.0.8`, MAC C9:52:DF:D6:30:9C. Pixel size NOT published; do not guess.
+- CMD_QUERY_SUPPORT_WATCH_FACE (-124) returns an EMPTY payload on this watch: it cannot tell us the face type. The step-1 query is useless here (left in place, harmless).
+- Catalogue: `https://api-cdn.moyoung.com/faces/v3/tag-list|list|face-detail`. `tpls` is REQUIRED (error `{"code":-2,"message":"tpls error"}` without it); `fv` = firmware string. `tpls=38` works. Owner confirmed the faces his Da Fit app shows for the watch are the same ones the catalogue returns for tpls=38 (#23916, #23878, #23804...). Web browser for the catalogue: dafit-canvas.elabins.com (tpls/fv typed by hand; defaults 38 / MOY-GKE5-2.2.7).
+- face-detail returns `file` (a .bin URL) + size, no tpl/screen info. Sample (#23878, 116281 bytes): Type C, fileID 0x81, background object = 240x240. So tpls=38 faces are 240x240; whether the watch is really 240x240 is verified only by the upload test below. Other candidates if wrong: tpls 25 / 41 (360x360 per dawft README).
+- Upload protocol (dawfu, MIT) is implemented: `MoyoungWatchFaceInstallHandler` (parses header, shown in the installer) + `MoyoungDeviceSupport.onInstallApp` (watch requests 244-byte chunks on fee3, app writes them to fee6; ack, then show slot 13). Constants in `MoyoungConstants` (CMD_UPLOAD_WATCH_FACE = 116). Needs negotiated MTU >= 247 (Hammer coordinator requests 508). NOT TESTED ON THE WATCH. To use: download a face .bin, then open/share it to the app and press install.
+- Next: owner tests one face. If it shows correctly -> tpls=38/240x240 confirmed -> build the in-app catalogue screen (tpls=38, fv from the watch's FW; download only, no bulk copy), then the main-screen redesign (owner finds the current UI ugly/old: do it right after watch faces).
+
 ## Install problem (Play Protect)
 - Owner sees "App blocked to protect your device" when installing the APK from a file manager. Cause (per Google's Play Protect docs): enhanced fraud protection blocks APKs sideloaded from browsers/messaging apps/file managers if the app declares SMS (RECEIVE_SMS/READ_SMS), notification-listener or accessibility permissions. Gadgetbridge declares SMS + notification listener. It is NOT about the debug signature (earlier guess was wrong), so a custom keystore won't fix it.
 - Owner does not want to turn Play Protect off. Workaround: install via ADB (wireless debugging, e.g. LADB on the phone, or `adb install` from a PC). Dropping the permissions is not an option (notifications/SMS are core features).

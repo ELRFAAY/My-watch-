@@ -18,6 +18,8 @@ package nodomain.freeyourgadget.gadgetbridge.devices.moyoung;
 
 import android.bluetooth.le.ScanFilter;
 import android.content.Context;
+import android.net.Uri;
+import android.os.Bundle;
 import android.os.ParcelUuid;
 
 import androidx.annotation.NonNull;
@@ -32,6 +34,7 @@ import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateDialog;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.devices.DeviceCardAction;
+import nodomain.freeyourgadget.gadgetbridge.devices.InstallHandler;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettings;
 import nodomain.freeyourgadget.gadgetbridge.activities.devicesettings.DeviceSpecificSettingsScreen;
 import nodomain.freeyourgadget.gadgetbridge.capabilities.HeartRateCapability;
@@ -333,6 +336,13 @@ public abstract class AbstractMoyoungDeviceCoordinator extends AbstractBLEDevice
 
     public int getMtu() {
         return 20;
+    }
+
+    @Nullable
+    @Override
+    public InstallHandler findInstallHandler(final Uri uri, final Bundle options, final Context context) {
+        final MoyoungWatchFaceInstallHandler handler = new MoyoungWatchFaceInstallHandler(uri, context);
+        return handler.isValid() ? handler : null;
     }
 
     public boolean newAlarmProtocol() {

@@ -6886,4 +6886,11 @@ The result is the average of all the measurements.</string>
     <string name="magic_touch_unplug_charger">Unplug the charger to control the massager</string>
     <string name="magic_touch_turn_on_first">Turn the massager on first</string>
     <string name="moyoung_watch_face_type">Watch face type code</string>
+    <string name="moyoung_watchface_install_name">Watch face #%1$d</string>
+    <string name="moyoung_watchface_install_warning">This face must match your watch\'s screen type; a face made for another screen size may look wrong. Keep the watch connected until the upload finishes.</string>
+    <string name="moyoung_watchface_install_not_supported">Connect a Moyoung / Da Fit watch first.</string>
+    <string name="moyoung_watchface_upload_title">Sending watch face</string>
+    <string name="moyoung_watchface_upload_done">Watch face sent to the watch</string>
+    <string name="moyoung_watchface_upload_failed">Could not send the watch face: %1$s</string>
+    <string name="moyoung_watchface_upload_unsupported">This connection does not allow sending watch faces (transfer size too small)</string>
 </resources>

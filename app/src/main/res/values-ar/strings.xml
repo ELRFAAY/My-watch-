@@ -6105,4 +6105,11 @@
         <item quantity="other">%d تمرين</item>
     </plurals>
     <string name="moyoung_watch_face_type">كود نوع واجهة الساعة</string>
+    <string name="moyoung_watchface_install_name">واجهة الساعة رقم %1$d</string>
+    <string name="moyoung_watchface_install_warning">لازم الواجهة تكون على نوع شاشة ساعتك، والواجهة المصنوعة لمقاس شاشة تاني ممكن تظهر غلط. سيب الساعة متصلة لحد ما الرفع يخلص.</string>
+    <string name="moyoung_watchface_install_not_supported">وصّل ساعة Moyoung / Da Fit الأول.</string>
+    <string name="moyoung_watchface_upload_title">جاري إرسال واجهة الساعة</string>
+    <string name="moyoung_watchface_upload_done">اتبعتت الواجهة للساعة</string>
+    <string name="moyoung_watchface_upload_failed">تعذّر إرسال واجهة الساعة: %1$s</string>
+    <string name="moyoung_watchface_upload_unsupported">الاتصال ده مش بيسمح بإرسال واجهات الساعة (حجم النقل صغير)</string>
 </resources>

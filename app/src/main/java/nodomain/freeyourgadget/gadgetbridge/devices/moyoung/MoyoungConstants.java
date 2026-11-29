@@ -303,6 +303,16 @@ public class MoyoungConstants {
 
     public static final byte CMD_QUERY_SUPPORT_WATCH_FACE = -124;                   // (*) {} -> {count >> 8, count, ...}
 
+    // Custom watch face upload (protocol as documented by dawfu, david47k/dawfu, MIT).
+    // 1. phone -> watch: {size (4 bytes, big endian)}
+    // 2. watch -> phone: {chunk number (2 bytes, big endian)}, repeated; phone answers by writing the
+    //    244 byte chunk to UUID_CHARACTERISTIC_DATA_SPECIAL_2 (raw bytes, no packet framing)
+    // 3. watch -> phone: {4 bytes, checksum} when everything is received; phone acks with {0, 0, 0, 0}
+    // Then the face lives in watch face slot 13 and is shown with CMD_SET_DISPLAY_WATCH_FACE {13}.
+    public static final byte CMD_UPLOAD_WATCH_FACE = 116;
+    public static final int WATCH_FACE_UPLOAD_CHUNK_SIZE = 244;
+    public static final byte WATCH_FACE_UPLOAD_SLOT = 13;
+
     public static final byte CMD_QUERY_PSYCHOLOGICAL_PERIOD = -123;                 // (*) {} -> ??? (too lazy to check, sorry :P)
     public static final byte CMD_SET_PSYCHOLOGICAL_PERIOD = 117;                    // (*) {encodeConfiguredReminders(info), 15, info.getPhysiologcalPeriod(), info.getMenstrualPeriod(), info.startDate.get(Calendar.MONTH), info.startDate.get(Calendar.DATE), info.getReminderHour(), info.getReminderMinute(), info.getReminderHour(), info.getReminderMinute(), info.getReminderHour(), info.getReminderMinute(), info.getReminderHour(), info.getReminderMinute()}
     //    encodeConfiguredReminders(CRPPhysiologcalPeriodInfo info) {

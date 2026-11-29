@@ -21,12 +21,14 @@ import android.bluetooth.BluetoothGattCharacteristic;
 import android.content.Context;
 import android.content.Intent;
 import android.media.AudioManager;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.text.format.DateFormat;
 import android.util.Pair;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 
@@ -77,6 +79,7 @@ import nodomain.freeyourgadget.gadgetbridge.devices.MoyoungSpo2SampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.MoyoungStressSampleProvider;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.AbstractMoyoungDeviceCoordinator;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungConstants;
+import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungWatchFaceInstallHandler;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungWeatherForecast;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungWeatherToday;
 import nodomain.freeyourgadget.gadgetbridge.devices.moyoung.samples.MoyoungActivitySampleProvider;
@@ -155,6 +158,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private long lastHeartRateStreamSampleTimestamp = 0;
     private boolean findMyPhoneActive = false;
     private boolean takePhotoActive = false;
+    /** The watch face file being sent to the watch, or null when no upload is running */
+    private byte[] watchFaceUpload = null;
     private final Set<CalendarEvent> lastSync = new HashSet<>();
 
     public int getMtu() {
@@ -284,6 +289,10 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     }
 
     private boolean handlePacket(byte packetType, byte[] payload) {
+        if (packetType == MoyoungConstants.CMD_UPLOAD_WATCH_FACE) {
+            handleWatchFaceUploadPacket(payload);
+            return true;
+        }
         if (packetType == MoyoungConstants.CMD_RETURN_PRINCIPAL_SCREEN) {  // 83
             LOG.info("Return to a principal screen...");
             if (takePhotoActive) {
@@ -648,6 +657,87 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         LOG.info("Supported watch faces: {}", raw);
         getDevice().addDeviceInfo(new GenericItem(getContext().getString(R.string.moyoung_watch_face_type), raw));
         getDevice().sendDeviceUpdateIntent(getContext());
+    }
+
+    @Override
+    public void onInstallApp(final Uri uri, @NonNull final Bundle options) {
+        final byte[] data;
+        try {
+            data = MoyoungWatchFaceInstallHandler.readFile(uri, getContext());
+        } catch (final IOException e) {
+            LOG.error("Unable to read the watch face file", e);
+            GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, e.getLocalizedMessage()), Toast.LENGTH_LONG, GB.ERROR);
+            return;
+        }
+        startWatchFaceUpload(data);
+    }
+
+    private void startWatchFaceUpload(final byte[] data) {
+        // The watch asks for 244 byte chunks, written in one go, so the connection must allow that
+        if (getMtu() < MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE
+                || getCharacteristic(MoyoungConstants.UUID_CHARACTERISTIC_DATA_SPECIAL_2) == null) {
+            GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_unsupported), Toast.LENGTH_LONG, GB.ERROR);
+            return;
+        }
+
+        try {
+            final TransactionBuilder builder = performInitialized("startWatchFaceUpload");
+            watchFaceUpload = data;
+            final byte[] size = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(data.length).array();
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_UPLOAD_WATCH_FACE, size));
+            builder.queue();
+            GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, 0, getContext());
+        } catch (final IOException e) {
+            watchFaceUpload = null;
+            LOG.error("Unable to start the watch face upload", e);
+            GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, e.getLocalizedMessage()), Toast.LENGTH_LONG, GB.ERROR);
+        }
+    }
+
+    /**
+     * The watch drives the transfer: it requests chunk after chunk, then reports that it has everything.
+     */
+    private void handleWatchFaceUploadPacket(final byte[] payload) {
+        final byte[] data = watchFaceUpload;
+        if (data == null) {
+            LOG.warn("Unexpected watch face upload packet: {}", Logging.formatBytes(payload));
+            return;
+        }
+
+        try {
+            if (payload.length == 2) {
+                final int chunk = ((payload[0] & 0xFF) << 8) | (payload[1] & 0xFF);
+                final int start = chunk * MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE;
+                if (start >= data.length) {
+                    LOG.warn("The watch asked for chunk {}, which is past the end of the file", chunk);
+                    return;
+                }
+                final int end = Math.min(start + MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE, data.length);
+
+                final TransactionBuilder builder = performInitialized("sendWatchFaceChunk");
+                builder.write(getCharacteristic(MoyoungConstants.UUID_CHARACTERISTIC_DATA_SPECIAL_2), Arrays.copyOfRange(data, start, end));
+                builder.queue();
+                GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, (int) (100L * end / data.length), getContext());
+            } else if (payload.length >= 4) {
+                LOG.info("Watch face received by the watch, checksum: {}", Logging.formatBytes(payload));
+                watchFaceUpload = null;
+
+                final TransactionBuilder builder = performInitialized("finishWatchFaceUpload");
+                // acknowledge, then show the new face (it is stored in slot 13)
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_UPLOAD_WATCH_FACE, new byte[4]));
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{MoyoungConstants.WATCH_FACE_UPLOAD_SLOT}));
+                builder.queue();
+
+                GB.updateTransferNotification(null, "", false, 100, getContext());
+                GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_done), Toast.LENGTH_LONG, GB.INFO);
+            } else {
+                LOG.warn("Unexpected watch face upload payload: {}", Logging.formatBytes(payload));
+            }
+        } catch (final IOException e) {
+            watchFaceUpload = null;
+            LOG.error("Watch face upload failed", e);
+            GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, e.getLocalizedMessage()), false, 0, getContext());
+        }
     }
 
     private void handleDeviceInfo(DeviceInfo info) {
