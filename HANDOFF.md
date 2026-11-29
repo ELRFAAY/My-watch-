@@ -12,16 +12,17 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 
 ## Requested next (from owner, dictated)
 1. Revamp the app's **main screen** (UI).
-2. Add **themes** (he said "سيمات" — assumed = app color themes; confirm if he means watch faces).
+2. Add **watch faces** (he said "سيمات" — CONFIRMED = watch faces, not app themes).
    - Wants MANY themes.
    - Idea: take them from a free site that offers lots of themes, IF allowed.
    - **First verify** the source's license/terms before copying anything.
 3. Record everything he says here in this file.
 
-## Notes for the themes task
-- Existing theme setting: `pref_theme_*` in `app/src/main/res/xml/preferences.xml` and `values/arrays.xml` (system / light / dark / dynamic). `values/colors.xml`, `values/styles.xml` hold the palette.
-- License: repo is AGPL-3.0, so any copied theme data must be license-compatible (CC0, MIT, Apache-2.0, GPL/AGPL-compatible). "Free to download" is not enough. Prefer generating palettes ourselves (seed colors → Material 3 palette) over copying a site's assets.
-- Not yet decided: source of themes, how many, UI for picking them.
+## Notes for the watch faces task
+- Watch face support already exists per device in Gadgetbridge (e.g. `devicesettings_moyoung_watchface`, `supportsWatchfaceManagement` in the Moyoung coordinators). Check what the owner's watch supports before designing anything.
+- Source check (not finished): big free galleries like AmazFaces (amazfitwatchfaces.com, 200k+ faces) are community-made works. No open license found for them, so do NOT bulk copy or re-host them. Safe options: (a) in-app button that opens the site/store and installs a face the user downloads, via the existing install flow; (b) bundle only faces with a clear open license (CC0/MIT/Apache/GPL-compatible) or our own.
+- Repo is AGPL-3.0: anything bundled must be license-compatible. "Free to download" is not enough.
+- Not yet decided: which watch the owner uses, which source, UI for browsing/installing faces.
 
 ## Open items
 - Arabic translation batch 3+
