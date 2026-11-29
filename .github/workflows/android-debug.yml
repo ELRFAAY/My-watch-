@@ -23,7 +23,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build mainline debug APK
-        run: ./gradlew assembleMainlineDebug --stacktrace
+        run: |
+          set +e
+          ./gradlew assembleMainlineDebug --stacktrace --console=plain > build.log 2>&1
+          code=$?
+          if [ $code -ne 0 ]; then
+            # Surface the useful part of the log as annotations (readable without downloading logs)
+            grep -nE "error:|^e: |What went wrong|Execution failed|Could not |License|SDK location|Caused by|not found|FAILURE" build.log | head -15 | sed 's/%/%25/g' | while IFS= read -r line; do echo "::error::${line:0:900}"; done
+            tail -n 20 build.log | sed 's/%/%25/g' | while IFS= read -r line; do echo "::warning::${line:0:900}"; done
+          fi
+          exit $code
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
