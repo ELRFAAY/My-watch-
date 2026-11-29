@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="magic_touch_jj02_head_init_entries">
+        <item>محجوز</item>
+        <item>عادي</item>
+        <item>أفضل</item>
+    </string-array>
+    <string-array name="fit_settings_bool_labels">
+        <item>@string/off</item>
+        <item>@string/on</item>
+        <item>@string/not_set</item>
+        <item>بدون تغيير</item>
+    </string-array>
+    <string-array name="pref_moyoung_watch_face">
+        <item>واجهة الساعة 1</item>
+        <item>واجهة الساعة 2</item>
+        <item>واجهة الساعة 3</item>
+        <item>واجهة الساعة 4</item>
+        <item>واجهة الساعة 5</item>
+        <item>واجهة الساعة 6</item>
+        <item>واجهة الساعة 7</item>
+        <item>واجهة الساعة 8</item>
+        <item>واجهة الساعة 9</item>
+        <item>واجهة الساعة 10</item>
+        <item>واجهة الساعة 11</item>
+    </string-array>
+    <string-array name="pref_moyoung_device_version">
+        <item>النسخة الصينية</item>
+        <item>النسخة الدولية</item>
+    </string-array>
+    <string-array name="sonyswr12_smart_alarm_intervals">
+        <item>0 دقيقة</item>
+        <item>10 دقائق</item>
+        <item>20 دقيقة</item>
+        <item>30 دقيقة</item>
+        <item>40 دقيقة</item>
+        <item>50 دقيقة</item>
+        <item>60 دقيقة</item>
+    </string-array>
+</resources>

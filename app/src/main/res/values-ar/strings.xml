@@ -5944,4 +5944,164 @@
     <string name="magic_touch_head_init_title">تهيئة رأس التدليك</string>
     <string name="magic_touch_unplug_charger">افصل الشاحن للتحكم في جهاز التدليك</string>
     <string name="magic_touch_turn_on_first">شغل جهاز التدليك أولاً</string>
+    <plurals name="activity_list_steps_count">
+        <item quantity="zero">%d خطوة</item>
+        <item quantity="one">%d خطوة</item>
+        <item quantity="two">%d خطوتان</item>
+        <item quantity="few">%d خطوات</item>
+        <item quantity="many">%d خطوة</item>
+        <item quantity="other">%d خطوة</item>
+    </plurals>
+    <plurals name="notification_apps_chip_filter_words">
+        <item quantity="zero">التصفية: %d كلمة</item>
+        <item quantity="one">التصفية: %d كلمة</item>
+        <item quantity="two">التصفية: %d كلمتان</item>
+        <item quantity="few">التصفية: %d كلمات</item>
+        <item quantity="many">التصفية: %d كلمة</item>
+        <item quantity="other">التصفية: %d كلمة</item>
+    </plurals>
+    <plurals name="notification_apps_chip_filter_regular_expression_patterns">
+        <item quantity="zero">التصفية: %d نمط</item>
+        <item quantity="one">التصفية: %d نمط</item>
+        <item quantity="two">التصفية: %d نمطان</item>
+        <item quantity="few">التصفية: %d أنماط</item>
+        <item quantity="many">التصفية: %d نمطاً</item>
+        <item quantity="other">التصفية: %d نمط</item>
+    </plurals>
+    <plurals name="notification_apps_replacement_count">
+        <item quantity="zero">%d استبدال</item>
+        <item quantity="one">%d استبدال</item>
+        <item quantity="two">%d استبدالان</item>
+        <item quantity="few">%d استبدالات</item>
+        <item quantity="many">%d استبدالاً</item>
+        <item quantity="other">%d استبدال</item>
+    </plurals>
+    <plurals name="workout_list_activity_count">
+        <item quantity="zero">%d نشاط</item>
+        <item quantity="one">%d نشاط</item>
+        <item quantity="two">%d نشاطان</item>
+        <item quantity="few">%d أنشطة</item>
+        <item quantity="many">%d نشاطاً</item>
+        <item quantity="other">%d نشاط</item>
+    </plurals>
+    <plurals name="workout_export_skipped">
+        <item quantity="zero">تعذر تصدير %d ملف، راجع السجل</item>
+        <item quantity="one">تعذر تصدير %d ملف، راجع السجل</item>
+        <item quantity="two">تعذر تصدير %d ملفان، راجع السجل</item>
+        <item quantity="few">تعذر تصدير %d ملفات، راجع السجل</item>
+        <item quantity="many">تعذر تصدير %d ملفاً، راجع السجل</item>
+        <item quantity="other">تعذر تصدير %d ملف، راجع السجل</item>
+    </plurals>
+    <plurals name="widgets_variant_count">
+        <item quantity="zero">%d شكل</item>
+        <item quantity="one">%d شكل</item>
+        <item quantity="two">%d شكلان</item>
+        <item quantity="few">%d أشكال</item>
+        <item quantity="many">%d شكلاً</item>
+        <item quantity="other">%d شكل</item>
+    </plurals>
+    <plurals name="widgets_device_count">
+        <item quantity="zero">%d جهاز</item>
+        <item quantity="one">%d جهاز</item>
+        <item quantity="two">%d جهازان</item>
+        <item quantity="few">%d أجهزة</item>
+        <item quantity="many">%d جهازاً</item>
+        <item quantity="other">%d جهاز</item>
+    </plurals>
+    <plurals name="widget_stress_last_minutes">
+        <item quantity="zero">متوسط آخر %d دقيقة</item>
+        <item quantity="one">متوسط آخر %d دقيقة</item>
+        <item quantity="two">متوسط آخر %d دقيقتين</item>
+        <item quantity="few">متوسط آخر %d دقائق</item>
+        <item quantity="many">متوسط آخر %d دقيقة</item>
+        <item quantity="other">متوسط آخر %d دقيقة</item>
+    </plurals>
+    <plurals name="permission_hint_missing">
+        <item quantity="zero">أذونات غير ممنوحة: %1$s</item>
+        <item quantity="one">إذن غير ممنوح: %1$s</item>
+        <item quantity="two">إذنان غير ممنوحين: %1$s</item>
+        <item quantity="few">أذونات غير ممنوحة: %1$s</item>
+        <item quantity="many">أذونات غير ممنوحة: %1$s</item>
+        <item quantity="other">أذونات غير ممنوحة: %1$s</item>
+    </plurals>
+    <plurals name="elevation_tiles_imported">
+        <item quantity="zero">تم استيراد %d مربع ارتفاع</item>
+        <item quantity="one">تم استيراد %d مربع ارتفاع</item>
+        <item quantity="two">تم استيراد %d مربعا ارتفاع</item>
+        <item quantity="few">تم استيراد %d مربعات ارتفاع</item>
+        <item quantity="many">تم استيراد %d مربع ارتفاع</item>
+        <item quantity="other">تم استيراد %d مربع ارتفاع</item>
+    </plurals>
+    <plurals name="gallery_delete_confirm">
+        <item quantity="zero">حذف %d ملف من الكاميرا؟</item>
+        <item quantity="one">حذف %d ملف من الكاميرا؟</item>
+        <item quantity="two">حذف %d ملفين من الكاميرا؟</item>
+        <item quantity="few">حذف %d ملفات من الكاميرا؟</item>
+        <item quantity="many">حذف %d ملفاً من الكاميرا؟</item>
+        <item quantity="other">حذف %d ملف من الكاميرا؟</item>
+    </plurals>
+    <plurals name="gallery_download_added">
+        <item quantity="zero">تمت إضافة %d ملف إلى التنزيلات</item>
+        <item quantity="one">تمت إضافة %d ملف إلى التنزيلات</item>
+        <item quantity="two">تمت إضافة %d ملفين إلى التنزيلات</item>
+        <item quantity="few">تمت إضافة %d ملفات إلى التنزيلات</item>
+        <item quantity="many">تمت إضافة %d ملفاً إلى التنزيلات</item>
+        <item quantity="other">تمت إضافة %d ملف إلى التنزيلات</item>
+    </plurals>
+    <plurals name="gallery_download_already_downloaded">
+        <item quantity="zero">تم تنزيل %d ملف من قبل</item>
+        <item quantity="one">تم تنزيل %d ملف من قبل</item>
+        <item quantity="two">تم تنزيل %d ملفان من قبل</item>
+        <item quantity="few">تم تنزيل %d ملفات من قبل</item>
+        <item quantity="many">تم تنزيل %d ملفاً من قبل</item>
+        <item quantity="other">تم تنزيل %d ملف من قبل</item>
+    </plurals>
+    <plurals name="activity_send_waypoint_name_length">
+        <item quantity="zero">الاسم أطول بـ%d حرف</item>
+        <item quantity="one">الاسم أطول بـ%d حرف</item>
+        <item quantity="two">الاسم أطول بـ%d حرفين</item>
+        <item quantity="few">الاسم أطول بـ%d أحرف</item>
+        <item quantity="many">الاسم أطول بـ%d حرفاً</item>
+        <item quantity="other">الاسم أطول بـ%d حرف</item>
+    </plurals>
+    <plurals name="workout_template_step_count">
+        <item quantity="zero">%d خطوة</item>
+        <item quantity="one">%d خطوة</item>
+        <item quantity="two">%d خطوتان</item>
+        <item quantity="few">%d خطوات</item>
+        <item quantity="many">%d خطوة</item>
+        <item quantity="other">%d خطوة</item>
+    </plurals>
+    <plurals name="workout_value_repetitions">
+        <item quantity="zero">%1$s تكرار</item>
+        <item quantity="one">%1$s تكرار</item>
+        <item quantity="two">%1$s تكراران</item>
+        <item quantity="few">%1$s تكرارات</item>
+        <item quantity="many">%1$s تكراراً</item>
+        <item quantity="other">%1$s تكرار</item>
+    </plurals>
+    <plurals name="workout_value_laps">
+        <item quantity="zero">%1$s لفة</item>
+        <item quantity="one">%1$s لفة</item>
+        <item quantity="two">%1$s لفتان</item>
+        <item quantity="few">%1$s لفات</item>
+        <item quantity="many">%1$s لفة</item>
+        <item quantity="other">%1$s لفة</item>
+    </plurals>
+    <plurals name="workout_value_strokes">
+        <item quantity="zero">%1$s ضربة</item>
+        <item quantity="one">%1$s ضربة</item>
+        <item quantity="two">%1$s ضربتان</item>
+        <item quantity="few">%1$s ضربات</item>
+        <item quantity="many">%1$s ضربة</item>
+        <item quantity="other">%1$s ضربة</item>
+    </plurals>
+    <plurals name="workout_exercise_picker_filter_count">
+        <item quantity="zero">%d تمرين</item>
+        <item quantity="one">%d تمرين</item>
+        <item quantity="two">%d تمرينان</item>
+        <item quantity="few">%d تمارين</item>
+        <item quantity="many">%d تمريناً</item>
+        <item quantity="other">%d تمرين</item>
+    </plurals>
 </resources>
