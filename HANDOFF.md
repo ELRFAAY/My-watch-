@@ -28,6 +28,11 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 - Owner sees "App blocked to protect your device" when installing the APK from a file manager. Cause (per Google's Play Protect docs): enhanced fraud protection blocks APKs sideloaded from browsers/messaging apps/file managers if the app declares SMS (RECEIVE_SMS/READ_SMS), notification-listener or accessibility permissions. Gadgetbridge declares SMS + notification listener. It is NOT about the debug signature (earlier guess was wrong), so a custom keystore won't fix it.
 - Owner does not want to turn Play Protect off. Workaround: install via ADB (wireless debugging, e.g. LADB on the phone, or `adb install` from a PC). Dropping the permissions is not an option (notifications/SMS are core features).
 
+## Arabic translation plan
+- ~2395 translatable strings were still missing after batch 3. Split into 11 parts of ~215 strings, in file order of `values/strings.xml`.
+- Part 1 done. Next: parts 2–11.
+- Method: list names missing from `values-ar/strings.xml` (skip `translatable="false"` and pure-format strings), translate, append before `</resources>`. Check: names exist in English, no duplicates, same `%` placeholders, no raw `'` `"` `<` `&` in Arabic text (use « » for quotes), XML parses.
+
 ## Open items
 - Arabic translation batch 3+
 - Confirm CI build of the `fast` variant succeeds (not verified locally, no Android SDK here)
