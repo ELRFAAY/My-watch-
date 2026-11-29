@@ -19,7 +19,7 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 3. Record everything he says here in this file.
 
 ## Notes for the watch faces task
-- Owner's watch: Smart Watch Hammer, ROUND (photo, 2026-11-29). Pixel size unknown: do not guess; read it from the watch (CMD_QUERY_SUPPORT_WATCH_FACE, not implemented yet). He means support for all screen shapes (round, square, rectangle).
+- Owner's watch: Smart Watch Hammer, ROUND (photo, 2026-11-29). Pixel size unknown: do not guess; read it from the watch (step 1 done: CMD_QUERY_SUPPORT_WATCH_FACE is sent on connect and the raw reply is shown in device details; waiting for the owner to send it). He means support for all screen shapes (round, square, rectangle).
 - Face source found: MoYoung's own catalogue, queried by watch type (tpls) and firmware (fv): api.moyoung.com/v2/faces, api-cdn.moyoung.com/faces/v3/*. Used by e-labInnovations/dafit-canvas (see src/lib/moyoung.ts). Unofficial use; no terms found allowing third-party apps. Do not bulk copy or re-host; owner has not decided yet.
 - Owner (2026-11-29): leave the build for now and focus on watch faces. Wants a face site (or similar) integrated into the app, with many faces, working on ALL watches: if he gets another watch, the same faces should work.
 - Findings (2026-11-29): faces are specific to each watch's format/screen, so one file cannot work everywhere. For Moyoung (his Hammer watch) the app only switches built-in faces, no upload yet. Upload tools to study: david47k/dawfu (MIT), VicGuy/DaFup, david47k/dawft.

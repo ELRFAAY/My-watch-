@@ -56,6 +56,7 @@ import java.util.UUID;
 import de.greenrobot.dao.query.QueryBuilder;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.Logging;
+import nodomain.freeyourgadget.gadgetbridge.model.GenericItem;
 import nodomain.freeyourgadget.gadgetbridge.R;
 import nodomain.freeyourgadget.gadgetbridge.activities.HeartRateUtils;
 import nodomain.freeyourgadget.gadgetbridge.activities.SettingsActivity;
@@ -214,6 +215,9 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
         // TODO: I would prefer this to be done when the alarms screen is open, not on initialization...
         sendPacket(builder, MoyoungPacketOut.buildPacket(mtu, MoyoungConstants.CMD_QUERY_ALARM_CLOCK, new byte[0]));
+
+        // Ask which watch face types the watch accepts, shown in the device details
+        sendPacket(builder, MoyoungPacketOut.buildPacket(mtu, MoyoungConstants.CMD_QUERY_SUPPORT_WATCH_FACE, new byte[0]));
 
         return builder;
     }
@@ -498,6 +502,11 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             return true;
         }
 
+        if (packetType == MoyoungConstants.CMD_QUERY_SUPPORT_WATCH_FACE) {
+            handleSupportedWatchFaces(payload);
+            return true;
+        }
+
         for (MoyoungSetting<?> setting : queriedSettings) {
             if (setting.cmdQuery == packetType) {
                 Object value = setting.decode(payload);
@@ -631,6 +640,14 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         } catch (Exception e) {
             LOG.error("Error acquiring database for recording heart rate samples", e);
         }
+    }
+
+    private void handleSupportedWatchFaces(final byte[] payload) {
+        // The payload layout is not confirmed yet, so it is shown undecoded
+        final String raw = Logging.formatBytes(payload);
+        LOG.info("Supported watch faces: {}", raw);
+        getDevice().addDeviceInfo(new GenericItem(getContext().getString(R.string.moyoung_watch_face_type), raw));
+        getDevice().sendDeviceUpdateIntent(getContext());
     }
 
     private void handleDeviceInfo(DeviceInfo info) {

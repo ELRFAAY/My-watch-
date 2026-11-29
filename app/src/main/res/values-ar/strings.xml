@@ -6104,4 +6104,5 @@
         <item quantity="many">%d تمريناً</item>
         <item quantity="other">%d تمرين</item>
     </plurals>
+    <string name="moyoung_watch_face_type">كود نوع واجهة الساعة</string>
 </resources>
