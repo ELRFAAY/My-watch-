@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/app-icon.png" alt="App icon" width="160">
+</p>
+
 Gadgetbridge is hosted on [codeberg.org](https://codeberg.org/Freeyourgadget/Gadgetbridge/).
 
 
