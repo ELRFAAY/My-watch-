@@ -115,6 +115,13 @@ android {
     val nightlyKeyPassword = providers.systemProperty("nightly_key_password")
 
     signingConfigs {
+        // Fixed key for the "fast" build: every CI build is signed the same, so updates install over each other.
+        create("fast") {
+            storeFile = file("my-watch-fast.keystore")
+            storePassword = "mywatch123"
+            keyAlias = "mywatch"
+            keyPassword = "mywatch123"
+        }
         create("nightly") {
             if (nightlyStoreFile.isPresent) {
                 storeFile = file(nightlyStoreFile.get())
@@ -158,10 +165,12 @@ android {
         else
             signingConfigs.getByName("debug")
 
-        // Optimized (minified) build signed with the debug key so it installs directly.
+        // Optimized (minified) build with its own package name (installs side by side with Gadgetbridge)
+        // and a fixed signing key (updates install over previous My Watch builds).
         create("fast") {
             initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
+            applicationIdSuffix = ".mywatch"
+            signingConfig = signingConfigs.getByName("fast")
         }
 
         create("nightly") {

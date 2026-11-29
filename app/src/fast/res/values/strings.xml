@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Unique authority so the fast build installs side by side with Gadgetbridge / other Pebble-compatible apps -->
+    <string translatable="false" name="pebble_content_provider">com.getpebble.android.mywatch.provider</string>
+</resources>

@@ -8,7 +8,7 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 - Moyoung Smart Watch Hammer (MOY-9542) device support
 - Arabic translation: batches 1–2 (~3264 of ~6616 strings in `values-ar/strings.xml`)
 - CI (`.github/workflows/android-fast.yml`): builds `assembleMainlineFast` (optimized `fast` build type, debug-signed). Artifact: `my-watch-fast-apk`
-- Decision: keep the `fast` build as-is (no custom keystore, no package-name change)
+- Decision (CHANGED 2026-11-29): owner got "conflicts with an existing package" on install. Cause: `fast` used the upstream applicationId + the upstream Pebble provider authority (`com.getpebble.android.provider`), and was signed with a debug key that CI regenerates on every run. Fix: `fast` build type now has `applicationIdSuffix = ".mywatch"` (package `nodomain.freeyourgadget.gadgetbridge.mywatch`), its own authority via `app/src/fast/res/values/strings.xml`, and a fixed keystore `app/my-watch-fast.keystore` (committed on purpose, force-added; pass `mywatch123`, alias `mywatch`; personal build only, never Play). First install of this build is clean (new package id); later builds update over it.
 
 ## Requested next (from owner, dictated)
 1. Revamp the app's **main screen** (UI).
