@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary_light" type="color">#ff3d00</color>
-    <color name="primarydark_light" type="color">#dd2c00</color>
+    <color name="primary_light" type="color">#2F9E1F</color>
+    <color name="primarydark_light" type="color">#2A8C1D</color>
 
-    <color name="primary_dark" type="color">#ff3d00</color>
-    <color name="primarydark_dark" type="color">#dd2c00</color>
+    <color name="primary_dark" type="color">#68E850</color>
+    <color name="primarydark_dark" type="color">#68E850</color>
 
-    <color name="accent" type="color">#0091ea</color>
+    <color name="accent" type="color">#68E850</color>
+    <!-- Text/icon color on top of the phosphor-green accent (dark theme) -->
+    <color name="on_accent_green" type="color">#0B1F08</color>
 
     <color name="last_activity_running" type="color">#FB923C</color>
     <color name="last_activity_cycling" type="color">#38BDF8</color>
@@ -22,9 +24,9 @@
 
     <color name="divider" type="color">#1f000000</color>
 
-    <color name="subtab_pill_dark" type="color">#3A1512</color>
-    <color name="subtab_pill_on_dark" type="color">#FF6E5C</color>
-    <color name="subtab_pill_light" type="color">#FBDBD5</color>
+    <color name="subtab_pill_dark" type="color">#1F3A22</color>
+    <color name="subtab_pill_on_dark" type="color">#68E850</color>
+    <color name="subtab_pill_light" type="color">#DDF6D6</color>
 
     <color name="bar_shade_light" type="color">#1A000000</color>
     <color name="bar_shade_dark" type="color">#59000000</color>
@@ -47,15 +49,15 @@
     <color name="outline_variant_light" type="color">#D6D6D6</color>
 
     <!-- Static Dark theme screen background (the "black background" option overrides it with black) -->
-    <color name="window_background_dark" type="color">#121212</color>
-    <color name="surface_container_lowest_dark" type="color">#0D0D0D</color>
-    <color name="surface_container_low_dark" type="color">#171717</color>
-    <color name="surface_container_dark" type="color">#1C1C1C</color>
-    <color name="surface_container_high_dark" type="color">#262626</color>
-    <color name="surface_container_highest_dark" type="color">#303030</color>
+    <color name="window_background_dark" type="color">#182028</color>
+    <color name="surface_container_lowest_dark" type="color">#121A20</color>
+    <color name="surface_container_low_dark" type="color">#1C262E</color>
+    <color name="surface_container_dark" type="color">#202A32</color>
+    <color name="surface_container_high_dark" type="color">#2A353E</color>
+    <color name="surface_container_highest_dark" type="color">#34404A</color>
     <color name="on_surface_variant_dark" type="color">#BDBDBD</color>
     <color name="outline_dark" type="color">#8A8A8A</color>
-    <color name="outline_variant_dark" type="color">#303030</color>
+    <color name="outline_variant_dark" type="color">#34404A</color>
 
     <color name="chart_heartrate" type="color">#ffab40</color>
     <color name="chart_heartrate_alternative" type="color">#EF4444</color>

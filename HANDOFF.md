@@ -43,7 +43,8 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 - Scope: main screen first (device list + device card: `ControlCenterv2`, `device_itemv2.xml`), the other screens in later steps.
 - Method: refresh the existing XML/Material 3 theme (styles.xml already has GadgetbridgeTheme*/Dynamic* themes, Material 1.14). NO Compose rewrite (no Android SDK here, can't test before CI).
 - Colors: must match the app logo (docs/app-icon.png): phosphor green. Sampled from the icon: green ~#68E850 / #50D068, dark background ~#182028 (icon background in resources: #202A2B), white accents #F8F8F8. Suggested: dark/AMOLED surfaces + one green accent, large rounded cards.
-- Not started: no UI code changed yet.
+- DONE step 1 (2026-11-29, evening): CI for d5f6546 (watch-face upload) built OK. Palette switched to phosphor green: dark primary #68E850 (text on it #0B1F08 via `on_accent_green`), dark surfaces #182028 family, light primary #2A8C1D, subtab pills green-tinted. Device card (`device_itemv2.xml`): radius 32dp, bigger padding/icon. XML only, no Compose. Not yet seen on a device: owner to check the look, then next screens.
+- Still pending from owner: test one watch-face upload on the watch, then the in-app faces catalogue screen (download only).
 
 ## Install problem (Play Protect)
 - Owner sees "App blocked to protect your device" when installing the APK from a file manager. Cause (per Google's Play Protect docs): enhanced fraud protection blocks APKs sideloaded from browsers/messaging apps/file managers if the app declares SMS (RECEIVE_SMS/READ_SMS), notification-listener or accessibility permissions. Gadgetbridge declares SMS + notification listener. It is NOT about the debug signature (earlier guess was wrong), so a custom keystore won't fix it.

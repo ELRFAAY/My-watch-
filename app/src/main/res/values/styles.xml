@@ -172,7 +172,7 @@
 
         <item name="tab_bar_bg">?attr/toolbar_bg</item>
         <item name="tab_pill">@color/primarydark_dark</item>
-        <item name="tab_pill_on">@android:color/white</item>
+        <item name="tab_pill_on">@color/on_accent_green</item>
         <item name="tab_text_off">?attr/colorOnSurfaceVariant</item>
         <item name="subtab_pill">@color/subtab_pill_dark</item>
         <item name="subtab_pill_on">@color/subtab_pill_on_dark</item>
