@@ -24,6 +24,10 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 - Repo is AGPL-3.0: anything bundled must be license-compatible. "Free to download" is not enough.
 - Not yet decided: which watch the owner uses, which source, UI for browsing/installing faces.
 
+## Install problem (Play Protect)
+- Owner sees "App blocked to protect your device" when installing the APK from a file manager. Cause (per Google's Play Protect docs): enhanced fraud protection blocks APKs sideloaded from browsers/messaging apps/file managers if the app declares SMS (RECEIVE_SMS/READ_SMS), notification-listener or accessibility permissions. Gadgetbridge declares SMS + notification listener. It is NOT about the debug signature (earlier guess was wrong), so a custom keystore won't fix it.
+- Owner does not want to turn Play Protect off. Workaround: install via ADB (wireless debugging, e.g. LADB on the phone, or `adb install` from a PC). Dropping the permissions is not an option (notifications/SMS are core features).
+
 ## Open items
 - Arabic translation batch 3+
 - Confirm CI build of the `fast` variant succeeds (not verified locally, no Android SDK here)
