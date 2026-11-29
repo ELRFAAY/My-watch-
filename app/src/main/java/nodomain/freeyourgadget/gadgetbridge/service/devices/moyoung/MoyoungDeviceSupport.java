@@ -712,7 +712,15 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 payload.length, Logging.formatBytes(payload), watchFaceUploadHighestChunk, lastChunk);
 
         try {
-            if (payload.length == 2) {
+            if (payload.length >= 4 && (payload[0] & 0xFF) == 0xFF && (payload[1] & 0xFF) == 0xFF) {
+                // 0xFFFF as chunk number: the watch refuses / aborts the transfer
+                watchFaceUpload = null;
+                final String reason = Logging.formatBytes(payload) + " (" + data.length + " bytes, chunk "
+                        + Math.max(watchFaceUploadHighestChunk, 0) + "/" + lastChunk + ")";
+                LOG.error("The watch refused the watch face: {}", reason);
+                GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, reason), false, 0, getContext());
+                GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, reason), Toast.LENGTH_LONG, GB.ERROR);
+            } else if (payload.length == 2) {
                 final int chunk = ((payload[0] & 0xFF) << 8) | (payload[1] & 0xFF);
                 sendWatchFaceChunk(data, chunk, lastChunk);
             } else if (payload.length >= 4 && watchFaceUploadHighestChunk < 0) {
