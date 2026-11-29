@@ -299,19 +299,26 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
      */
     private void syncHealthData(final boolean userAsked) {
         final int generation;
+        final boolean download;
         synchronized (this) {
             if (syncing) {
                 return;
             }
             final long since = SystemClock.elapsedRealtime() - lastSyncAt;
-            if (!userAsked && lastSyncAt > 0 && since < SYNC_MIN_INTERVAL_MILLIS) {
-                LOG.info("Archive sync: the last one ended {} s ago, ignoring this request", since / 1000);
-                return;
+            download = userAsked || lastSyncAt == 0 || since >= SYNC_MIN_INTERVAL_MILLIS;
+            if (download) {
+                syncing = true;
+            } else {
+                LOG.info("Archive sync: the last one ended {} s ago, only ending the watch's sync", since / 1000);
             }
-            syncing = true;
             generation = connection;
         }
         startSyncMode();
+        if (!download) {
+            // The watch shows a sync in progress until the exchange ends
+            getFile("/SYNCERR.TXT", message -> stopSyncMode());
+            return;
+        }
         // Taken now: "today" is the day of the watch's snapshot, even if storing ends after midnight
         final String snapshotDay = LocalDate.now().format(DateTimeFormatter.BASIC_ISO_DATE);
         final String cid = UUID.randomUUID().toString();
@@ -746,7 +753,7 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 return;
             case PftpConstants.D2H_SYNC_REQUIRED:
                 LOG.info("Watch requests a sync: {}", GB.hexdump(params));
-                syncHealthData(false);
+                syncHealthData(startedOnWatch(params));
                 return;
             case PftpConstants.D2H_TRAINING_SESSION_STATUS:
                 try {
@@ -765,6 +772,20 @@ public class PolarPftpDeviceSupport extends AbstractBTLESingleDeviceSupport {
             default:
                 LOG.debug("Unhandled PFTP notification {}: {}", id, GB.hexdump(params));
         }
+    }
+
+    /** Sync trigger {source: USER}: someone started the sync on the watch */
+    private static boolean startedOnWatch(final byte[] params) {
+        try {
+            for (final PolarPftpProto.PbPFtpSyncTrigger trigger : PolarPftpProto.PbPFtpSyncRequiredParams.parseFrom(params).getSyncTriggersList()) {
+                if (trigger.getSource() == PolarPftpProto.PbPFtpSyncTriggerSource.USER) {
+                    return true;
+                }
+            }
+        } catch (final InvalidProtocolBufferException e) {
+            LOG.warn("Unreadable sync request: {}", GB.hexdump(params));
+        }
+        return false;
     }
 
     private void handleRestApiEvent(final byte[] params) {
