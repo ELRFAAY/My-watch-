@@ -308,7 +308,7 @@ class MoyoungFaceCatalogueActivity : AbstractGBActivity() {
                     }
                     out
                 }
-                GBApplication.deviceService(device)?.onInstallApp(Uri.fromFile(file), Bundle())
+                GBApplication.deviceService(device)?.onInstallApp(Uri.fromFile(file), Bundle().apply { putInt("moyoung_face_id", face.id) })
                 GB.toast(this@MoyoungFaceCatalogueActivity, getString(R.string.moyoung_catalogue_sending, face.name), Toast.LENGTH_LONG, GB.INFO)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
