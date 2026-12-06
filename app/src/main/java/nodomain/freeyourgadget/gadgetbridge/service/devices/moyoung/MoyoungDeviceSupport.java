@@ -206,6 +206,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     private int watchFaceInstallId = 100;
     private String watchFaceLastPacket = "none";
+    private boolean watchFaceDiagPending = false;
+    private final java.util.ArrayList<Integer> watchFaceDiagSlots = new java.util.ArrayList<>();
     private boolean watchFaceInstallPending = false;
     private final Runnable watchFaceInstallTimeout = new Runnable() {
         @Override
@@ -214,11 +216,33 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }
     };
 
-    private void beginWatchFaceInstallWait() {
+    /** The official app waits ~160 ms after the commit write before installing: do the same (300 ms). */
+    private void scheduleWatchFaceInstall() {
         watchFaceInstallPending = true;
+        GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, 100, getContext());
+        watchFaceHandler.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                sendWatchFaceInstall();
+            }
+        }, 300);
+    }
+
+    /** Install the uploaded face by id: B4 11 <id u32le>; the watch answers `b4 02 00`. */
+    private void sendWatchFaceInstall() {
+        if (!watchFaceInstallPending) {
+            return;
+        }
+        try {
+            final TransactionBuilder builder = performInitialized("installWatchFace");
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x11, (byte) watchFaceInstallId, (byte) (watchFaceInstallId >> 8), (byte) (watchFaceInstallId >> 16), (byte) (watchFaceInstallId >> 24)}));
+            builder.queue();
+        } catch (final IOException e) {
+            finishWatchFaceInstall(false, false, "install not sent: " + e.getLocalizedMessage());
+            return;
+        }
         watchFaceHandler.removeCallbacks(watchFaceInstallTimeout);
         watchFaceHandler.postDelayed(watchFaceInstallTimeout, 8000);
-        GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, 100, getContext());
     }
 
     /** The install command was answered (or not): show the face and report. */
@@ -230,10 +254,15 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         watchFaceHandler.removeCallbacks(watchFaceInstallTimeout);
         try {
             final TransactionBuilder builder = performInitialized("showWatchFace");
+            // like the official app: read the display slot, select the face, read the slot again and the
+            // capacity (current id); the answers are summed up in a notification (see handleWatchFaceQueryReply)
+            watchFaceDiagSlots.clear();
+            watchFaceDiagPending = true;
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0x29, new byte[0]));
             if (showFace) {
                 sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{(byte) watchFaceUploadSlot}));
             }
-            // read the capacity again: its "current id" should now be the id we installed (diagnostic, logged only)
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0x29, new byte[0]));
             sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x10}));
             builder.queue();
         } catch (final IOException e) {
@@ -268,6 +297,20 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             LOG.info("Watch face install answer: {} (id {})", Logging.formatBytes(payload), watchFaceInstallId);
             finishWatchFaceInstall(ok, ok, "install refused: " + Logging.formatBytes(payload));
             return true;
+        }
+        if (watchFaceDiagPending) {
+            if (packetType == (byte) 0x29 && payload.length >= 1) {
+                watchFaceDiagSlots.add(payload[0] & 0xFF);
+                return false; // the normal handling of the slot answer still runs
+            }
+            if (packetType == (byte) 0xB4 && payload.length >= 9 && payload[0] == 0x10) {
+                watchFaceDiagPending = false;
+                final String summary = "installed id " + watchFaceInstallId + ", selected slot " + watchFaceUploadSlot
+                        + ", watch slot answers " + watchFaceDiagSlots + ", watch reports current id " + u32le(payload, 1) + " (max size " + u32le(payload, 5) + ")";
+                LOG.info("Watch face install summary: {}", summary);
+                GB.updateTransferNotification(null, summary, false, 100, getContext());
+                return true;
+            }
         }
         if (watchFaceUpload == null) {
             if (packetType == (byte) 0xB4 && payload.length >= 9 && payload[0] == 0x10) {
@@ -925,10 +968,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 watchFaceUpload = null;
                 final TransactionBuilder builder = performInitialized("finishWatchFaceUpload");
                 sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), new byte[4]));
-                // install the uploaded face by id (B4 11 <id u32le>), as the official app does; the watch stays on "loading" until then
-                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x11, (byte) watchFaceInstallId, (byte) (watchFaceInstallId >> 8), (byte) (watchFaceInstallId >> 16), (byte) (watchFaceInstallId >> 24)}));
                 builder.queue();
-                beginWatchFaceInstallWait();
+                scheduleWatchFaceInstall();
             } else if (ffff) {
                 // 0xFFFF before the data was sent: the watch refuses this slot. Try the next one.
                 if (!watchFaceSlotsToTry.isEmpty()) {
@@ -963,11 +1004,9 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 final TransactionBuilder builder = performInitialized("finishWatchFaceUpload");
                 // acknowledge, then show the new face (it is stored in slot 13)
                 sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), new byte[4]));
-                // install the uploaded face by id (B4 11 <id u32le>), as the official app does; the watch stays on "loading" until then
-                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x11, (byte) watchFaceInstallId, (byte) (watchFaceInstallId >> 8), (byte) (watchFaceInstallId >> 16), (byte) (watchFaceInstallId >> 24)}));
                 builder.queue();
 
-                beginWatchFaceInstallWait();
+                scheduleWatchFaceInstall();
             } else if (payload.length >= 4) {
                 // The watch says it is finished although it never received the whole file
                 watchFaceUpload = null;
