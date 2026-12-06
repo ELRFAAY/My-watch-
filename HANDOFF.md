@@ -3,6 +3,32 @@
 Branch: `r-00-5313` · Repo: ELRFAAY/My-watch- (fork of Gadgetbridge, AGPL-3.0)
 Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 
+## WORKING RULES (owner, 2026-12-06) — read first
+- NOTHING stays local. Every finished step is committed and pushed to `r-00-5313` right away, and this file is updated in the SAME commit (what is done, what is left). Any other account/session must be able to continue from this file alone.
+- After each step: tell the owner the commit hash + one line, then start the next step.
+- Doc-only commits: add `[skip ci]` to the message (a CI build takes ~14 min). Code/UI commits: no `[skip ci]`, the owner downloads the APK from the run (artifact `my-watch-fast-apk`).
+- No Android SDK here: XML/Kotlin is only verified by CI. Check the run result before calling a step done; if it fails, fix first. A failed run with "Could not resolve ... maven" is a network blip: `gh run rerun <id>`.
+- Commit messages end with the attribution lines given by the session reminder.
+
+## STEPS (status updated 2026-12-06)
+Reference look = owner's screen recordings of the old Da Fit app, in the repo root: `VID-20261130-WA0139.mp4` (steps/sleep/workout) and `VID-20261130-WA0140.mp4` (weight, water, discover, profile). Seen in them: each section has its OWN color: steps = turquoise (~#1DE0C8), sleep = purple (~#9B7BF7), workout records = orange/yellow (~#FFBE3D), weight = green (~#20D0A0), water = blue (~#4C6EF5). Each section screen: colored header with title + close, day/week/month tabs, big chart area, then white explanation cards. "Today" screen: big title "اليوم", white rounded cards, a colored rounded icon tile on the side of each card, bottom nav with 4 icons.
+- [ ] S1. Section colors (per-section theme: header + tabs + chart accents) — XML only
+- [ ] S2. "Today"-style main screen: big white cards with colored icon tile (device list / device card in `ControlCenterv2`, `device_itemv2.xml`)
+- [ ] S3. In-app watch-face catalogue (download + install from inside the app). BLOCKED on owner: needs the real JSON of `list` (see "Watch face upload: current state")
+- [ ] S4. Calls: answer from the watch (see "Calls" below) — investigate after UI steps
+
+## Calls: answering from the watch (owner report, 2026-12-06)
+- Watch has a mic and can make calls, but when a call comes in, pressing answer on the watch does nothing (screen just closes).
+- Code facts: the Moyoung BLE protocol here only has watch->phone `CMD_NOTIFY_PHONE_OPERATION` (103) with ops 0 play/pause, 1 prev, 2 next, 3 REJECT call, volume. There is NO "answer" op in `MoyoungConstants`. Handler: `MoyoungDeviceSupport` around line 445.
+- Hypothesis (unverified): answering with the watch mic runs over classic Bluetooth (HFP, separate pairing as a headset), not BLE. Owner should check phone Bluetooth settings for a second device with the watch's name and pair it for calls/audio. Ask the owner if answering worked with Da Fit.
+- If it is BLE after all: capture an HCI snoop log while answering with Da Fit, find the op byte, add it next to ARG_OPERATION_DROP_INCOMING_CALL and map to `GBDeviceEventCallControl.Event.ACCEPT`.
+
+## Watch face upload: current state (2026-11-29/12-06)
+- Upload code works up to the first packet; the watch REFUSES with `ff ff 00 00` at chunk 0/635 (file `d98cb2766af9bbb8f5a1d1839be94fdd.bin`, 154,941 bytes). Commit 4645c40 reports this clearly. Owner has a second, smaller file `bf21d278423517690b018b1402aecc8b.bin` (56,804 bytes); result of trying it NOT received yet. Source of the files: unknown (owner does not remember).
+- If the small file is refused too: the problem is the first message we send (format/order), not the file. Then ask the owner for an HCI snoop log of an upload with Da Fit and compare.
+- Catalogue: `https://api-cdn.moyoung.com/faces/v3/list?tpls=38&fv=MOY-9542-2.0.8` answers `{"code":-4,"message":"Tag is required"}` (needs a `tag` param). Owner got 404 for one of the other guessed URLs (not sure which). The sandbox here cannot reach that server: owner must paste the JSON of a working URL. dafit-canvas (src/lib/moyoung.ts) shows the real params.
+- Settings search in English was discussed and CANCELLED by the owner (do not do it).
+
 ## Done
 - App icon + README icon
 - Moyoung Smart Watch Hammer (MOY-9542) device support
