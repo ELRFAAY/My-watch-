@@ -72,14 +72,14 @@
     <color name="chart_heartrate_resting" type="color">#01796F</color>
     <color name="chart_heartrate_maximum" type="color">#F42C04</color>
 
-    <color name="chart_deep_sleep_light" type="color">#0054a3</color>
-    <color name="chart_deep_sleep_dark" type="color">#0054a3</color>
+    <color name="chart_deep_sleep_light" type="color">#6B4FE0</color>
+    <color name="chart_deep_sleep_dark" type="color">#6B4FE0</color>
 
-    <color name="chart_light_sleep_light" type="color">#079ef3</color>
-    <color name="chart_light_sleep_dark" type="color">#079ef3</color>
+    <color name="chart_light_sleep_light" type="color">#9B7BF7</color>
+    <color name="chart_light_sleep_dark" type="color">#9B7BF7</color>
 
-    <color name="chart_rem_sleep_light" type="color">#e427c7</color>
-    <color name="chart_rem_sleep_dark" type="color">#e427c7</color>
+    <color name="chart_rem_sleep_light" type="color">#C9B8FB</color>
+    <color name="chart_rem_sleep_dark" type="color">#C9B8FB</color>
 
     <color name="chart_awake_sleep_light" type="color">#ff866e</color>
     <color name="chart_awake_sleep_dark" type="color">#ff866e</color>
@@ -141,10 +141,10 @@
     <color name="body_energy_level_color" type="color">#5ac234</color>
     <color name="body_energy_lost_color" type="color">#ff6c43</color>
     <color name="chart_solar_charging_color" type="color">#ffc107</color>
-    <color name="steps_color" type="color">#00c9bf</color>
+    <color name="steps_color" type="color">#1DE0C8</color>
     <color name="calories_color" type="color">#d93832</color>
     <color name="calories_resting_color" type="color">#3F84E5</color>
-    <color name="hydration_color" type="color">#29b6f6</color>
+    <color name="hydration_color" type="color">#4C6EF5</color>
     <color name="respiratory_rate_color" type="color">#3F84E5</color>
     <color name="chart_temperature" type="color">#ff8f00</color>
     <color name="chart_temperature_average" type="color">#00acc1</color>
