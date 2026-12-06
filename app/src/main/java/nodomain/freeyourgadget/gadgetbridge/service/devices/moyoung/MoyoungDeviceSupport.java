@@ -688,6 +688,14 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }
 
         try {
+            // dawfu writes both the control packets and the data chunks WITHOUT response: do the same
+            for (final java.util.UUID uuid : new java.util.UUID[]{MoyoungConstants.UUID_CHARACTERISTIC_DATA_OUT, MoyoungConstants.UUID_CHARACTERISTIC_DATA_SPECIAL_2}) {
+                final BluetoothGattCharacteristic ch = getCharacteristic(uuid);
+                if (ch != null && (ch.getProperties() & BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) {
+                    ch.setWriteType(BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE);
+                }
+            }
+            LOG.info("Watch face upload: {} bytes, local JieLi CRC16 {}", data.length, String.format("%04x", jieliCrc16(data)));
             final TransactionBuilder builder = performInitialized("startWatchFaceUpload");
             watchFaceUpload = data;
             watchFaceUploadHighestChunk = -1;
@@ -718,11 +726,24 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 payload.length, Logging.formatBytes(payload), watchFaceUploadHighestChunk, lastChunk);
 
         try {
-            if (payload.length >= 4 && (payload[0] & 0xFF) == 0xFF && (payload[1] & 0xFF) == 0xFF) {
-                // 0xFFFF as chunk number: the watch refuses / aborts the transfer
+            final boolean ffff = payload.length >= 4 && (payload[0] & 0xFF) == 0xFF && (payload[1] & 0xFF) == 0xFF;
+            if (ffff && watchFaceUploadHighestChunk >= lastChunk) {
+                // after the last chunk: completion frame {ff, ff, crc_hi, crc_lo} (JieLi CRC16, see dawfu)
+                final int reported = ((payload[2] & 0xFF) << 8) | (payload[3] & 0xFF);
+                LOG.info("Watch face received, watch CRC16 {} / local {}", String.format("%04x", reported), String.format("%04x", jieliCrc16(data)));
+                watchFaceUpload = null;
+                final TransactionBuilder builder = performInitialized("finishWatchFaceUpload");
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_UPLOAD_WATCH_FACE, new byte[4]));
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{MoyoungConstants.WATCH_FACE_UPLOAD_SLOT}));
+                builder.queue();
+                GB.updateTransferNotification(null, "", false, 100, getContext());
+                GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_done), Toast.LENGTH_LONG, GB.INFO);
+            } else if (ffff) {
+                // 0xFFFF before the data was sent: the watch refuses / aborts the transfer
                 watchFaceUpload = null;
                 final String reason = Logging.formatBytes(payload) + " (" + data.length + " bytes, chunk "
-                        + Math.max(watchFaceUploadHighestChunk, 0) + "/" + lastChunk + ")";
+                        + Math.max(watchFaceUploadHighestChunk, 0) + "/" + lastChunk + ", local crc "
+                        + String.format("%04x", jieliCrc16(data)) + ")";
                 LOG.error("The watch refused the watch face: {}", reason);
                 GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, reason), false, 0, getContext());
                 GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, reason), Toast.LENGTH_LONG, GB.ERROR);
@@ -760,6 +781,19 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             LOG.error("Watch face upload failed", e);
             GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, e.getLocalizedMessage()), false, 0, getContext());
         }
+    }
+
+    /** JieLi CRC16 used by the watch face transfer: poly 0x1021, init 0xFEEA, no reflection (from dawfu). */
+    private static int jieliCrc16(final byte[] data) {
+        int crc = 0xFEEA;
+        for (final byte b : data) {
+            crc ^= (b & 0xFF) << 8;
+            for (int i = 0; i < 8; i++) {
+                crc = (crc & 0x8000) != 0 ? ((crc << 1) ^ 0x1021) : (crc << 1);
+                crc &= 0xFFFF;
+            }
+        }
+        return crc;
     }
 
     private void sendWatchFaceChunk(final byte[] data, final int chunk, final int lastChunk) throws IOException {
