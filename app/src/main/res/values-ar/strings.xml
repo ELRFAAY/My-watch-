@@ -6179,4 +6179,6 @@
     <string name="debug_hc_reset_ok">اتعمل ضبط لحالة مزامنة Health Connect بنجاح</string>
     <string name="debug_hc_reset_failed">فشل ضبط حالة مزامنة Health Connect</string>
     <string name="debug_hc_export_for_device">تصدير بيانات الجهاز</string>
+    <string name="callcontrol_no_permission">مقدرش أرد أو أرفض المكالمة: صلاحية «الرد على المكالمات» ناقصة. إعدادات أندرويد ← التطبيقات ← My Watch ← الأذونات ← الهاتف ← سماح.</string>
+    <string name="callcontrol_failed">فشل التحكم في المكالمة: %1$s</string>
 </resources>

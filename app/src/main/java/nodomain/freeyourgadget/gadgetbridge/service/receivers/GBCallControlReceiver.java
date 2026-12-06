@@ -86,9 +86,15 @@ public class GBCallControlReceiver extends BroadcastReceiver {
             }
 
         } catch (SecurityException e) {
-            LOG.warn("no permission to start or hangup call");
+            LOG.warn("no permission to start or hangup call", e);
+            nodomain.freeyourgadget.gadgetbridge.util.GB.toast(GBApplication.getContext(),
+                    GBApplication.getContext().getString(nodomain.freeyourgadget.gadgetbridge.R.string.callcontrol_no_permission),
+                    android.widget.Toast.LENGTH_LONG, nodomain.freeyourgadget.gadgetbridge.util.GB.ERROR);
         } catch (Exception e) {
-            LOG.warn("could not start or hangup call");
+            LOG.warn("could not start or hangup call", e);
+            nodomain.freeyourgadget.gadgetbridge.util.GB.toast(GBApplication.getContext(),
+                    GBApplication.getContext().getString(nodomain.freeyourgadget.gadgetbridge.R.string.callcontrol_failed, String.valueOf(e.getMessage())),
+                    android.widget.Toast.LENGTH_LONG, nodomain.freeyourgadget.gadgetbridge.util.GB.ERROR);
         }
     }
 }
