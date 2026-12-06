@@ -6904,6 +6904,7 @@ The result is the average of all the measurements.</string>
     <string name="moyoung_catalogue_confirm">Download this face and send it to the watch?</string>
     <string name="moyoung_catalogue_install">Install</string>
     <string name="moyoung_catalogue_sending">Sending %1$s to the watch…</string>
+    <string name="moyoung_catalogue_locked">Premium or not available for download</string>
     <string name="debug_dashboard_1">Reset dashboard</string>
     <string name="debug_dashboard_2">Reset the new dashboard, migrate the legacy config again</string>
     <string name="debug_dashboard_3">Add every widget variant</string>

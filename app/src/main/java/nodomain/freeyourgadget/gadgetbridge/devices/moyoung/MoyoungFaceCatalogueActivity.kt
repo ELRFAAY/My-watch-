@@ -46,7 +46,7 @@ import java.io.File
  */
 class MoyoungFaceCatalogueActivity : AbstractGBActivity() {
 
-    private class Face(val id: Int, val name: String, val preview: String, val download: Int)
+    private class Face(val id: Int, val name: String, val preview: String, val download: Int, val raw: String, val premium: Boolean)
     private class Tag(val id: Int, val name: String)
 
     private lateinit var device: GBDevice
@@ -219,7 +219,7 @@ class MoyoungFaceCatalogueActivity : AbstractGBActivity() {
                     if (arr != null) {
                         for (i in 0 until arr.length()) {
                             val f = arr.getJSONObject(i)
-                            out.add(Face(f.optInt("id"), f.optString("name"), fullUrl(f.optString("preview")), f.optInt("download")))
+                            out.add(Face(f.optInt("id"), f.optString("name"), fullUrl(f.optString("preview")), f.optInt("download"), f.toString(), looksPremium(f)))
                         }
                     }
                     out
@@ -240,12 +240,38 @@ class MoyoungFaceCatalogueActivity : AbstractGBActivity() {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                showError(e)
+                // the server answers "API -4: empty face" for a page past the end of the list
+                if (faces.isNotEmpty() && e.message?.startsWith("API -4") == true) {
+                    hasMore = false
+                } else {
+                    showError(e)
+                }
             } finally {
                 loading = false
                 progress.visibility = View.GONE
             }
         }
+    }
+
+    /** Faces the server would not give a file for (or that look paid): marked with a lock so they are not tried in vain. */
+    private val lockedIds: MutableSet<Int> by lazy {
+        (prefs.getStringSet("locked_ids", emptySet()) ?: emptySet()).mapNotNull { it.toIntOrNull() }.toMutableSet()
+    }
+
+    private fun isLocked(face: Face): Boolean = face.premium || lockedIds.contains(face.id)
+
+    private fun looksPremium(f: JSONObject): Boolean {
+        for (k in listOf("vip", "is_vip", "need_vip", "premium", "is_premium", "pay", "is_pay", "paid", "price", "charge", "fee")) {
+            if (!f.has(k) || f.isNull(k)) continue
+            val on = when (val v = f.opt(k)) {
+                is Boolean -> v
+                is Number -> v.toDouble() != 0.0
+                is String -> v.isNotEmpty() && v != "0" && v != "false"
+                else -> false
+            }
+            if (on) return true
+        }
+        return false
     }
 
     private fun showError(e: Exception) {
@@ -287,7 +313,14 @@ class MoyoungFaceCatalogueActivity : AbstractGBActivity() {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                GB.toast(this@MoyoungFaceCatalogueActivity, getString(R.string.moyoung_catalogue_error, e.localizedMessage ?: e.javaClass.simpleName), Toast.LENGTH_LONG, GB.ERROR)
+                if (e.message?.startsWith("API -4") == true) {
+                    lockedIds.add(face.id)
+                    prefs.edit().putStringSet("locked_ids", lockedIds.map { it.toString() }.toSet()).apply()
+                    adapter.notifyDataSetChanged()
+                    GB.toast(this@MoyoungFaceCatalogueActivity, getString(R.string.moyoung_catalogue_locked), Toast.LENGTH_LONG, GB.ERROR)
+                } else {
+                    GB.toast(this@MoyoungFaceCatalogueActivity, getString(R.string.moyoung_catalogue_error, e.localizedMessage ?: e.javaClass.simpleName), Toast.LENGTH_LONG, GB.ERROR)
+                }
             } finally {
                 progress.visibility = View.GONE
             }
@@ -310,8 +343,21 @@ class MoyoungFaceCatalogueActivity : AbstractGBActivity() {
 
         override fun onBindViewHolder(holder: Holder, position: Int) {
             val face = faces[position]
-            holder.name.text = face.name.ifEmpty { "#" + face.id }
-            holder.itemView.setOnClickListener { confirmInstall(face) }
+            val locked = isLocked(face)
+            holder.name.text = (if (locked) "\uD83D\uDD12 " else "") + face.name.ifEmpty { "#" + face.id }
+            holder.itemView.alpha = if (locked) 0.5f else 1f
+            holder.itemView.setOnClickListener {
+                if (locked) {
+                    GB.toast(this@MoyoungFaceCatalogueActivity, getString(R.string.moyoung_catalogue_locked), Toast.LENGTH_LONG, GB.ERROR)
+                } else {
+                    confirmInstall(face)
+                }
+            }
+            // long press: show the raw data the server sent for this face (to find what marks premium faces)
+            holder.itemView.setOnLongClickListener {
+                AlertDialog.Builder(this@MoyoungFaceCatalogueActivity).setTitle("#" + face.id).setMessage(face.raw).setPositiveButton(android.R.string.ok, null).show()
+                true
+            }
             holder.url = face.preview
             val cached = thumbs.get(face.preview)
             if (cached != null) {

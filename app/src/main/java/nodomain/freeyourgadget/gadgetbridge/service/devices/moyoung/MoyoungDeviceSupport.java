@@ -163,6 +163,25 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     private int watchFaceUploadHighestChunk = -1;
     private int watchFaceUploadSlot = MoyoungConstants.WATCH_FACE_UPLOAD_SLOT;
     private final java.util.ArrayDeque<Integer> watchFaceSlotsToTry = new java.util.ArrayDeque<>();
+    private final android.os.Handler watchFaceHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    private final Runnable watchFaceTimeout = new Runnable() {
+        @Override
+        public void run() {
+            if (watchFaceUpload == null) {
+                return;
+            }
+            watchFaceUpload = null;
+            final String msg = "no answer from the watch (slot " + watchFaceUploadSlot + ", chunk " + Math.max(watchFaceUploadHighestChunk, 0) + ")";
+            LOG.error("Watch face upload timed out: {}", msg);
+            GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, msg), false, 0, getContext());
+            GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, msg), Toast.LENGTH_LONG, GB.ERROR);
+        }
+    };
+
+    private void armWatchFaceTimeout() {
+        watchFaceHandler.removeCallbacks(watchFaceTimeout);
+        watchFaceHandler.postDelayed(watchFaceTimeout, 20000);
+    }
     private final Set<CalendarEvent> lastSync = new HashSet<>();
 
     public int getMtu() {
@@ -706,12 +725,11 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             final byte[] size = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(data.length).array();
             // slot 13 first (what dawfu uses); if the watch refuses, the other slots are tried in turn
             watchFaceSlotsToTry.clear();
-            for (int slot = MoyoungConstants.WATCH_FACE_UPLOAD_SLOT - 1; slot >= 1; slot--) {
-                watchFaceSlotsToTry.add(slot);
-            }
+            // slot scan DISABLED: ids 104..115 include other commands (110 = background image upload), the scan left the watch stuck
             watchFaceUploadSlot = MoyoungConstants.WATCH_FACE_UPLOAD_SLOT;
             sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), size));
             builder.queue();
+            armWatchFaceTimeout();
             GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, 0, getContext());
         } catch (final IOException e) {
             watchFaceUpload = null;
@@ -730,6 +748,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             return;
         }
 
+        armWatchFaceTimeout();
         final int chunkSize = MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE;
         final int lastChunk = (data.length - 1) / chunkSize;
         LOG.info("Watch face upload packet from the watch ({} bytes): {} (highest chunk served so far: {} of {})",
@@ -764,7 +783,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 watchFaceUpload = null;
                 final String reason = Logging.formatBytes(payload) + " (" + data.length + " bytes, chunk "
                         + Math.max(watchFaceUploadHighestChunk, 0) + "/" + lastChunk + ", local crc "
-                        + String.format("%04x", jieliCrc16(data)) + ", all slots 13..1 refused)";
+                        + String.format("%04x", jieliCrc16(data)) + ", slot 13 refused)";
                 LOG.error("The watch refused the watch face: {}", reason);
                 GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, reason), false, 0, getContext());
                 GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, reason), Toast.LENGTH_LONG, GB.ERROR);

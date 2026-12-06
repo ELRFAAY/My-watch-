@@ -6123,6 +6123,7 @@
     <string name="moyoung_catalogue_confirm">تنزّل الواجهة دي وتبعتها للساعة؟</string>
     <string name="moyoung_catalogue_install">تثبيت</string>
     <string name="moyoung_catalogue_sending">بيتبعت %1$s للساعة…</string>
+    <string name="moyoung_catalogue_locked">الواجهة دي بريميوم أو مش متاحة للتحميل</string>
     <string name="debug_dashboard_1">إعادة ضبط اللوحة</string>
     <string name="debug_dashboard_2">إعادة ضبط اللوحة الجديدة وترحيل الإعدادات القديمة من جديد</string>
     <string name="debug_dashboard_3">إضافة كل أشكال الودجت</string>
