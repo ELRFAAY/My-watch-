@@ -241,7 +241,14 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     };
 
     /** The official app waits ~160 ms after the commit write before installing: do the same (300 ms). */
+    /** Disabled 2026-12-06: the guessed install ids (1072/catalogue/100) sent right before the watch went into a boot loop. Do not re-enable without an HCI snoop of the official app. */
+    private static final boolean WATCH_FACE_INSTALL_ENABLED = false;
+
     private void scheduleWatchFaceInstall() {
+        if (!WATCH_FACE_INSTALL_ENABLED) {
+            finishWatchFaceInstall(false, false, "install by id is disabled (safety)");
+            return;
+        }
         watchFaceInstallPending = true;
         watchFaceInstallAcked = false;
         watchFaceInstallIds.clear();

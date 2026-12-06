@@ -102,3 +102,7 @@ Reference look = owner's screen recordings of the old Da Fit app, in the repo ro
 
 ## 2026-12-06 evening: catalogue 'API -4: empty face' on first page
 `MoyoungFaceCatalogueActivity.loadPage` now retries the first page without `tag_id=0` / `tested=1` (3 attempts) before showing the error. Not verified on device yet. Upload ids (1072 / catalogue id / 100) from f8c88a8 still untested; owner will say "بيلد" when ready.
+
+
+## 2026-12-06 20:30 INCIDENT: watch boot loop
+After the build with install ids (f8c88a8 + 72a342e) the owner's watch entered a boot loop. Suspected cause: the B4 11 install with guessed ids (1072/catalogue/100) or the upload itself. Install-by-id is now disabled (`WATCH_FACE_INSTALL_ENABLED=false` in MoyoungDeviceSupport). DO NOT re-enable or send further B4 11 / upload packets until the owner confirms the watch recovered and an HCI snoop of Da Fit's own install is compared. The catalogue browsing is unaffected.
