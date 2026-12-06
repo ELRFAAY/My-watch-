@@ -117,3 +117,14 @@ After the build with install ids (f8c88a8 + 72a342e) the owner's watch entered a
 - Owner enabled "كتابة ملفات السجل"; ask him to "مشاركة السجل" after tests so the current face id / face count queried by the app can be read.
 - Fallback: warranty (watch is ~2 months old; it factory-reset itself before we touched it). Offered to write the seller message in Egyptian Arabic.
 - Process rules unchanged: commit + push every step with HANDOFF update; Egyptian Arabic, short answers.
+
+
+## 2026-12-06 21:25 UPDATE (owner will continue from another account)
+- Findings: the watch is stuck in the FIRST-RUN setup (language picker). Language set from our app (device settings -> "لغة") DOES change the watch screen. Debug -> "إشعار الاختبار" shows on the watch and then it falls back to the language screen. Choosing a language ON the watch, or connecting Da Fit, makes it reboot. Face selection (واجهة الساعة 2/3/1) shows no change (no face is shown while in setup).
+- Owner's hypothesis (plausible, unverified): the custom face in slot 13 / the built-in face files were erased, so the watch crashes when it tries to open the home screen after setup. His idea: push replacement files / a valid face so the watch can finish setup.
+- Blockers for that idea: we have NO known-good face/firmware file for MOY-9542-2.0.8 and NO documented install/OTA protocol. The upload code in MoyoungDeviceSupport (CMD_UPLOAD_WATCH_FACE=116, slot 13, chunk 244) is what originally got refused (ff ff 00 00) and then possibly corrupted the watch; the install-by-id step is disabled (WATCH_FACE_INSTALL_ENABLED=false). Any file must come from a real source (e.g. Da Fit catalogue `api-cdn.moyoung.com/faces/v3/list` for tpls=38, fv=MOY-9542-2.0.8 — the app's catalogue screen already lists them; downloads work via the catalogue activity).
+- Candidate experiments, in order of risk (ASK the owner before each, build with CI, test one at a time):
+  1. Debug button that sends CMD_RETURN_PRINCIPAL_SCREEN (83, payload empty). Marked "(?)" in MoyoungConstants; currently only handled as incoming. UI command only.
+  2. Re-upload a face from the app's catalogue using the existing upload path ONLY (no install-by-id), to slot 13, then CMD_SET_DISPLAY_WATCH_FACE {13}. Risky: the same path likely caused the damage; the watch refused chunk 0 earlier. Only try if the owner insists, with the logs (Write log files enabled) shared afterwards.
+  3. HCI snoop of Da Fit doing a face upload/OTA on a working watch to learn the real protocol.
+- Owner said credit was 93% used. Fallback remains warranty (the watch factory-reset itself before we touched it).
