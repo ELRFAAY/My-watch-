@@ -2655,6 +2655,20 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     @Override
     public void onTestNewFunction(@Nullable Bundle options) {
+        if (options != null && options.getBoolean("moyoung_return_home", false)) {
+            // EXPERIMENT 1 (owner's watch stuck in first-run setup): one UI command, CMD 83, empty payload. Nothing else.
+            try {
+                final TransactionBuilder builder = performInitialized("returnPrincipalScreen");
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_RETURN_PRINCIPAL_SCREEN, new byte[0]));
+                builder.queue();
+                LOG.info("EXPERIMENT: sent CMD_RETURN_PRINCIPAL_SCREEN (83), empty payload");
+                GB.toast(getContext(), getContext().getString(R.string.debug_moyoung_home_sent), Toast.LENGTH_LONG, GB.INFO);
+            } catch (IOException e) {
+                LOG.warn("Could not send CMD 83", e);
+                GB.toast(getContext(), getContext().getString(R.string.callcontrol_failed, String.valueOf(e.getMessage())), Toast.LENGTH_LONG, GB.ERROR);
+            }
+            return;
+        }
         try {
             new QuerySettingsOperation(this).perform();
         } catch (IOException e) {

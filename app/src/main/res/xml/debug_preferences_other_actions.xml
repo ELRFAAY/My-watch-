@@ -48,6 +48,13 @@
 
         <Preference
             android:icon="@drawable/ic_refresh"
+            android:key="pref_debug_moyoung_home"
+            android:persistent="false"
+            android:summary="@string/debug_moyoung_home_summary"
+            android:title="@string/debug_moyoung_home_title" />
+
+        <Preference
+            android:icon="@drawable/ic_refresh"
             android:key="pref_debug_reboot"
             android:persistent="false"
             android:title="@string/debug_other_actions_40" />

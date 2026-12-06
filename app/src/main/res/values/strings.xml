@@ -6966,4 +6966,8 @@ The result is the average of all the measurements.</string>
     <string name="callcontrol_debug_watch_reject">Watch sent: reject call</string>
     <string name="callcontrol_debug_end">Phone endCall() returned: %1$s</string>
     <string name="callcontrol_debug_accept">Phone acceptRingingCall() called</string>
+    <string name="debug_moyoung_home_title">Return to home screen (Moyoung)</string>
+    <string name="debug_moyoung_home_summary">Sends ONE command (CMD 83, empty). Experiment for a watch stuck in setup.</string>
+    <string name="debug_moyoung_home_sent">Sent: return to home screen (CMD 83)</string>
+    <string name="debug_moyoung_home_not_moyoung">This device is not a Moyoung watch, nothing sent</string>
 </resources>

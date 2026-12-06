@@ -128,3 +128,10 @@ After the build with install ids (f8c88a8 + 72a342e) the owner's watch entered a
   2. Re-upload a face from the app's catalogue using the existing upload path ONLY (no install-by-id), to slot 13, then CMD_SET_DISPLAY_WATCH_FACE {13}. Risky: the same path likely caused the damage; the watch refused chunk 0 earlier. Only try if the owner insists, with the logs (Write log files enabled) shared afterwards.
   3. HCI snoop of Da Fit doing a face upload/OTA on a working watch to learn the real protocol.
 - Owner said credit was 93% used. Fallback remains warranty (the watch factory-reset itself before we touched it).
+
+
+## 2026-12-06 later: EXPERIMENT 1 (owner agreed: one test at a time, nothing guessed)
+- Added debug button: Debug > Other actions > Reset section > "الرجوع للشاشة الرئيسية (Moyoung)". It calls `onTestNewFunction(Bundle{moyoung_return_home=true})`, which in MoyoungDeviceSupport sends ONLY `CMD_RETURN_PRINCIPAL_SCREEN` (83) with an EMPTY payload, then a toast. Non-Moyoung devices are skipped. Nothing else is sent; upload and install-by-id stay disabled.
+- Expected outcomes to ask the owner: (a) toast shown + watch still on language picker/reboots = command ignored in setup (no harm); (b) watch leaves setup / shows a face = hypothesis confirmed, then go to step 2 only with owner OK; (c) watch reboots = stop, do not repeat.
+- After the test ask for "مشاركة السجل" (log files are enabled).
+- Next experiments (ask first, one at a time): 2) upload from catalogue (risky, same path as the damage), 3) HCI snoop of Da Fit on a working watch. Fallback: warranty (message in Egyptian Arabic offered).

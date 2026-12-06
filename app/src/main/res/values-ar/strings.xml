@@ -6185,4 +6185,8 @@
     <string name="callcontrol_debug_watch_reject">الساعة بعتت: رفض المكالمة</string>
     <string name="callcontrol_debug_end">endCall() في الموبايل رجّعت: %1$s</string>
     <string name="callcontrol_debug_accept">اتنفّذ acceptRingingCall() في الموبايل</string>
+    <string name="debug_moyoung_home_title">الرجوع للشاشة الرئيسية (Moyoung)</string>
+    <string name="debug_moyoung_home_summary">بيبعت أمر واحد بس (CMD 83 فاضي). تجربة لساعة عالقة في الإعداد.</string>
+    <string name="debug_moyoung_home_sent">اتبعت: الرجوع للشاشة الرئيسية (CMD 83)</string>
+    <string name="debug_moyoung_home_not_moyoung">الجهاز ده مش ساعة Moyoung، مفيش حاجة اتبعتت</string>
 </resources>
