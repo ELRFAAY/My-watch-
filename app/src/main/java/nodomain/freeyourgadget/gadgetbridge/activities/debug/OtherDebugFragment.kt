@@ -105,6 +105,18 @@ class OtherDebugFragment : AbstractDebugFragment() {
             }
         }
 
+        onClick(PREF_DEBUG_MOYOUNG_READ_DIALS) {
+            runOnDebugDevices(getString(R.string.debug_moyoung_dials_title), true) { dev ->
+                if (dev.deviceCoordinator is nodomain.freeyourgadget.gadgetbridge.devices.moyoung.AbstractMoyoungDeviceCoordinator) {
+                    val options = android.os.Bundle()
+                    options.putBoolean("moyoung_read_dials", true)
+                    GBApplication.deviceService(dev).onTestNewFunction(options)
+                } else {
+                    GB.toast(getString(R.string.debug_moyoung_home_not_moyoung), android.widget.Toast.LENGTH_LONG, GB.WARN)
+                }
+            }
+        }
+
         onClick(PREF_DEBUG_REBOOT) {
             runOnDebugDevices("Reboot", true) {
                 GBApplication.deviceService(it).onReboot()
@@ -135,6 +147,7 @@ class OtherDebugFragment : AbstractDebugFragment() {
         private const val PREF_DEBUG_FETCH_DEBUG_LOGS = "pref_debug_fetch_debug_logs"
         private const val PREF_DEBUG_HEADER_RESET = "pref_debug_header_reset"
         private const val PREF_DEBUG_MOYOUNG_HOME = "pref_debug_moyoung_home"
+        private const val PREF_DEBUG_MOYOUNG_READ_DIALS = "pref_debug_moyoung_read_dials"
         private const val PREF_DEBUG_REBOOT = "pref_debug_reboot"
         private const val PREF_DEBUG_FACTORY_RESET = "pref_debug_factory_reset"
     }

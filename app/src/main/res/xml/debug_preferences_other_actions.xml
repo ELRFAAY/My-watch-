@@ -55,6 +55,13 @@
 
         <Preference
             android:icon="@drawable/ic_refresh"
+            android:key="pref_debug_moyoung_read_dials"
+            android:persistent="false"
+            android:summary="@string/debug_moyoung_dials_summary"
+            android:title="@string/debug_moyoung_dials_title" />
+
+        <Preference
+            android:icon="@drawable/ic_refresh"
             android:key="pref_debug_reboot"
             android:persistent="false"
             android:title="@string/debug_other_actions_40" />

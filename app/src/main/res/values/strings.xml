@@ -6972,4 +6972,6 @@ The result is the average of all the measurements.</string>
     <string name="debug_moyoung_home_not_moyoung">This device is not a Moyoung watch, nothing sent</string>
     <string name="moyoung_force_face_title">Select the built-in face on connect</string>
     <string name="moyoung_force_face_summary">Recovery: right after connecting, switch the watch to the built-in face chosen above, in case the stored face makes it hang</string>
+    <string name="debug_moyoung_dials_title">Read dial ids (Moyoung)</string>
+    <string name="debug_moyoung_dials_summary">Read-only. Asks the watch which watch face ids it holds and which is current. Nothing is changed.</string>
 </resources>

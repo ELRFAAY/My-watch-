@@ -387,6 +387,16 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         if (watchFaceUpload == null) {
             if (packetType == (byte) 0xB4 && payload.length >= 9 && payload[0] == 0x10) {
                 LOG.info("Capacity after install: current id {}, max size {}", u32le(payload, 1), u32le(payload, 5));
+                GB.toast(getContext(), "Current dial id: " + u32le(payload, 1) + ", max size: " + u32le(payload, 5), Toast.LENGTH_LONG, GB.INFO);
+                return true;
+            }
+            if (packetType == (byte) 0xB4 && payload.length >= 1 && payload[0] == 0x12) {
+                final StringBuilder ids = new StringBuilder();
+                for (int i = 1; i + 4 <= payload.length; i += 4) {
+                    ids.append(u32le(payload, i)).append(' ');
+                }
+                LOG.info("Dial inventory reply: ids [{}] raw {}", ids.toString().trim(), Logging.formatBytes(payload));
+                GB.toast(getContext(), "Dial ids on the watch: " + ids.toString().trim(), Toast.LENGTH_LONG, GB.INFO);
                 return true;
             }
             return false;
@@ -2667,6 +2677,20 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
     @Override
     public void onTestNewFunction(@Nullable Bundle options) {
+        if (options != null && options.getBoolean("moyoung_read_dials", false)) {
+            // READ-ONLY diagnostic: ask which dial ids the watch holds (B4 12) and which one is current (B4 10).
+            // Both are queries (the reference app Techno-Watch-GT-APP reads them); nothing is written or changed.
+            try {
+                final TransactionBuilder builder = performInitialized("readDials");
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x12}));
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x10}));
+                builder.queue();
+                LOG.info("DIAGNOSTIC: sent dial inventory (B4 12) and current dial (B4 10) queries");
+            } catch (IOException e) {
+                LOG.warn("Could not send the dial queries", e);
+            }
+            return;
+        }
         if (options != null && options.getBoolean("moyoung_return_home", false)) {
             // EXPERIMENT 1 (owner's watch stuck in first-run setup): one UI command, CMD 83, empty payload. Nothing else.
             try {

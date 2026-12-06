@@ -6191,4 +6191,6 @@
     <string name="debug_moyoung_home_not_moyoung">الجهاز ده مش ساعة Moyoung، مفيش حاجة اتبعتت</string>
     <string name="moyoung_force_face_title">اختيار الواجهة الأصلية عند الاتصال</string>
     <string name="moyoung_force_face_summary">للإصلاح: أول ما يتصل البرنامج يبدّل الساعة إلى الواجهة الأصلية المختارة أعلاه، لو الواجهة المخزّنة هي سبب التعليق</string>
+    <string name="debug_moyoung_dials_title">قراءة أرقام الواجهات (Moyoung)</string>
+    <string name="debug_moyoung_dials_summary">قراءة بس. بيسأل الساعة عن أرقام الواجهات اللي عليها والواجهة الحالية. مفيش حاجة بتتغير.</string>
 </resources>
