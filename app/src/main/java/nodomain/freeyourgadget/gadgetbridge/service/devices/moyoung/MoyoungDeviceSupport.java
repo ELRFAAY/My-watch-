@@ -161,6 +161,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     /** The watch face file being sent to the watch, or null when no upload is running */
     private byte[] watchFaceUpload = null;
     private int watchFaceUploadHighestChunk = -1;
+    private int watchFaceUploadSlot = MoyoungConstants.WATCH_FACE_UPLOAD_SLOT;
+    private final java.util.ArrayDeque<Integer> watchFaceSlotsToTry = new java.util.ArrayDeque<>();
     private final Set<CalendarEvent> lastSync = new HashSet<>();
 
     public int getMtu() {
@@ -290,7 +292,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     }
 
     private boolean handlePacket(byte packetType, byte[] payload) {
-        if (packetType == MoyoungConstants.CMD_UPLOAD_WATCH_FACE) {
+        if (packetType == MoyoungConstants.CMD_UPLOAD_WATCH_FACE
+                || (watchFaceUpload != null && packetType == (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot))) {
             handleWatchFaceUploadPacket(payload);
             return true;
         }
@@ -701,7 +704,13 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             watchFaceUpload = data;
             watchFaceUploadHighestChunk = -1;
             final byte[] size = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(data.length).array();
-            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_UPLOAD_WATCH_FACE, size));
+            // slot 13 first (what dawfu uses); if the watch refuses, the other slots are tried in turn
+            watchFaceSlotsToTry.clear();
+            for (int slot = MoyoungConstants.WATCH_FACE_UPLOAD_SLOT - 1; slot >= 1; slot--) {
+                watchFaceSlotsToTry.add(slot);
+            }
+            watchFaceUploadSlot = MoyoungConstants.WATCH_FACE_UPLOAD_SLOT;
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), size));
             builder.queue();
             GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, 0, getContext());
         } catch (final IOException e) {
@@ -734,17 +743,28 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 LOG.info("Watch face received, watch CRC16 {} / local {}", String.format("%04x", reported), String.format("%04x", jieliCrc16(data)));
                 watchFaceUpload = null;
                 final TransactionBuilder builder = performInitialized("finishWatchFaceUpload");
-                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_UPLOAD_WATCH_FACE, new byte[4]));
-                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{MoyoungConstants.WATCH_FACE_UPLOAD_SLOT}));
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), new byte[4]));
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{(byte) watchFaceUploadSlot}));
                 builder.queue();
                 GB.updateTransferNotification(null, "", false, 100, getContext());
                 GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_done), Toast.LENGTH_LONG, GB.INFO);
             } else if (ffff) {
-                // 0xFFFF before the data was sent: the watch refuses / aborts the transfer
+                // 0xFFFF before the data was sent: the watch refuses this slot. Try the next one.
+                if (!watchFaceSlotsToTry.isEmpty()) {
+                    final int refused = watchFaceUploadSlot;
+                    watchFaceUploadSlot = watchFaceSlotsToTry.poll();
+                    watchFaceUploadHighestChunk = -1;
+                    LOG.warn("The watch refused slot {}, trying slot {}", refused, watchFaceUploadSlot);
+                    final TransactionBuilder retry = performInitialized("retryWatchFaceUpload");
+                    final byte[] retrySize = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(data.length).array();
+                    sendPacket(retry, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), retrySize));
+                    retry.queue();
+                    return;
+                }
                 watchFaceUpload = null;
                 final String reason = Logging.formatBytes(payload) + " (" + data.length + " bytes, chunk "
                         + Math.max(watchFaceUploadHighestChunk, 0) + "/" + lastChunk + ", local crc "
-                        + String.format("%04x", jieliCrc16(data)) + ")";
+                        + String.format("%04x", jieliCrc16(data)) + ", all slots 13..1 refused)";
                 LOG.error("The watch refused the watch face: {}", reason);
                 GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, reason), false, 0, getContext());
                 GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, reason), Toast.LENGTH_LONG, GB.ERROR);
@@ -762,8 +782,8 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
                 final TransactionBuilder builder = performInitialized("finishWatchFaceUpload");
                 // acknowledge, then show the new face (it is stored in slot 13)
-                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_UPLOAD_WATCH_FACE, new byte[4]));
-                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{MoyoungConstants.WATCH_FACE_UPLOAD_SLOT}));
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), new byte[4]));
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{(byte) watchFaceUploadSlot}));
                 builder.queue();
 
                 GB.updateTransferNotification(null, "", false, 100, getContext());

@@ -312,6 +312,8 @@ public class MoyoungConstants {
     public static final byte CMD_UPLOAD_WATCH_FACE = 116;
     public static final int WATCH_FACE_UPLOAD_CHUNK_SIZE = 244;
     public static final byte WATCH_FACE_UPLOAD_SLOT = 13;
+    // the upload command id is 103 + slot (116 = slot 13, see dawfu)
+    public static final int WATCH_FACE_UPLOAD_CMD_BASE = 103;
 
     public static final byte CMD_QUERY_PSYCHOLOGICAL_PERIOD = -123;                 // (*) {} -> ??? (too lazy to check, sorry :P)
     public static final byte CMD_SET_PSYCHOLOGICAL_PERIOD = 117;                    // (*) {encodeConfiguredReminders(info), 15, info.getPhysiologcalPeriod(), info.getMenstrualPeriod(), info.startDate.get(Calendar.MONTH), info.startDate.get(Calendar.DATE), info.getReminderHour(), info.getReminderMinute(), info.getReminderHour(), info.getReminderMinute(), info.getReminderHour(), info.getReminderMinute(), info.getReminderHour(), info.getReminderMinute()}
