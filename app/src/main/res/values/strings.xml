@@ -6970,4 +6970,6 @@ The result is the average of all the measurements.</string>
     <string name="debug_moyoung_home_summary">Sends ONE command (CMD 83, empty). Experiment for a watch stuck in setup.</string>
     <string name="debug_moyoung_home_sent">Sent: return to home screen (CMD 83)</string>
     <string name="debug_moyoung_home_not_moyoung">This device is not a Moyoung watch, nothing sent</string>
+    <string name="moyoung_force_face_title">Select the built-in face on connect</string>
+    <string name="moyoung_force_face_summary">Recovery: right after connecting, switch the watch to the built-in face chosen above, in case the stored face makes it hang</string>
 </resources>

@@ -6189,4 +6189,6 @@
     <string name="debug_moyoung_home_summary">بيبعت أمر واحد بس (CMD 83 فاضي). تجربة لساعة عالقة في الإعداد.</string>
     <string name="debug_moyoung_home_sent">اتبعت: الرجوع للشاشة الرئيسية (CMD 83)</string>
     <string name="debug_moyoung_home_not_moyoung">الجهاز ده مش ساعة Moyoung، مفيش حاجة اتبعتت</string>
+    <string name="moyoung_force_face_title">اختيار الواجهة الأصلية عند الاتصال</string>
+    <string name="moyoung_force_face_summary">للإصلاح: أول ما يتصل البرنامج يبدّل الساعة إلى الواجهة الأصلية المختارة أعلاه، لو الواجهة المخزّنة هي سبب التعليق</string>
 </resources>

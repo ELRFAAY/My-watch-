@@ -9,6 +9,12 @@
         android:key="moyoung_watch_face"
         app:useSimpleSummaryProvider="true"
         android:title="@string/pref_watch_face" />
+    <SwitchPreferenceCompat
+        android:defaultValue="false"
+        android:icon="@drawable/ic_widgets"
+        android:key="moyoung_force_face_on_connect"
+        android:summary="@string/moyoung_force_face_summary"
+        android:title="@string/moyoung_force_face_title" />
     <Preference
         android:icon="@drawable/ic_widgets"
         android:key="pref_moyoung_face_catalogue"

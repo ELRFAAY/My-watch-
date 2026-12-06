@@ -486,6 +486,18 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
 
         builder.setDeviceState(GBDevice.State.INITIALIZING);
         builder.notify(MoyoungConstants.UUID_CHARACTERISTIC_DATA_IN, true);
+        if (getDevicePrefs().getBoolean("moyoung_force_face_on_connect", false)) {
+            // Recovery experiment: select a BUILT-IN face (same documented command as the watch face setting)
+            // as early as possible, in case the stored custom face makes the home screen hang.
+            // A different face is sent first because the watch may ignore a repeated value.
+            byte wanted = 1;
+            try {
+                wanted = Byte.parseByte(getDevicePrefs().getString(MoyoungConstants.PREF_MOYOUNG_WATCH_FACE, "1"));
+            } catch (NumberFormatException ignored) {
+            }
+            sendSetting(builder, getSetting("DISPLAY_WATCH_FACE"), (byte) (wanted == 2 ? 3 : 2));
+            sendSetting(builder, getSetting("DISPLAY_WATCH_FACE"), wanted);
+        }
         if (coordinator.supportsDeviceInfoProfile()) {
             deviceInfoProfile.requestDeviceInfo(builder);
         }
