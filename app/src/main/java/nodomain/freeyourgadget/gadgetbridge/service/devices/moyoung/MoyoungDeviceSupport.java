@@ -182,6 +182,94 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         watchFaceHandler.removeCallbacks(watchFaceTimeout);
         watchFaceHandler.postDelayed(watchFaceTimeout, 20000);
     }
+
+    // The watch decides how big one "block" is (query BA01, answer `fe ea 20 08 ba 01 lo hi`, e.g. 8192) and
+    // asks for whole blocks by index; each block is then written in 244 byte pieces. Older firmware has no
+    // answer: then a block is one 244 byte piece (dawfu). Capacity query B410 tells the biggest face it takes.
+    private int watchFaceBlockLength = MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE;
+    private boolean watchFaceAwaitBlock = false;
+    private boolean watchFaceAwaitCap = false;
+    private boolean watchFaceAnnounced = false;
+    private long watchFaceMaxSize = -1;
+    private long watchFaceCurrentId = -1;
+    private final Runnable watchFaceQueryTimeout = new Runnable() {
+        @Override
+        public void run() {
+            if (watchFaceUpload != null && !watchFaceAnnounced) {
+                LOG.warn("No answer to the block length / capacity query, using defaults (block {})", watchFaceBlockLength);
+                watchFaceAwaitBlock = false;
+                watchFaceAwaitCap = false;
+                announceWatchFace();
+            }
+        }
+    };
+
+    private static long u32le(final byte[] b, final int off) {
+        return (b[off] & 0xFFL) | ((b[off + 1] & 0xFFL) << 8) | ((b[off + 2] & 0xFFL) << 16) | ((b[off + 3] & 0xFFL) << 24);
+    }
+
+    private void failWatchFaceUpload(final String msg) {
+        watchFaceUpload = null;
+        LOG.error("Watch face upload failed: {}", msg);
+        GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, msg), false, 0, getContext());
+        GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, msg), Toast.LENGTH_LONG, GB.ERROR);
+    }
+
+    /** Answers to the block length (BA01) and capacity (B410) queries that precede the upload. */
+    private boolean handleWatchFaceQueryReply(final byte packetType, final byte[] payload) {
+        if (watchFaceUpload == null) {
+            return false;
+        }
+        if (packetType == (byte) 0xBA && payload.length >= 3 && payload[0] == 1) {
+            final int len = (payload[1] & 0xFF) | ((payload[2] & 0xFF) << 8);
+            LOG.info("Watch face block length reported by the watch: {}", len);
+            if (watchFaceAwaitBlock && len >= 1 && len <= 8192) {
+                watchFaceBlockLength = len;
+            }
+            watchFaceAwaitBlock = false;
+            maybeAnnounceWatchFace();
+            return true;
+        }
+        if (packetType == (byte) 0xB4 && payload.length >= 9 && payload[0] == 0x10 && watchFaceAwaitCap) {
+            watchFaceCurrentId = u32le(payload, 1);
+            watchFaceMaxSize = u32le(payload, 5);
+            LOG.info("Watch face capacity reply: current id {}, max size {}: {}", watchFaceCurrentId, watchFaceMaxSize, Logging.formatBytes(payload));
+            watchFaceAwaitCap = false;
+            maybeAnnounceWatchFace();
+            return true;
+        }
+        return false;
+    }
+
+    private void maybeAnnounceWatchFace() {
+        if (!watchFaceAwaitBlock && !watchFaceAwaitCap && !watchFaceAnnounced) {
+            watchFaceHandler.removeCallbacks(watchFaceQueryTimeout);
+            announceWatchFace();
+        }
+    }
+
+    private void announceWatchFace() {
+        final byte[] data = watchFaceUpload;
+        if (data == null || watchFaceAnnounced) {
+            return;
+        }
+        watchFaceAnnounced = true;
+        watchFaceHandler.removeCallbacks(watchFaceQueryTimeout);
+        if (watchFaceMaxSize > 0 && data.length > watchFaceMaxSize) {
+            failWatchFaceUpload("face is " + data.length + " bytes but the watch accepts at most " + watchFaceMaxSize);
+            return;
+        }
+        try {
+            final TransactionBuilder builder = performInitialized("announceWatchFace");
+            final byte[] size = ByteBuffer.allocate(4).order(ByteOrder.BIG_ENDIAN).putInt(data.length).array();
+            LOG.info("Announcing the watch face: {} bytes, block length {}, max size {}", data.length, watchFaceBlockLength, watchFaceMaxSize);
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), size));
+            builder.queue();
+            armWatchFaceTimeout();
+        } catch (final IOException e) {
+            failWatchFaceUpload(String.valueOf(e.getLocalizedMessage()));
+        }
+    }
     private final Set<CalendarEvent> lastSync = new HashSet<>();
 
     public int getMtu() {
@@ -311,6 +399,9 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     }
 
     private boolean handlePacket(byte packetType, byte[] payload) {
+        if (handleWatchFaceQueryReply(packetType, payload)) {
+            return true;
+        }
         if (packetType == MoyoungConstants.CMD_UPLOAD_WATCH_FACE
                 || (watchFaceUpload != null && packetType == (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot))) {
             handleWatchFaceUploadPacket(payload);
@@ -727,8 +818,18 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             watchFaceSlotsToTry.clear();
             // slot scan DISABLED: ids 104..115 include other commands (110 = background image upload), the scan left the watch stuck
             watchFaceUploadSlot = MoyoungConstants.WATCH_FACE_UPLOAD_SLOT;
-            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) (MoyoungConstants.WATCH_FACE_UPLOAD_CMD_BASE + watchFaceUploadSlot), size));
+            // first ask the watch for its block length and capacity (the real apps do), then announce the file
+            watchFaceBlockLength = MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE;
+            watchFaceAwaitBlock = true;
+            watchFaceAwaitCap = true;
+            watchFaceAnnounced = false;
+            watchFaceMaxSize = -1;
+            watchFaceCurrentId = -1;
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xBA, new byte[]{0x01}));
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x10}));
             builder.queue();
+            watchFaceHandler.removeCallbacks(watchFaceQueryTimeout);
+            watchFaceHandler.postDelayed(watchFaceQueryTimeout, 3000);
             armWatchFaceTimeout();
             GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, 0, getContext());
         } catch (final IOException e) {
@@ -749,7 +850,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }
 
         armWatchFaceTimeout();
-        final int chunkSize = MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE;
+        final int chunkSize = watchFaceBlockLength;
         final int lastChunk = (data.length - 1) / chunkSize;
         LOG.info("Watch face upload packet from the watch ({} bytes): {} (highest chunk served so far: {} of {})",
                 payload.length, Logging.formatBytes(payload), watchFaceUploadHighestChunk, lastChunk);
@@ -783,7 +884,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 watchFaceUpload = null;
                 final String reason = Logging.formatBytes(payload) + " (" + data.length + " bytes, chunk "
                         + Math.max(watchFaceUploadHighestChunk, 0) + "/" + lastChunk + ", local crc "
-                        + String.format("%04x", jieliCrc16(data)) + ", slot 13 refused)";
+                        + String.format("%04x", jieliCrc16(data)) + ", slot 13 refused, block " + watchFaceBlockLength + ", max " + watchFaceMaxSize + ")";
                 LOG.error("The watch refused the watch face: {}", reason);
                 GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, reason), false, 0, getContext());
                 GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, reason), Toast.LENGTH_LONG, GB.ERROR);
@@ -793,8 +894,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             } else if (payload.length >= 4 && watchFaceUploadHighestChunk < 0) {
                 // The watch answered the size packet but has not asked for any data yet: this is
                 // not the final checksum. Start the transfer ourselves with the first chunk.
-                LOG.warn("The watch answered the upload request before asking for data, sending chunk 0");
-                sendWatchFaceChunk(data, 0, lastChunk);
+                LOG.warn("The watch answered the upload request before asking for data: {} (waiting for its block request)", Logging.formatBytes(payload));
             } else if (payload.length >= 4 && watchFaceUploadHighestChunk >= lastChunk) {
                 LOG.info("Watch face received by the watch, checksum: {}", Logging.formatBytes(payload));
                 watchFaceUpload = null;
@@ -836,17 +936,22 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         return crc;
     }
 
+    /** The watch asks for block number {@code chunk}: write the whole block, in 244 byte pieces. */
     private void sendWatchFaceChunk(final byte[] data, final int chunk, final int lastChunk) throws IOException {
-        final int start = chunk * MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE;
-        if (chunk < 0 || chunk > lastChunk || start >= data.length) {
-            LOG.warn("The watch asked for chunk {}, which is outside the file (last chunk is {})", chunk, lastChunk);
+        final long startL = (long) chunk * watchFaceBlockLength;
+        if (chunk < 0 || chunk > lastChunk || startL >= data.length) {
+            LOG.warn("The watch asked for block {}, which is outside the file (last block is {})", chunk, lastChunk);
             return;
         }
-        final int end = Math.min(start + MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE, data.length);
+        final int start = (int) startL;
+        final int end = (int) Math.min((long) data.length, startL + watchFaceBlockLength);
         watchFaceUploadHighestChunk = Math.max(watchFaceUploadHighestChunk, chunk);
 
-        final TransactionBuilder builder = performInitialized("sendWatchFaceChunk");
-        builder.write(getCharacteristic(MoyoungConstants.UUID_CHARACTERISTIC_DATA_SPECIAL_2), Arrays.copyOfRange(data, start, end));
+        final TransactionBuilder builder = performInitialized("sendWatchFaceBlock");
+        for (int off = start; off < end; off += MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE) {
+            final int pieceEnd = Math.min(off + MoyoungConstants.WATCH_FACE_UPLOAD_CHUNK_SIZE, end);
+            builder.write(getCharacteristic(MoyoungConstants.UUID_CHARACTERISTIC_DATA_SPECIAL_2), Arrays.copyOfRange(data, off, pieceEnd));
+        }
         builder.queue();
         GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, (int) (100L * end / data.length), getContext());
     }
