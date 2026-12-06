@@ -6,7 +6,7 @@ Owner talks in Egyptian Arabic, short, phone-friendly. Keep replies the same.
 ## WORKING RULES (owner, 2026-12-06) — read first
 - NOTHING stays local. Every finished step is committed and pushed to `r-00-5313` right away, and this file is updated in the SAME commit (what is done, what is left). Any other account/session must be able to continue from this file alone.
 - After each step: tell the owner the commit hash + one line, then start the next step.
-- Doc-only commits: add `[skip ci]` to the message (a CI build takes ~14 min). Code/UI commits: no `[skip ci]`, the owner downloads the APK from the run (artifact `my-watch-fast-apk`).
+- BUILD RULE (owner, 2026-12-06): as FEW builds as possible, ONE build that contains all the additions. EVERY commit (code or doc) carries `[skip ci]` by default. A build runs ONLY when the owner says "بيلد": then push/trigger a single build of the latest commit and cancel any other run still in progress so only one stays (`POST /actions/runs/<id>/cancel`). The owner downloads the APK from that run (artifact `my-watch-fast-apk`). A CI build takes ~14 min.
 - No Android SDK here: XML/Kotlin is only verified by CI. Check the run result before calling a step done; if it fails, fix first. A failed run with "Could not resolve ... maven" is a network blip: `gh run rerun <id>`.
 - Commit messages end with the attribution lines given by the session reminder.
 
