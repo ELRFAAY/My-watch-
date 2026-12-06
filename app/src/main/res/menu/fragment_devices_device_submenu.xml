@@ -23,6 +23,10 @@
         android:id="@+id/controlcenter_device_submenu_show_details"
         android:title="@string/controlcenter_toggle_details" />
     <item
+        android:id="@+id/controlcenter_device_submenu_watchface_catalogue"
+        android:title="@string/moyoung_catalogue_title"
+        android:visible="false" />
+    <item
         android:id="@+id/controlcenter_device_submenu_installer"
         android:title="@string/open_fw_installer_info_text_title" />
 

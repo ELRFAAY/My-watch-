@@ -518,6 +518,8 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
         menu.getMenu().findItem(R.id.controlcenter_device_submenu_show_details).setEnabled(showInfoIcon);
         menu.getMenu().findItem(R.id.controlcenter_device_submenu_installer).setEnabled(deviceConnected);
         menu.getMenu().findItem(R.id.controlcenter_device_submenu_installer).setVisible(showInstallerItem(device));
+        menu.getMenu().findItem(R.id.controlcenter_device_submenu_watchface_catalogue).setVisible(
+                device.getDeviceCoordinator() instanceof nodomain.freeyourgadget.gadgetbridge.devices.moyoung.AbstractMoyoungDeviceCoordinator);
 
         menu.setOnMenuItemClickListener(new PopupMenu.OnMenuItemClickListener() {
             @Override
@@ -571,6 +573,11 @@ public class GBDeviceAdapterv2 extends ListAdapter<GBDevice, GBDeviceAdapterv2.V
                     return true;
                 } else if (itemId == R.id.controlcenter_device_submenu_set_parent_folder) {
                     showSetParentFolderDialog(device);
+                    return true;
+                } else if (itemId == R.id.controlcenter_device_submenu_watchface_catalogue) {
+                    final Intent catalogueIntent = new Intent(context, nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungFaceCatalogueActivity.class);
+                    catalogueIntent.putExtra(GBDevice.EXTRA_DEVICE, device);
+                    context.startActivity(catalogueIntent);
                     return true;
                 } else if (itemId == R.id.controlcenter_device_submenu_installer) {
                     Intent openFwIntent = new Intent(context, OpenFwAppInstallerActivity.class);
