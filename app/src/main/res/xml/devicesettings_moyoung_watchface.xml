@@ -9,4 +9,10 @@
         android:key="moyoung_watch_face"
         app:useSimpleSummaryProvider="true"
         android:title="@string/pref_watch_face" />
+    <Preference
+        android:icon="@drawable/ic_widgets"
+        android:key="pref_moyoung_face_catalogue"
+        android:persistent="false"
+        android:summary="@string/moyoung_catalogue_summary"
+        android:title="@string/moyoung_catalogue_title" />
 </androidx.preference.PreferenceScreen>

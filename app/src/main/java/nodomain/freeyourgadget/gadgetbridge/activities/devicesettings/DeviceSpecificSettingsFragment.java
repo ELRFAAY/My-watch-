@@ -1449,6 +1449,19 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             });
         }
 
+        final Preference moyoungFaceCatalogue = findPreference("pref_moyoung_face_catalogue");
+        if (moyoungFaceCatalogue != null) {
+            moyoungFaceCatalogue.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {
+                @Override
+                public boolean onPreferenceClick(Preference preference) {
+                    final Intent intent = new Intent(getContext(), nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungFaceCatalogueActivity.class);
+                    intent.putExtra(GBDevice.EXTRA_DEVICE, device);
+                    startActivity(intent);
+                    return true;
+                }
+            });
+        }
+
         final Preference workoutTemplates = findPreference(PREF_WORKOUT_TEMPLATES);
         if (workoutTemplates != null) {
             workoutTemplates.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {

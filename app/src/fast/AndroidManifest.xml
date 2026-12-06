@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <!-- Personal "My Watch" build only: the in-app watch face catalogue downloads from the internet.
+         The main manifest removes INTERNET on purpose (upstream privacy rule); this overlay puts it back. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="replace" />
+</manifest>

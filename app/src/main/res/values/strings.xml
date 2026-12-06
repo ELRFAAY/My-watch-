@@ -6893,4 +6893,15 @@ The result is the average of all the measurements.</string>
     <string name="moyoung_watchface_upload_done">Watch face sent to the watch</string>
     <string name="moyoung_watchface_upload_failed">Could not send the watch face: %1$s</string>
     <string name="moyoung_watchface_upload_unsupported">This connection does not allow sending watch faces (transfer size too small)</string>
+    <string name="moyoung_catalogue_title">Watch faces catalogue</string>
+    <string name="moyoung_catalogue_summary">Browse and send watch faces to the watch</string>
+    <string name="moyoung_catalogue_all">All</string>
+    <string name="moyoung_catalogue_face_type">Face type (tpls)</string>
+    <string name="moyoung_catalogue_face_type_hint">Number that selects the face list for the watch screen. Default 38. Firmware: %1$s</string>
+    <string name="moyoung_catalogue_empty">No faces found (tpls %1$s, firmware %2$s)</string>
+    <string name="moyoung_catalogue_error">Error: %1$s</string>
+    <string name="moyoung_catalogue_not_connected">Connect the watch first</string>
+    <string name="moyoung_catalogue_confirm">Download this face and send it to the watch?</string>
+    <string name="moyoung_catalogue_install">Install</string>
+    <string name="moyoung_catalogue_sending">Sending %1$s to the watch…</string>
 </resources>

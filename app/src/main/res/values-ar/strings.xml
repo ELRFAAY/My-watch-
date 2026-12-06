@@ -6112,4 +6112,15 @@
     <string name="moyoung_watchface_upload_done">اتبعتت الواجهة للساعة</string>
     <string name="moyoung_watchface_upload_failed">تعذّر إرسال واجهة الساعة: %1$s</string>
     <string name="moyoung_watchface_upload_unsupported">الاتصال ده مش بيسمح بإرسال واجهات الساعة (حجم النقل صغير)</string>
+    <string name="moyoung_catalogue_title">كتالوج واجهات الساعة</string>
+    <string name="moyoung_catalogue_summary">تصفّح الواجهات وابعتها للساعة</string>
+    <string name="moyoung_catalogue_all">الكل</string>
+    <string name="moyoung_catalogue_face_type">نوع الواجهة (tpls)</string>
+    <string name="moyoung_catalogue_face_type_hint">الرقم اللي بيحدد قايمة الواجهات لشاشة الساعة. الافتراضي 38. البرنامج الداخلي: %1$s</string>
+    <string name="moyoung_catalogue_empty">مفيش واجهات (tpls %1$s، البرنامج الداخلي %2$s)</string>
+    <string name="moyoung_catalogue_error">خطأ: %1$s</string>
+    <string name="moyoung_catalogue_not_connected">وصّل الساعة الأول</string>
+    <string name="moyoung_catalogue_confirm">تنزّل الواجهة دي وتبعتها للساعة؟</string>
+    <string name="moyoung_catalogue_install">تثبيت</string>
+    <string name="moyoung_catalogue_sending">بيتبعت %1$s للساعة…</string>
 </resources>
