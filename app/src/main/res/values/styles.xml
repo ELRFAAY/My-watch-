@@ -60,6 +60,7 @@
         <item name="table_header_rule">@color/table_header_rule_light</item>
 
         <item name="tab_bar_bg">?attr/toolbar_bg</item>
+        <item name="materialCardViewStyle">@style/Widget.App.CardView</item>
         <item name="tab_pill">@color/primarydark_light</item>
         <item name="tab_pill_on">@android:color/white</item>
         <item name="tab_text_off">?attr/colorOnSurfaceVariant</item>
@@ -171,6 +172,7 @@
         <item name="table_header_rule">@color/table_header_rule_dark</item>
 
         <item name="tab_bar_bg">?attr/toolbar_bg</item>
+        <item name="materialCardViewStyle">@style/Widget.App.CardView</item>
         <item name="tab_pill">@color/primarydark_dark</item>
         <item name="tab_pill_on">@color/on_accent_green</item>
         <item name="tab_text_off">?attr/colorOnSurfaceVariant</item>
@@ -274,6 +276,7 @@
         <item name="training_acute_load">@color/training_load</item>
 
         <item name="tab_bar_bg">?attr/toolbar_bg</item>
+        <item name="materialCardViewStyle">@style/Widget.App.CardView</item>
         <item name="tab_pill">?attr/colorPrimary</item>
         <item name="tab_pill_on">?attr/colorOnPrimary</item>
         <item name="tab_text_off">?attr/colorOnSurfaceVariant</item>
@@ -345,6 +348,7 @@
         <item name="training_acute_load">@color/training_load_dark</item>
 
         <item name="tab_bar_bg">?attr/toolbar_bg</item>
+        <item name="materialCardViewStyle">@style/Widget.App.CardView</item>
         <item name="tab_pill">?attr/colorPrimary</item>
         <item name="tab_pill_on">?attr/colorOnPrimary</item>
         <item name="tab_text_off">?attr/colorOnSurfaceVariant</item>
@@ -434,6 +438,11 @@
     </style>
 
     <!-- device list: device cards -->
+    <!-- Big rounded cards (Da Fit "today" look). Device cards set their own style and are not affected. -->
+    <style name="Widget.App.CardView" parent="Widget.Material3.CardView.Elevated">
+        <item name="cardCornerRadius">28dp</item>
+    </style>
+
     <style name="ThemeOverlay.App.DeviceCardIcon" parent="">
         <item name="deviceIconPrimary">?attr/colorSurfaceContainerHighest</item>
         <item name="deviceIconLight">?attr/colorSurfaceContainerHighest</item>
