@@ -106,3 +106,14 @@ Reference look = owner's screen recordings of the old Da Fit app, in the repo ro
 
 ## 2026-12-06 20:30 INCIDENT: watch boot loop
 After the build with install ids (f8c88a8 + 72a342e) the owner's watch entered a boot loop. Suspected cause: the B4 11 install with guessed ids (1072/catalogue/100) or the upload itself. Install-by-id is now disabled (`WATCH_FACE_INSTALL_ENABLED=false` in MoyoungDeviceSupport). DO NOT re-enable or send further B4 11 / upload packets until the owner confirms the watch recovered and an HCI snoop of Da Fit's own install is compared. The catalogue browsing is unaffected.
+
+
+## 2026-12-06 21:08 STATE (owner's watch is damaged) — READ BEFORE TOUCHING THE WATCH
+- Latest commits: 72a342e (catalogue retry fix, CI green), fdc4524 (install-by-id DISABLED after boot loop). Branch r-00-5313.
+- What happened: after the build with install ids + uploads the watch factory-reset and now boot-loops. It shows the info screen (name, MOY-9542-2.0.8, MAC C9:52:DF:D6:30:9C), reaches the language picker, and reboots as soon as a language is chosen (even without any app connected) and also when Da Fit connects. Owner thinks the custom face in slot 13 is corrupt/erased (earlier a quarter of the face flickered before the loop).
+- BUT: our app (My Watch) CAN connect (state "connected", battery 100%, heart rate/steps readable) and the watch vibrates/beeps on "find device". So BLE works while it is up.
+- Current attempt (owner doing it now, no code change): device settings -> "واجهة الساعة" (PREF_MOYOUNG_WATCH_FACE, sends CMD_SET_DISPLAY_WATCH_FACE {n}, n=1..11 built-in faces). Note the UI shows 1 as default even if the watch is elsewhere: pick 2, then 3, then 1 so a command is really sent. Result unknown yet.
+- No firmware OTA protocol is documented for Moyoung (Gadgetbridge docs list none; DaFlasherFiles is for P8/nRF52 over SWD). Do NOT invent OTA/install commands. A safe way to learn the real one: HCI snoop of Da Fit doing a firmware update/face upload on a WORKING watch.
+- Owner enabled "كتابة ملفات السجل"; ask him to "مشاركة السجل" after tests so the current face id / face count queried by the app can be read.
+- Fallback: warranty (watch is ~2 months old; it factory-reset itself before we touched it). Offered to write the seller message in Egyptian Arabic.
+- Process rules unchanged: commit + push every step with HANDOFF update; Egyptian Arabic, short answers.
