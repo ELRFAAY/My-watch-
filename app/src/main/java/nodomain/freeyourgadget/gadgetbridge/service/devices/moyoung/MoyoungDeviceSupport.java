@@ -463,6 +463,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 return true;
             }
             if (operation == MoyoungConstants.ARG_OPERATION_DROP_INCOMING_CALL) {
+                GB.toast(getContext(), getContext().getString(R.string.callcontrol_debug_watch_reject), Toast.LENGTH_SHORT, GB.INFO);  // DIAGNOSTIC, remove once solved
                 GBDeviceEventCallControl callCmd = new GBDeviceEventCallControl();
                 callCmd.event = GBDeviceEventCallControl.Event.REJECT;
                 evaluateGBDeviceEvent(callCmd);

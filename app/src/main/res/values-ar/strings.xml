@@ -6181,4 +6181,7 @@
     <string name="debug_hc_export_for_device">تصدير بيانات الجهاز</string>
     <string name="callcontrol_no_permission">مقدرش أرد أو أرفض المكالمة: صلاحية «الرد على المكالمات» ناقصة. إعدادات أندرويد ← التطبيقات ← My Watch ← الأذونات ← الهاتف ← سماح.</string>
     <string name="callcontrol_failed">فشل التحكم في المكالمة: %1$s</string>
+    <string name="callcontrol_debug_watch_reject">الساعة بعتت: رفض المكالمة</string>
+    <string name="callcontrol_debug_end">endCall() في الموبايل رجّعت: %1$s</string>
+    <string name="callcontrol_debug_accept">اتنفّذ acceptRingingCall() في الموبايل</string>
 </resources>

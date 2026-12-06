@@ -79,10 +79,17 @@ public class GBCallControlReceiver extends BroadcastReceiver {
             Context context = GBApplication.getContext();
             TelecomManager tm = (TelecomManager) context.getSystemService(Context.TELECOM_SERVICE);
 
+            // DIAGNOSTIC (calls investigation, remove once solved): show what happens at each step
             if (callCmd == GBDeviceEventCallControl.Event.END || callCmd == GBDeviceEventCallControl.Event.REJECT) {
-                tm.endCall();
+                final boolean ended = tm.endCall();
+                nodomain.freeyourgadget.gadgetbridge.util.GB.toast(context,
+                        context.getString(nodomain.freeyourgadget.gadgetbridge.R.string.callcontrol_debug_end, String.valueOf(ended)),
+                        android.widget.Toast.LENGTH_LONG, nodomain.freeyourgadget.gadgetbridge.util.GB.INFO);
             } else if (callCmd == GBDeviceEventCallControl.Event.START || callCmd == GBDeviceEventCallControl.Event.ACCEPT) {
                 tm.acceptRingingCall();
+                nodomain.freeyourgadget.gadgetbridge.util.GB.toast(context,
+                        context.getString(nodomain.freeyourgadget.gadgetbridge.R.string.callcontrol_debug_accept),
+                        android.widget.Toast.LENGTH_LONG, nodomain.freeyourgadget.gadgetbridge.util.GB.INFO);
             }
 
         } catch (SecurityException e) {

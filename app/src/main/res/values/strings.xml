@@ -6962,4 +6962,7 @@ The result is the average of all the measurements.</string>
     <string name="debug_hc_export_for_device">Export data for device</string>
     <string name="callcontrol_no_permission">Cannot answer/reject the call: the "Answer phone calls" permission is missing. Android Settings > Apps > My Watch > Permissions > Phone > Allow.</string>
     <string name="callcontrol_failed">Call control failed: %1$s</string>
+    <string name="callcontrol_debug_watch_reject">Watch sent: reject call</string>
+    <string name="callcontrol_debug_end">Phone endCall() returned: %1$s</string>
+    <string name="callcontrol_debug_accept">Phone acceptRingingCall() called</string>
 </resources>
