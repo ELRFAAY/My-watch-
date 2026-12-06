@@ -282,7 +282,29 @@ internal fun renderHeader(view: View, title: String, icon: Int) {
             label.setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADER_MIN_TEXT_SIZE_SP)
         }
     }
-    view.findViewById<ImageView>(R.id.tile_icon).setImageResource(icon)
+    val iconView = view.findViewById<ImageView>(R.id.tile_icon)
+    iconView.setImageResource(icon)
+    val sectionColor = sectionColorForIcon(icon)
+    if (sectionColor != 0) {
+        val color = androidx.core.content.ContextCompat.getColor(view.context, sectionColor)
+        iconView.backgroundTintList = ColorStateList.valueOf(color)
+        iconView.imageTintList = ColorStateList.valueOf(
+            androidx.core.content.ContextCompat.getColor(view.context, R.color.on_accent_green)
+        )
+    } else {
+        iconView.backgroundTintList = null
+        iconView.imageTintList = null
+    }
+}
+
+/** Per-section accent for the tile icon badge (Da Fit-like colours); 0 = keep theme default. */
+private fun sectionColorForIcon(@DrawableRes icon: Int): Int = when (icon) {
+    R.drawable.ic_steps, R.drawable.ic_distance -> R.color.section_steps
+    R.drawable.ic_activity_sleep, R.drawable.ic_widget_sleep_score -> R.color.section_sleep
+    R.drawable.ic_timer, R.drawable.ic_calories -> R.color.section_workout
+    R.drawable.ic_weight -> R.color.section_weight
+    R.drawable.ic_drink -> R.color.section_water
+    else -> 0
 }
 
 private fun renderValue(view: View, model: TileModel) {
