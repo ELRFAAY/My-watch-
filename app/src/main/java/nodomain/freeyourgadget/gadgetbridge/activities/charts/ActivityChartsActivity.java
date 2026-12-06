@@ -48,6 +48,8 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 import androidx.viewpager2.widget.ViewPager2;
 
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
 import com.google.android.material.color.MaterialColors;
 import com.google.android.material.datepicker.CalendarConstraints;
 import com.google.android.material.datepicker.CompositeDateValidator;
@@ -161,6 +163,8 @@ public class ActivityChartsActivity extends AbstractGBActivity implements Charts
         final int dateBarColor = MaterialColors.getColor(this, R.attr.datestep_row_bg, "ActivityChartsActivity");
         findViewById(android.R.id.content).setBackgroundColor(dateBarColor);
         getWindow().setNavigationBarColor(dateBarColor);
+        defaultTabBarColor = MaterialColors.getColor(this, R.attr.tab_bar_bg, "ActivityChartsActivity");
+        defaultTabPillColor = MaterialColors.getColor(this, R.attr.tab_pill, "ActivityChartsActivity");
         if (BarShade.continuesToolbar(this, R.attr.tab_bar_bg)) {
             setTopShade(findViewById(R.id.charts_tab_shade));
         }
@@ -228,12 +232,14 @@ public class ActivityChartsActivity extends AbstractGBActivity implements Charts
             @Override
             public void onPageSelected(final int position) {
                 backToOverview.setEnabled(false);
+                applySectionColor(position);
             }
         });
 
         if (tabFragmentIdToOpen > -1) {
             viewPager.setCurrentItem(tabFragmentIdToOpen);  // open the tab as specified in the intent
         }
+        applySectionColor(viewPager.getCurrentItem());
 
         viewPager.setUserInputEnabled(enabledTabsList.size() > 1 && GBApplication.getPrefs().getBoolean("charts_allow_swipe", true));
 
@@ -294,6 +300,62 @@ public class ActivityChartsActivity extends AbstractGBActivity implements Charts
 
     protected FragmentStateAdapter getPagerAdapter() {
         return new SectionsStateAdapter(this);
+    }
+
+    private int defaultTabBarColor;
+    private int defaultTabPillColor;
+
+    /** Accent color of a chart section (Da Fit style), or 0 to keep the theme colors. */
+    private int sectionColorFor(final String tabKey) {
+        final int colorRes;
+        switch (tabKey) {
+            case "activity":
+            case "stepsweek":
+                colorRes = R.color.section_steps;
+                break;
+            case "sleep":
+                colorRes = R.color.section_sleep;
+                break;
+            case "activitylist":
+            case "cycling":
+            case "speedzones":
+            case "livestats":
+            case "altitude":
+            case "calories":
+                colorRes = R.color.section_workout;
+                break;
+            case "weight":
+                colorRes = R.color.section_weight;
+                break;
+            case "hydration":
+                colorRes = R.color.section_water;
+                break;
+            default:
+                return 0;
+        }
+        return ContextCompat.getColor(this, colorRes);
+    }
+
+    /** Tints the tab bar and the selected-tab pill with the color of the section on screen. */
+    private void applySectionColor(final int position) {
+        final View tabBar = findViewById(R.id.charts_tab_bar);
+        final TabLayout tabLayout = findViewById(R.id.charts_pagerTabStrip);
+        if (tabBar == null || tabLayout == null || enabledTabsList == null
+                || position < 0 || position >= enabledTabsList.size()) {
+            return;
+        }
+        final int section = sectionColorFor(enabledTabsList.get(position));
+        if (section == 0) {
+            tabBar.setBackgroundColor(defaultTabBarColor);
+            tabLayout.setSelectedTabIndicatorColor(defaultTabPillColor);
+            return;
+        }
+        // with several tabs: soft tint behind the tabs; single chart (tabs hidden): solid accent strip
+        final boolean tabsVisible = enabledTabsList.size() > 1;
+        tabBar.setBackgroundColor(tabsVisible
+                ? ColorUtils.compositeColors(ColorUtils.setAlphaComponent(section, 56), defaultTabBarColor)
+                : section);
+        tabLayout.setSelectedTabIndicatorColor(section);
     }
 
     protected List<String> fillChartsTabsList() {

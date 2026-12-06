@@ -7,6 +7,12 @@
     <color name="primarydark_dark" type="color">#68E850</color>
 
     <color name="accent" type="color">#68E850</color>
+    <!-- Per-section accents (copied from the Da Fit look): steps, sleep, workouts, weight, water -->
+    <color name="section_steps" type="color">#1DE0C8</color>
+    <color name="section_sleep" type="color">#9B7BF7</color>
+    <color name="section_workout" type="color">#FFBE3D</color>
+    <color name="section_weight" type="color">#20D0A0</color>
+    <color name="section_water" type="color">#4C6EF5</color>
     <!-- Text/icon color on top of the phosphor-green accent (dark theme) -->
     <color name="on_accent_green" type="color">#0B1F08</color>
 
