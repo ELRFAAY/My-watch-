@@ -204,21 +204,53 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }
     };
 
-    private int watchFaceInstallId = 100;
+    // Moyoung/Da Fit installs an uploaded face with `B4 11 <id u32le>` and the id is a CONSTANT (DaFup and the
+    // Home Assistant integration use 0x0430 = 1072; the TECNO reference app uses 100), not the catalogue id.
+    // Ids are tried in turn; the watch may answer `B4 02 00` (accepted) or not answer at all.
+    private int watchFaceInstallId = 1072;
+    private int watchFaceCatalogueId = 0;
+    private final java.util.ArrayDeque<Integer> watchFaceInstallIds = new java.util.ArrayDeque<>();
+    private boolean watchFaceInstallAcked = false;
     private String watchFaceLastPacket = "none";
     private boolean watchFaceDiagPending = false;
+    private boolean watchFaceDiagShow = false;
+    private int watchFaceDiagCount = -1;
     private final java.util.ArrayList<Integer> watchFaceDiagSlots = new java.util.ArrayList<>();
     private boolean watchFaceInstallPending = false;
     private final Runnable watchFaceInstallTimeout = new Runnable() {
         @Override
         public void run() {
-            finishWatchFaceInstall(true, false, "no answer to the install command (id " + watchFaceInstallId + ", last packet from the watch: " + watchFaceLastPacket + ")");
+            if (!watchFaceInstallPending) {
+                return;
+            }
+            if (!watchFaceInstallIds.isEmpty()) {
+                watchFaceInstallId = watchFaceInstallIds.poll();
+                sendWatchFaceInstall();
+                return;
+            }
+            finishWatchFaceInstall(true, false, "no answer to the install command (last packet from the watch: " + watchFaceLastPacket + ")");
+        }
+    };
+    private final Runnable watchFaceDiagTimeout = new Runnable() {
+        @Override
+        public void run() {
+            if (watchFaceDiagPending) {
+                continueWatchFaceActivation();
+            }
         }
     };
 
     /** The official app waits ~160 ms after the commit write before installing: do the same (300 ms). */
     private void scheduleWatchFaceInstall() {
         watchFaceInstallPending = true;
+        watchFaceInstallAcked = false;
+        watchFaceInstallIds.clear();
+        watchFaceInstallIds.add(1072);
+        if (watchFaceCatalogueId > 0 && watchFaceCatalogueId != 1072) {
+            watchFaceInstallIds.add(watchFaceCatalogueId);
+        }
+        watchFaceInstallIds.add(100);
+        watchFaceInstallId = watchFaceInstallIds.poll();
         GB.updateTransferNotification(getContext().getString(R.string.moyoung_watchface_upload_title), "", true, 100, getContext());
         watchFaceHandler.postDelayed(new Runnable() {
             @Override
@@ -228,13 +260,14 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         }, 300);
     }
 
-    /** Install the uploaded face by id: B4 11 <id u32le>; the watch answers `b4 02 00`. */
+    /** Install the uploaded face by id: B4 11 <id u32le>; an accepting watch answers `b4 02 00`. */
     private void sendWatchFaceInstall() {
         if (!watchFaceInstallPending) {
             return;
         }
         try {
             final TransactionBuilder builder = performInitialized("installWatchFace");
+            LOG.info("Installing the watch face with id {}", watchFaceInstallId);
             sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x11, (byte) watchFaceInstallId, (byte) (watchFaceInstallId >> 8), (byte) (watchFaceInstallId >> 16), (byte) (watchFaceInstallId >> 24)}));
             builder.queue();
         } catch (final IOException e) {
@@ -242,39 +275,56 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             return;
         }
         watchFaceHandler.removeCallbacks(watchFaceInstallTimeout);
-        watchFaceHandler.postDelayed(watchFaceInstallTimeout, 8000);
+        watchFaceHandler.postDelayed(watchFaceInstallTimeout, 4000);
     }
 
-    /** The install command was answered (or not): show the face and report. */
+    /** The install was answered (or all ids were tried): show the face and sum up what the watch says. */
     private void finishWatchFaceInstall(final boolean showFace, final boolean confirmed, final String detail) {
         if (!watchFaceInstallPending) {
             return;
         }
         watchFaceInstallPending = false;
+        watchFaceInstallAcked = confirmed;
         watchFaceHandler.removeCallbacks(watchFaceInstallTimeout);
+        if (!confirmed) {
+            GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, detail), false, 0, getContext());
+        } else {
+            GB.updateTransferNotification(null, "", false, 100, getContext());
+            GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_done), Toast.LENGTH_LONG, GB.INFO);
+        }
+        // the new face is appended to the display list: ask for the list size (cmd 132, may come back empty on
+        // this watch) and the current index (cmd 41), then select the last index and read back
+        watchFaceDiagSlots.clear();
+        watchFaceDiagCount = -1;
+        watchFaceDiagShow = showFace;
+        watchFaceDiagPending = true;
         try {
-            final TransactionBuilder builder = performInitialized("showWatchFace");
-            // like the official app: read the display slot, select the face, read the slot again and the
-            // capacity (current id); the answers are summed up in a notification (see handleWatchFaceQueryReply)
-            watchFaceDiagSlots.clear();
-            watchFaceDiagPending = true;
+            final TransactionBuilder builder = performInitialized("queryWatchFaceList");
+            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0x84, new byte[0]));
             sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0x29, new byte[0]));
-            if (showFace) {
-                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{(byte) watchFaceUploadSlot}));
+            builder.queue();
+        } catch (final IOException e) {
+            LOG.error("Unable to query the watch face list", e);
+            watchFaceDiagPending = false;
+            return;
+        }
+        watchFaceHandler.removeCallbacks(watchFaceDiagTimeout);
+        watchFaceHandler.postDelayed(watchFaceDiagTimeout, 3000);
+    }
+
+    private void continueWatchFaceActivation() {
+        watchFaceHandler.removeCallbacks(watchFaceDiagTimeout);
+        try {
+            final TransactionBuilder builder = performInitialized("activateWatchFace");
+            if (watchFaceDiagShow && watchFaceDiagCount > 0) {
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), MoyoungConstants.CMD_SET_DISPLAY_WATCH_FACE, new byte[]{(byte) (watchFaceDiagCount - 1)}));
+                sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0x29, new byte[0]));
             }
-            sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0x29, new byte[0]));
             sendPacket(builder, MoyoungPacketOut.buildPacket(getMtu(), (byte) 0xB4, new byte[]{0x10}));
             builder.queue();
         } catch (final IOException e) {
-            LOG.error("Unable to show the new watch face", e);
-        }
-        if (confirmed) {
-            GB.updateTransferNotification(null, "", false, 100, getContext());
-            GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_done), Toast.LENGTH_LONG, GB.INFO);
-        } else {
-            // stays in the notification shade so the text can be read / photographed
-            GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, detail), false, 0, getContext());
-            GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, detail), Toast.LENGTH_LONG, GB.ERROR);
+            LOG.error("Unable to activate the new watch face", e);
+            watchFaceDiagPending = false;
         }
     }
 
@@ -295,18 +345,33 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             // install answer: `fe ea 20 07 b4 02 00` = accepted
             final boolean ok = payload.length < 2 || payload[1] == 0;
             LOG.info("Watch face install answer: {} (id {})", Logging.formatBytes(payload), watchFaceInstallId);
-            finishWatchFaceInstall(ok, ok, "install refused: " + Logging.formatBytes(payload));
+            if (ok) {
+                finishWatchFaceInstall(true, true, "");
+            } else if (!watchFaceInstallIds.isEmpty()) {
+                watchFaceInstallId = watchFaceInstallIds.poll();
+                sendWatchFaceInstall();
+            } else {
+                finishWatchFaceInstall(true, false, "install refused: " + Logging.formatBytes(payload));
+            }
             return true;
         }
         if (watchFaceDiagPending) {
+            if (packetType == (byte) 0x84) {
+                watchFaceDiagCount = payload.length >= 2 ? (((payload[0] & 0xFF) << 8) | (payload[1] & 0xFF)) : -1;
+                return false;
+            }
             if (packetType == (byte) 0x29 && payload.length >= 1) {
                 watchFaceDiagSlots.add(payload[0] & 0xFF);
-                return false; // the normal handling of the slot answer still runs
+                if (watchFaceDiagSlots.size() == 1) {
+                    continueWatchFaceActivation();
+                }
+                return false; // the normal handling of the answer still runs
             }
             if (packetType == (byte) 0xB4 && payload.length >= 9 && payload[0] == 0x10) {
                 watchFaceDiagPending = false;
-                final String summary = "installed id " + watchFaceInstallId + ", selected slot " + watchFaceUploadSlot
-                        + ", watch slot answers " + watchFaceDiagSlots + ", watch reports current id " + u32le(payload, 1) + " (max size " + u32le(payload, 5) + ")";
+                final String summary = "install id " + watchFaceInstallId + (watchFaceInstallAcked ? " (accepted)" : " (no answer)")
+                        + ", list size " + watchFaceDiagCount + ", shown index answers " + watchFaceDiagSlots
+                        + ", watch current id " + u32le(payload, 1) + ", max size " + u32le(payload, 5);
                 LOG.info("Watch face install summary: {}", summary);
                 GB.updateTransferNotification(null, summary, false, 100, getContext());
                 return true;
@@ -893,7 +958,7 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
             return;
         }
         final int faceId = options.getInt("moyoung_face_id", 0);
-        watchFaceInstallId = faceId > 0 ? faceId : 100;
+        watchFaceCatalogueId = faceId;
         startWatchFaceUpload(data);
     }
 
