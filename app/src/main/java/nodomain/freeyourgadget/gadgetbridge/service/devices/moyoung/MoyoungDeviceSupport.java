@@ -492,6 +492,12 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
                 evaluateGBDeviceEvent(musicCmd);
                 return true;
             }
+            // DIAGNOSTIC (answer-call investigation): show which operation the watch sent. If pressing
+            // "answer" on the watch shows a number here, map it to GBDeviceEventCallControl.Event.ACCEPT.
+            // If nothing shows, answering goes over classic Bluetooth (HFP), not BLE. Remove once solved.
+            LOG.warn("Unhandled phone operation from the watch: {} (payload {})", operation & 0xFF, Logging.formatBytes(payload));
+            GB.toast(getContext(), "Watch phone operation: " + (operation & 0xFF) + " / " + Logging.formatBytes(payload), Toast.LENGTH_LONG, GB.INFO);
+            return true;
         }
 
         if (packetType == MoyoungConstants.CMD_SWITCH_CAMERA_VIEW) {
