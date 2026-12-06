@@ -98,3 +98,7 @@ Reference look = owner's screen recordings of the old Da Fit app, in the repo ro
 - DONE (builds f044c3d, dd6ed8b include translation parts 10–11 + plurals/lists). Audit 2026-12-06: ~150 strings + ~450 string-arrays have no Arabic entry, but all are intentional: unit/format/brand strings listed above, or arrays made of `@string/...` references (resolved per locale automatically), or stored-value arrays (must stay). Remaining literal English = brand/codec/date-format arrays + debug screens (debug_preferences_*, zeppos/huawei debug, galaxy buds). If the owner still sees English: ask for a screenshot of the exact screen (could also be a hard-coded string in Kotlin/Java).
 - Confirm CI build of the `fast` variant succeeds (not verified locally, no Android SDK here)
 - Pushing needs a GitHub token with Contents (+ Workflows) write; revoke tokens pasted in chat
+
+
+## 2026-12-06 evening: catalogue 'API -4: empty face' on first page
+`MoyoungFaceCatalogueActivity.loadPage` now retries the first page without `tag_id=0` / `tested=1` (3 attempts) before showing the error. Not verified on device yet. Upload ids (1072 / catalogue id / 100) from f8c88a8 still untested; owner will say "بيلد" when ready.

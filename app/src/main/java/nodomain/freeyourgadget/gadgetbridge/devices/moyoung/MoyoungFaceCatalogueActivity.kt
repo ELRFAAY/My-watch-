@@ -210,10 +210,31 @@ class MoyoungFaceCatalogueActivity : AbstractGBActivity() {
         loadJob = lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) {
-                    val data = api("list", mapOf(
-                        "tpls" to tpls, "fv" to fv, "per_page" to perPage.toString(), "p" to page.toString(),
-                        "tag_id" to tagId.toString(), "tested" to "1", "lang" to "en"
-                    )).optJSONObject("data")
+                    // "API -4: empty face" on the first page usually means one of the filters does not
+                    // fit this firmware: tag_id=0 ("all") and tested=1 are tried first, then dropped.
+                    val base = mapOf("tpls" to tpls, "fv" to fv, "per_page" to perPage.toString(), "p" to page.toString(), "lang" to "en")
+                    val attempts = ArrayList<Map<String, String>>()
+                    if (tagId != 0) {
+                        attempts.add(base + mapOf("tag_id" to tagId.toString(), "tested" to "1"))
+                        attempts.add(base + mapOf("tag_id" to tagId.toString()))
+                    } else {
+                        attempts.add(base + mapOf("tested" to "1"))
+                        attempts.add(base)
+                        attempts.add(base + mapOf("tag_id" to "0", "tested" to "1"))
+                    }
+                    var lastError: java.io.IOException? = null
+                    var data: JSONObject? = null
+                    for (params in attempts) {
+                        try {
+                            data = api("list", params).optJSONObject("data")
+                            lastError = null
+                            break
+                        } catch (e: java.io.IOException) {
+                            lastError = e
+                            if (e.message?.startsWith("API -4") != true || page > 1) break
+                        }
+                    }
+                    if (lastError != null) throw lastError
                     val arr = data?.optJSONArray("faces")
                     val out = ArrayList<Face>()
                     if (arr != null) {
