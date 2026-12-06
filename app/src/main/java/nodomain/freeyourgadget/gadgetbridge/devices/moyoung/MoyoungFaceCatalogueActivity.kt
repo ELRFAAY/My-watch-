@@ -225,9 +225,13 @@ class MoyoungFaceCatalogueActivity : AbstractGBActivity() {
                     out
                 }
                 val start = faces.size
-                faces.addAll(result)
-                adapter.notifyItemRangeInserted(start, result.size)
-                hasMore = result.size >= perPage
+                // the server may cap a page below per_page, so do not stop on a short page:
+                // stop only when a page brings nothing new
+                val known = faces.map { it.id }.toHashSet()
+                val fresh = result.filter { it.id !in known }
+                faces.addAll(fresh)
+                adapter.notifyItemRangeInserted(start, fresh.size)
+                hasMore = fresh.isNotEmpty()
                 page++
                 if (faces.isEmpty()) {
                     status.text = getString(R.string.moyoung_catalogue_empty, tpls, fv)
