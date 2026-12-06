@@ -135,3 +135,8 @@ After the build with install ids (f8c88a8 + 72a342e) the owner's watch entered a
 - Expected outcomes to ask the owner: (a) toast shown + watch still on language picker/reboots = command ignored in setup (no harm); (b) watch leaves setup / shows a face = hypothesis confirmed, then go to step 2 only with owner OK; (c) watch reboots = stop, do not repeat.
 - After the test ask for "مشاركة السجل" (log files are enabled).
 - Next experiments (ask first, one at a time): 2) upload from catalogue (risky, same path as the damage), 3) HCI snoop of Da Fit on a working watch. Fallback: warranty (message in Egyptian Arabic offered).
+
+## 2026-12-06 later: owner clarification (supersedes EXPERIMENT 1 expectations)
+- Owner: a face was swapped in place of another; both faces (the old one and the replaced one) seem erased/corrupt, so the watch has nothing to show as home screen and boot-loops whenever it tries to go to the home screen. So EXPERIMENT 1 (CMD 83 = go home) will most likely just trigger the same boot loop: DO NOT ask the owner to press it; it is not a fix. Button stays in debug only.
+- Note: the earlier upload attempts were refused at chunk 0 (ff ff 00 00), i.e. no data was written; the damage more likely came from the guessed install-by-id command (B4 11 with ids 1072/catalogue/100), which is disabled.
+- Real fix needs a valid face delivered with the REAL protocol. Proposed safe next step: HCI snoop of the OFFICIAL Da Fit connecting to the stuck watch (it reboots, but the first packets are captured), then parse the btsnoop file (python, no watch traffic from us). Fallback: warranty.
