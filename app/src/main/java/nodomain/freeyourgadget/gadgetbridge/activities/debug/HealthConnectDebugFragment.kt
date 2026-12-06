@@ -48,18 +48,18 @@ class HealthConnectDebugFragment : AbstractDebugFragment() {
         onClick(PREF_DEBUG_RESET_HC_SYNC_STATE) {
             MaterialAlertDialogBuilder(requireActivity())
                 .setCancelable(true)
-                .setTitle("Reset HC sync state")
-                .setMessage("Reset Health Connect sync state? This will allow all data to be re-synced.")
+                .setTitle(R.string.debug_health_connect_19)
+                .setMessage(R.string.debug_hc_reset_message)
                 .setPositiveButton(R.string.ok) { _, _ ->
                     try {
                         GBApplication.acquireDB().use { db ->
                             db.daoSession.healthConnectSyncStateDao.deleteAll()
                             db.daoSession.healthConnectSleepSessionDao.deleteAll()
                             db.daoSession.healthConnectWorkoutSyncFailureDao.deleteAll()
-                            GB.toast("Health Connect sync state reset successfully", Toast.LENGTH_SHORT, GB.INFO)
+                            GB.toast(getString(R.string.debug_hc_reset_ok), Toast.LENGTH_SHORT, GB.INFO)
                         }
                     } catch (e: Exception) {
-                        GB.toast("Failed to reset Health Connect sync state", Toast.LENGTH_LONG, GB.ERROR, e)
+                        GB.toast(getString(R.string.debug_hc_reset_failed), Toast.LENGTH_LONG, GB.ERROR, e)
                     }
                     reloadSyncStates()
                     HealthConnectWorkoutSync.notifyStateChanged(requireContext())
@@ -69,7 +69,7 @@ class HealthConnectDebugFragment : AbstractDebugFragment() {
         }
 
         onClick(PREF_DEBUG_EXPORT_GB_DATA) {
-            runOnDebugDevices("Export data for device", forceDialog = true) { gbDevice ->
+            runOnDebugDevices(getString(R.string.debug_hc_export_for_device), forceDialog = true) { gbDevice ->
                 val datePicker = MaterialDatePicker.Builder.datePicker()
                     .setSelection(
                         DateTimeUtils.toUtcDayStartMillis(

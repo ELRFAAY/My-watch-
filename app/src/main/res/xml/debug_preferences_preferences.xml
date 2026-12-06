@@ -8,7 +8,7 @@
         android:key="pref_debug_preferences_version"
         android:persistent="false"
         android:selectable="false"
-        android:title="Preferences version" />
+        android:title="@string/debug_preferences_41" />
 
     <Preference
         android:icon="@drawable/ic_settings"

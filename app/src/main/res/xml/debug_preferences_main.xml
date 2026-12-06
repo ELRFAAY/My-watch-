@@ -154,7 +154,7 @@
 
     <PreferenceCategory
         android:key="pref_header_activities"
-        android:title="Activities">
+        android:title="@string/debug_main_28">
 
         <Preference
             android:icon="@drawable/ic_camera_remote"

@@ -27,7 +27,7 @@
 
     <PreferenceCategory
         android:key="pref_header_location_gps_listener"
-        android:title="GPS Listener">
+        android:title="@string/debug_location_49">
 
         <Preference
             android:icon="@drawable/ic_stop"

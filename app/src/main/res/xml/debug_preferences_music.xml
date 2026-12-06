@@ -7,19 +7,19 @@
         android:icon="@drawable/ic_file_upload"
         android:key="pref_debug_music_send_musicspec"
         android:persistent="false"
-        android:title="Send MusicSpec" />
+        android:title="@string/debug_music_29" />
 
     <Preference
         android:icon="@drawable/ic_file_upload"
         android:key="pref_debug_music_send_musicstatespec"
         android:persistent="false"
-        android:title="Send MusicStateSpec" />
+        android:title="@string/debug_music_30" />
 
     <Preference
         android:icon="@drawable/ic_download"
         android:key="pref_debug_music_pull"
         android:persistent="false"
-        android:title="Pull fields from phone" />
+        android:title="@string/debug_music_31" />
 
     <Preference
         android:icon="@drawable/ic_settings_backup_restore"

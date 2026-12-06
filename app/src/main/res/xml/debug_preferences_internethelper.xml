@@ -5,20 +5,20 @@
 
     <PreferenceCategory
         android:key="pref_debug_internethelper_request_header"
-        android:title="Versions"
+        android:title="@string/debug_internethelper_23"
         app:iconSpaceReserved="false">
 
         <Preference
             android:icon="@drawable/ic_settings_applications"
             android:key="pref_debug_internethelper_version"
             android:persistent="false"
-            android:summary="Internet Helper not available"
-            android:title="HTTP Service" />
+            android:summary="@string/debug_internethelper_24"
+            android:title="@string/debug_internethelper_25" />
     </PreferenceCategory>
 
     <PreferenceCategory
         android:key="pref_debug_internethelper_request_header"
-        android:title="HTTP Service"
+        android:title="@string/debug_internethelper_25"
         app:iconSpaceReserved="false">
 
         <EditTextPreference
@@ -35,14 +35,14 @@
             android:entryValues="@array/http_methods"
             android:icon="@drawable/ic_file_open"
             android:key="pref_debug_internethelper_method"
-            android:title="Method"
+            android:title="@string/debug_internethelper_26"
             app:useSimpleSummaryProvider="true" />
 
         <Preference
             android:icon="@drawable/ic_file_upload"
             android:key="pref_debug_internethelper_send"
             android:persistent="false"
-            android:title="Send" />
+            android:title="@string/debug_internethelper_27" />
 
     </PreferenceCategory>
 </androidx.preference.PreferenceScreen>

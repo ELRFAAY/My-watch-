@@ -35,7 +35,7 @@
 
     <PreferenceCategory
         android:key="pref_header_details"
-        android:title="Details"
+        android:title="@string/debug_device_15"
         app:iconSpaceReserved="false">
 
         <!-- to be filled up dynamically -->
@@ -44,7 +44,7 @@
 
     <PreferenceCategory
         android:key="pref_header_coordinator"
-        android:title="Coordinator"
+        android:title="@string/debug_device_16"
         app:iconSpaceReserved="false">
 
         <!-- to be filled up dynamically -->

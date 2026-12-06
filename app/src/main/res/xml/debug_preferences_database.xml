@@ -8,13 +8,13 @@
         android:key="pref_debug_database_version"
         android:persistent="false"
         android:selectable="false"
-        android:title="Database version" />
+        android:title="@string/debug_database_7" />
 
     <Preference
         android:icon="@drawable/compress"
         android:key="pref_debug_vacuum_database"
         android:persistent="false"
-        android:title="Defragment database" />
+        android:title="@string/debug_database_8" />
 
     <SwitchPreferenceCompat
         android:defaultValue="false"
@@ -41,7 +41,7 @@
 
     <PreferenceCategory
         android:key="pref_header_database_tables"
-        android:title="Tables"
+        android:title="@string/debug_database_9"
         app:iconSpaceReserved="false">
 
         <!-- to be dynamically filled -->

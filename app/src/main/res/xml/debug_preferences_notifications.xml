@@ -18,7 +18,7 @@
         android:icon="@drawable/ic_notifications"
         android:key="pref_debug_create_test_notification"
         android:persistent="false"
-        android:title="Create test notification" />
+        android:title="@string/debug_notifications_32" />
 
     <Preference
         android:icon="@drawable/ic_settings_backup_restore"

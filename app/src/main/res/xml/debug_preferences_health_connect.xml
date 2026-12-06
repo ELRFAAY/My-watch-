@@ -6,21 +6,21 @@
         android:icon="@drawable/ic_refresh"
         android:key="pref_debug_manual_sync_trigger"
         android:persistent="false"
-        android:summary="Trigger a manual sync for all devices selected for HC"
-        android:title="Trigger manual sync" />
+        android:summary="@string/debug_health_connect_18"
+        android:title="@string/debug_health_connect_17" />
 
     <Preference
         android:icon="@drawable/ic_delete"
         android:key="pref_debug_reset_hc_sync_state"
         android:persistent="false"
-        android:summary="Reset Health Connect sync state and allow re-syncing all data"
-        android:title="Reset HC sync state" />
+        android:summary="@string/debug_health_connect_20"
+        android:title="@string/debug_health_connect_19" />
 
     <Preference
         android:icon="@drawable/ic_save"
         android:key="pref_debug_export_gb_data"
         android:persistent="false"
-        android:summary="Export device data as JSON (for HC sync verification)"
-        android:title="Export GB data as JSON" />
+        android:summary="@string/debug_health_connect_22"
+        android:title="@string/debug_health_connect_21" />
 
 </androidx.preference.PreferenceScreen>

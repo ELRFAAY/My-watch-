@@ -11,7 +11,7 @@
 
     <PreferenceCategory
         android:key="pref_debug_dashboard_layout_header_widgets"
-        android:title="Widgets"
+        android:title="@string/debug_dashboard_layout_6"
         app:iconSpaceReserved="false" />
 
 </androidx.preference.PreferenceScreen>

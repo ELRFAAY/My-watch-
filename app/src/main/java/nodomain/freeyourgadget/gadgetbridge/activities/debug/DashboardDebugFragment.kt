@@ -13,7 +13,7 @@ class DashboardDebugFragment : AbstractDebugFragment() {
 
         onClick(PREF_DEBUG_DASHBOARD_RESET) {
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Reset dashboard")
+                .setTitle(R.string.debug_dashboard_1)
                 .setMessage(R.string.are_you_sure)
                 .setPositiveButton(R.string.reset) { _, _ ->
                     WidgetLayoutStore.reset()
@@ -24,7 +24,7 @@ class DashboardDebugFragment : AbstractDebugFragment() {
         }
         onClick(PREF_DEBUG_DASHBOARD_ADD_ALL_VARIANTS) {
             MaterialAlertDialogBuilder(requireContext())
-                .setTitle("Add every widget variant")
+                .setTitle(R.string.debug_dashboard_3)
                 .setMessage(R.string.are_you_sure)
                 .setPositiveButton(R.string.yes) { _, _ ->
                     WidgetLayoutStore.addAllVariants()
@@ -45,8 +45,8 @@ class DashboardDebugFragment : AbstractDebugFragment() {
         removeDynamicPrefs(header)
 
         for ((columns, placements) in WidgetLayoutStore.storedLayouts().toSortedMap()) {
-            val base = if (columns == WidgetGrid.BASE_COLUMNS) " (base)" else ""
-            addDynamicPref(header, "$columns columns$base", "${placements.size} widgets", R.drawable.ic_dashboard) {
+            val base = if (columns == WidgetGrid.BASE_COLUMNS) getString(R.string.debug_dashboard_base) else ""
+            addDynamicPref(header, getString(R.string.debug_dashboard_columns, columns, base), getString(R.string.debug_dashboard_widgets_count, placements.size), R.drawable.ic_dashboard) {
                 goTo(DashboardLayoutDebugFragment.newInstance(columns))
             }
         }

@@ -10,7 +10,7 @@
             android:icon="@drawable/ic_file_upload"
             android:key="pref_debug_weather_send"
             android:persistent="false"
-            android:title="Send weather to devices" />
+            android:title="@string/debug_weather_42" />
 
         <SwitchPreferenceCompat
             android:defaultValue="true"
@@ -24,13 +24,13 @@
             android:icon="@drawable/ic_add_gray"
             android:key="pref_debug_weather_add_test"
             android:persistent="false"
-            android:title="Add test weather to cache" />
+            android:title="@string/debug_weather_43" />
 
     </PreferenceCategory>
 
     <PreferenceCategory
         android:key="pref_header_cached_weather"
-        android:title="Cache">
+        android:title="@string/debug_weather_44">
 
         <!-- to be filled up dynamically -->
 

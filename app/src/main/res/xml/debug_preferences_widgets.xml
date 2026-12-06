@@ -6,17 +6,17 @@
         android:icon="@drawable/ic_settings"
         android:key="pref_debug_widgets_prefs_show"
         android:persistent="false"
-        android:title="Show widgets preferences" />
+        android:title="@string/debug_widgets_45" />
 
     <Preference
         android:icon="@drawable/ic_delete_forever"
         android:key="pref_debug_widgets_prefs_delete"
         android:persistent="false"
-        android:title="Delete widgets preferences" />
+        android:title="@string/debug_widgets_46" />
 
     <PreferenceCategory
         android:key="pref_header_launcher_widgets_legacy"
-        android:title="Legacy widgets">
+        android:title="@string/debug_widgets_47">
 
         <!-- to be filled up dynamically -->
 
@@ -24,7 +24,7 @@
 
     <PreferenceCategory
         android:key="pref_header_launcher_widgets_dashboard"
-        android:title="Dashboard widgets">
+        android:title="@string/debug_widgets_48">
 
         <!-- to be filled up dynamically -->
 

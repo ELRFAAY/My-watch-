@@ -9,19 +9,19 @@
         android:icon="@drawable/ic_settings_backup_restore"
         android:key="pref_debug_dashboard_reset"
         android:persistent="false"
-        android:summary="Reset the new dashboard, migrate the legacy config again"
-        android:title="Reset dashboard" />
+        android:summary="@string/debug_dashboard_2"
+        android:title="@string/debug_dashboard_1" />
 
     <Preference
         android:icon="@drawable/ic_add"
         android:key="pref_debug_dashboard_add_all_variants"
         android:persistent="false"
-        android:summary="Add every possible variant of every widget - including unsupported"
-        android:title="Add every widget variant" />
+        android:summary="@string/debug_dashboard_4"
+        android:title="@string/debug_dashboard_3" />
 
     <PreferenceCategory
         android:key="pref_debug_dashboard_header_layouts"
-        android:title="Layouts"
+        android:title="@string/debug_dashboard_5"
         app:iconSpaceReserved="false" />
 
 </androidx.preference.PreferenceScreen>
