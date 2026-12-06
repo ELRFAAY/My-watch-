@@ -205,11 +205,12 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     };
 
     private int watchFaceInstallId = 100;
+    private String watchFaceLastPacket = "none";
     private boolean watchFaceInstallPending = false;
     private final Runnable watchFaceInstallTimeout = new Runnable() {
         @Override
         public void run() {
-            finishWatchFaceInstall(true, false, "no answer to the install command");
+            finishWatchFaceInstall(true, false, "no answer to the install command (id " + watchFaceInstallId + ", last packet from the watch: " + watchFaceLastPacket + ")");
         }
     };
 
@@ -238,10 +239,12 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
         } catch (final IOException e) {
             LOG.error("Unable to show the new watch face", e);
         }
-        GB.updateTransferNotification(null, "", false, 100, getContext());
         if (confirmed) {
+            GB.updateTransferNotification(null, "", false, 100, getContext());
             GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_done), Toast.LENGTH_LONG, GB.INFO);
         } else {
+            // stays in the notification shade so the text can be read / photographed
+            GB.updateTransferNotification(null, getContext().getString(R.string.moyoung_watchface_upload_failed, detail), false, 0, getContext());
             GB.toast(getContext(), getContext().getString(R.string.moyoung_watchface_upload_failed, detail), Toast.LENGTH_LONG, GB.ERROR);
         }
     }
@@ -452,6 +455,9 @@ public class MoyoungDeviceSupport extends AbstractBTLESingleDeviceSupport {
     }
 
     private boolean handlePacket(byte packetType, byte[] payload) {
+        if (watchFaceUpload != null || watchFaceInstallPending) {
+            watchFaceLastPacket = String.format("%02x ", packetType) + Logging.formatBytes(payload);
+        }
         if (handleWatchFaceQueryReply(packetType, payload)) {
             return true;
         }
