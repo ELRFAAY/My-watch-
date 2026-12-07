@@ -181,3 +181,9 @@ Repos read: jphein/moyoung-watch (Home Assistant, MOY-ERJ3), VicGuy/DaFup, g-uva
   1. Read the inventory. If id 100 is NOT in the list and other ids exist => try `B4 11 <one existing id>` ONCE (ask the owner first; expected answer `FEEA2007B40200`), then read B4 10 again. If the list is empty/unsupported => stop, no more guesses.
   2. Other storage: the watch keeps dials in its own flash; there is NO known read/backup protocol, and no firmware/OTA protocol for MOY-9542. Restoring "deleted" dials would mean re-uploading valid dial files; the catalogue (tpls=38) is the only source of valid files we have.
   3. Warranty remains the fallback (bought 2026-08-08).
+
+## 2026-12-07 09:35 RESULT of the read-only dial query (log f0ca860d, build run 47767989085)
+- B4 12 reply = `FEEA2006B412` (no ids): dial inventory is EMPTY. B4 10 reply = `FEEA200FB410 00000000 00002600 58`: current dial id 0, max size 2490368. Same answer twice (09:32:09 and 09:32:27).
+- Link stayed up the whole ~5 min log, no drop, no hang (no bind pressed).
+- => The "B4 11 registered id 100" hypothesis is NOT supported: nothing is registered now (current id 0, no custom dials). The B4 11 guesses left no stray dial. Cause of the hang-after-bind is still UNKNOWN. Do not repeat B4 11 guesses.
+- Open ideas (all unverified): the hang is in the watch's own home face / bind sequence, not in dial ids; compare with a healthy MOY-9542 watch; warranty.
