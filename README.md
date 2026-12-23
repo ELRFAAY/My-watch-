@@ -1,3 +1,5 @@
+> **تنبيه:** الفرع الثابت المعتمد هو `r-00-5313`. انتقل إليه أولاً (راجع `BRANCH_REDIRECT.md`).
+
 <p align="center">
   <img src="docs/app-icon.png" alt="App icon" width="160">
 </p>
