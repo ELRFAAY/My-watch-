@@ -204,3 +204,8 @@ Repos read: jphein/moyoung-watch (Home Assistant, MOY-ERJ3), VicGuy/DaFup, g-uva
 - Response: version MOY-9542-2.0.8, mcu 369, type 3, size 1581152, md5 f7ef8f783310a10b3c6b6d980b8b4766
 - url: https://qn-hscdn2.moyoung.com//files/oNfkHvKiEFFRqyXcngjZTVG91pQRk8Uk.ufw
 - Asked owner to download it and attach it here. Verify md5 before analysis. .ufw is likely a JieLi-chip upgrade file (unverified). Do NOT send it to the watch without a verified OTA method.
+
+## 2026-12-30 13:21 FIRMWARE VERIFIED
+- Owner downloaded the .ufw; size 1581152 and md5 f7ef8f783310a10b3c6b6d980b8b4766 match the server. Not committed to the repo (vendor binary); owner keeps a copy, URL above.
+- Strings: header "JL701N", "JLUFW", lcflash_ota.bin, uboot, isd_config.ini => the watch uses a JieLi AC701N-family chip. Body is high-entropy (encrypted/compressed).
+- JieLi has its own OTA protocol/SDK; this is the lead for a future recovery tool. Not implemented, not tested.
