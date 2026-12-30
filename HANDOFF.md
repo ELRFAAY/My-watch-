@@ -209,3 +209,7 @@ Repos read: jphein/moyoung-watch (Home Assistant, MOY-ERJ3), VicGuy/DaFup, g-uva
 - Owner downloaded the .ufw; size 1581152 and md5 f7ef8f783310a10b3c6b6d980b8b4766 match the server. Not committed to the repo (vendor binary); owner keeps a copy, URL above.
 - Strings: header "JL701N", "JLUFW", lcflash_ota.bin, uboot, isd_config.ini => the watch uses a JieLi AC701N-family chip. Body is high-entropy (encrypted/compressed).
 - JieLi has its own OTA protocol/SDK; this is the lead for a future recovery tool. Not implemented, not tested.
+
+## 2026-12-30 update-check button coded (not built, not tested)
+- `MoyoungFirmwareCheck.kt` + preference `pref_moyoung_fw_check` in devicesettings_moyoung_device_version.xml. Download only, md5 checked, saved to Downloads. Errors shown in a dialog with a copy button.
+- The server JSON shape was not re-verified here: code reads url/md5/version from `data` if present, else from the root; unknown replies are shown as errors.

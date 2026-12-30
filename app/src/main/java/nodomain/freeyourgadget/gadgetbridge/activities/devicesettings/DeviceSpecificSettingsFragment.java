@@ -1462,6 +1462,14 @@ public class DeviceSpecificSettingsFragment extends AbstractPreferenceFragment i
             });
         }
 
+        final Preference moyoungFirmwareCheck = findPreference("pref_moyoung_fw_check");
+        if (moyoungFirmwareCheck != null) {
+            moyoungFirmwareCheck.setOnPreferenceClickListener(preference -> {
+                nodomain.freeyourgadget.gadgetbridge.devices.moyoung.MoyoungFirmwareCheck.start(requireActivity(), device);
+                return true;
+            });
+        }
+
         final Preference workoutTemplates = findPreference(PREF_WORKOUT_TEMPLATES);
         if (workoutTemplates != null) {
             workoutTemplates.setOnPreferenceClickListener(new Preference.OnPreferenceClickListener() {

@@ -9,4 +9,10 @@
         app:useSimpleSummaryProvider="true"
         android:title="@string/pref_device_version"
         android:icon="@drawable/ic_language" />
+    <Preference
+        android:icon="@drawable/ic_widgets"
+        android:key="pref_moyoung_fw_check"
+        android:persistent="false"
+        android:summary="@string/moyoung_fw_check_summary"
+        android:title="@string/moyoung_fw_check_title" />
 </androidx.preference.PreferenceScreen>

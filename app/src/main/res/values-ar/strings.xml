@@ -6193,4 +6193,16 @@
     <string name="moyoung_force_face_summary">للإصلاح: أول ما يتصل البرنامج يبدّل الساعة إلى الواجهة الأصلية المختارة أعلاه، لو الواجهة المخزّنة هي سبب التعليق</string>
     <string name="debug_moyoung_dials_title">قراءة أرقام الواجهات (Moyoung)</string>
     <string name="debug_moyoung_dials_summary">قراءة بس. بيسأل الساعة عن أرقام الواجهات اللي عليها والواجهة الحالية. مفيش حاجة بتتغير.</string>
+    <string name="moyoung_fw_check_title">فيه تحديث؟</string>
+    <string name="moyoung_fw_check_summary">بينزّل ملف الفيرموير بس، من غير ما يبعت حاجة للساعة</string>
+    <string name="moyoung_fw_checking">بيدوّر وبينزّل…</string>
+    <string name="moyoung_fw_no_version">وصّل الساعة الأول عشان نعرف نسختها</string>
+    <string name="moyoung_fw_latest">إنت على أحدث نسخة (%1$s)</string>
+    <string name="moyoung_fw_saved">النسخة %1$s نزلت واتأكدنا منها.\nمكانها: %2$s\nماتثبتش أي حاجة.</string>
+    <string name="moyoung_fw_error_title">حصل خطأ</string>
+    <string name="moyoung_fw_copy">نسخ</string>
+    <string name="moyoung_fw_step_check">الخطأ حصل وإحنا بندوّر على تحديث</string>
+    <string name="moyoung_fw_step_download">الخطأ حصل وإحنا بننزّل الملف</string>
+    <string name="moyoung_fw_step_save">الخطأ حصل وإحنا بنحفظ الملف</string>
+    <string name="moyoung_fw_bad_md5">الملف مش مطابق (md5)\nالمطلوب %1$s\nاللي نزل %2$s</string>
 </resources>
