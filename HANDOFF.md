@@ -196,3 +196,5 @@ Repos read: jphein/moyoung-watch (Home Assistant, MOY-ERJ3), VicGuy/DaFup, g-uva
 - Do NOT send anything to the new watch from our app before the capture is done.
 
 - 2026-12-30 13:16: owner confirms the Da Fit update on the new watch is DONE (no more updates offered); the downloaded "updates" file was deleted by Da Fit and is unrecoverable (no root). Firmware capture for this watch is lost. Next idea: capture a Da Fit watch-face upload with HCI snoop on the old POCO phone (MIUI bug reports include btsnoop) or via adb on a PC. Ask owner for the new firmware version string.
+
+- 2026-12-30: possible official firmware download route (from atc1441/DaFlasherFiles issue 7, old, unverified): http://api2.crrepa.com/upgrade/factory?mac=<MAC>&version=MOY-9542-2.0.8 -> JSON with a .bin url. Read-only download; asked owner to open it on his phone. Never flash the file to the watch without a verified method.
