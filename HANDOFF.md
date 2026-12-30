@@ -213,3 +213,4 @@ Repos read: jphein/moyoung-watch (Home Assistant, MOY-ERJ3), VicGuy/DaFup, g-uva
 ## 2026-12-30 update-check button coded (not built, not tested)
 - `MoyoungFirmwareCheck.kt` + preference `pref_moyoung_fw_check` in devicesettings_moyoung_device_version.xml. Download only, md5 checked, saved to Downloads. Errors shown in a dialog with a copy button.
 - The server JSON shape was not re-verified here: code reads url/md5/version from `data` if present, else from the root; unknown replies are shown as errors.
+- 2026-12-30 fixes (no build): longer OkHttp timeouts for the ~1.5 MB download; check downloaded size against `size` from the server; catch Throwable so the error dialog always shows; progress dialog dismissed even if the activity is finishing.

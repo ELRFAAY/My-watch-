@@ -18,6 +18,7 @@ import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
 /**
@@ -51,7 +52,12 @@ object MoyoungFirmwareCheck {
             var error: String? = null
             var step = app.getString(R.string.moyoung_fw_step_check)
             try {
-                val http = OkHttpClient()
+                // The firmware is ~1.5 MB and the link may be slow, so allow longer than OkHttp's defaults.
+                val http = OkHttpClient.Builder()
+                    .connectTimeout(15, TimeUnit.SECONDS)
+                    .readTimeout(60, TimeUnit.SECONDS)
+                    .callTimeout(5, TimeUnit.MINUTES)
+                    .build()
                 val url = "http://api2.crrepa.com/upgrade/factory?mac=" + Uri.encode(mac, ":") +
                         "&version=" + Uri.encode(version)
                 val text = http.newCall(Request.Builder().url(url).build()).execute().use { response ->
@@ -68,6 +74,7 @@ object MoyoungFirmwareCheck {
                     throw IOException(text.take(300))
                 } else {
                     val md5 = data.optString("md5")
+                    val expectedSize = data.optLong("size", -1L)
                     if (md5.isEmpty()) throw IOException("No md5: " + text.take(300))
                     val newVersion = data.optString("version", "firmware")
                     step = app.getString(R.string.moyoung_fw_step_download)
@@ -90,6 +97,9 @@ object MoyoungFirmwareCheck {
                                 }
                             }
                         }
+                        if (expectedSize > 0 && temp.length() != expectedSize) {
+                            throw IOException("Size mismatch: expected " + expectedSize + ", got " + temp.length())
+                        }
                         val actual = digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
                         if (!actual.equals(md5, ignoreCase = true)) {
                             throw IOException(app.getString(R.string.moyoung_fw_bad_md5, md5, actual))
@@ -100,13 +110,13 @@ object MoyoungFirmwareCheck {
                         temp.delete()
                     }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 error = step + "\n" + e.javaClass.simpleName + ": " + (e.message ?: "")
             }
             running = false
             activity.runOnUiThread {
-                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 progress.dismiss()
+                if (activity.isFinishing || activity.isDestroyed) return@runOnUiThread
                 val failure = error
                 if (failure != null) {
                     showError(activity, failure)
