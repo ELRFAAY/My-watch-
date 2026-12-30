@@ -187,3 +187,10 @@ Repos read: jphein/moyoung-watch (Home Assistant, MOY-ERJ3), VicGuy/DaFup, g-uva
 - Link stayed up the whole ~5 min log, no drop, no hang (no bind pressed).
 - => The "B4 11 registered id 100" hypothesis is NOT supported: nothing is registered now (current id 0, no custom dials). The B4 11 guesses left no stray dial. Cause of the hang-after-bind is still UNKNOWN. Do not repeat B4 11 guesses.
 - Open ideas (all unverified): the hang is in the watch's own home face / bind sequence, not in dial ids; compare with a healthy MOY-9542 watch; warranty.
+
+
+## 2026-12-30 NEW WATCH + firmware capture attempt
+- Owner got a replacement watch from the company (MAC 52:61:61:1A:CE:97 on his OPPO A78, bonded 12-29 21:21 via Da Fit; it is DUAL-mode: classic HFP/A2DP audio connected 21:22-21:32 -> confirms calls/audio use classic Bluetooth, not BLE).
+- Da Fit package: com.crrepa.band.dafit (OTA screen: com.crrepa.band.my.device.ota.BandUpgradeActivity). Owner opened it 12-30 12:56. Whether the update was already installed is UNKNOWN.
+- Goal: capture the official firmware update. HCI snoop enabled on OPPO (ColorOS option "تفعيل سجلّ تطفّل ... بلوتوث" = enabled), but the bug reports (12-29 21:10 and 12-30 13:04) contain only a 16-byte BT_HCI_2026_1229_210842.cfa (header, no packets) even though the watch connected afterwards -> OPPO snoop does not land in the bug report. Need another capture route: (a) the previous POCO phone (MIUI bug report does include btsnoop), (b) adb from a PC, (c) find Da Fit's downloaded file under /Android/data/com.crrepa.band.dafit (not reachable from file manager on Android 13).
+- Do NOT send anything to the new watch from our app before the capture is done.
